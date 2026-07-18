@@ -1,0 +1,31 @@
+{
+  "id": "large",
+  "name": "Three Orchards",
+  "blurb": "A sprawling one-way maze with five split lanes. Epic.",
+  "requireCheckpoints": true,
+  "start": [1, 21],
+  "checkpoints": [[1, 11], [33, 1], [33, 21], [21, 21], [13, 21]],
+  "paths": [
+    {
+      "_comment": "left edge: START north to the top-left corner, then east to fork 1",
+      "closed": false,
+      "waypoints": [[1, 21], [1, 19], [0, 19], [0, 17], [1, 17], [1, 15], [0, 15], [0, 13], [1, 13], [1, 11], [0, 11], [0, 9], [1, 9], [1, 7], [0, 7], [0, 5], [1, 5], [1, 3], [0, 3], [0, 1], [1, 1], [5, 1]]
+    },
+    { "_comment": "TOP SPLIT 1 — north lane, 10 steps", "closed": false, "waypoints": [[5, 1], [5, -1], [11, -1], [11, 1]] },
+    { "_comment": "TOP SPLIT 1 — south lane, 10 steps", "closed": false, "waypoints": [[5, 1], [5, 3], [11, 3], [11, 1]] },
+    { "_comment": "link", "closed": false, "waypoints": [[11, 1], [17, 1]] },
+    { "_comment": "TOP SPLIT 2 — north lane, 10 steps", "closed": false, "waypoints": [[17, 1], [17, -1], [23, -1], [23, 1]] },
+    { "_comment": "TOP SPLIT 2 — south lane, 10 steps", "closed": false, "waypoints": [[17, 1], [17, 3], [23, 3], [23, 1]] },
+    {
+      "_comment": "top-right run, right edge south, then west to the first bottom fork",
+      "closed": false,
+      "waypoints": [[23, 1], [33, 1], [33, 3], [34, 3], [34, 5], [33, 5], [33, 7], [34, 7], [34, 9], [33, 9], [33, 11], [34, 11], [34, 13], [33, 13], [33, 15], [34, 15], [34, 17], [33, 17], [33, 19], [34, 19], [34, 21], [33, 21], [29, 21]]
+    },
+    { "_comment": "BOTTOM SPLIT 1 — south lane, 12 steps", "closed": false, "waypoints": [[29, 21], [29, 23], [21, 23], [21, 21]] },
+    { "_comment": "BOTTOM SPLIT 1 — north lane, 12 steps", "closed": false, "waypoints": [[29, 21], [29, 19], [21, 19], [21, 21]] },
+    { "_comment": "link", "closed": false, "waypoints": [[21, 21], [13, 21]] },
+    { "_comment": "BOTTOM SPLIT 2 — south lane, 12 steps", "closed": false, "waypoints": [[13, 21], [13, 23], [5, 23], [5, 21]] },
+    { "_comment": "BOTTOM SPLIT 2 — north lane, 12 steps", "closed": false, "waypoints": [[13, 21], [13, 19], [5, 19], [5, 21]] },
+    { "_comment": "home straight back to START", "closed": false, "waypoints": [[5, 21], [1, 21]] }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "garden-gauntlet",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Garden Gauntlet — a local hotseat plant-fortress board game (up to 4 players).",
+  "main": "server.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node server.js"
+  }
+}
