@@ -1,0 +1,30 @@
+{
+  "id": "tiny",
+  "name": "Acorn Patch",
+  "blurb": "The shortest circuit — a single split lane. Laps fly by.",
+  "requireCheckpoints": true,
+  "start": [0, 6],
+  "checkpoints": [[0, 3], [11, 3]],
+  "paths": [
+    {
+      "_comment": "START up the left edge, then east along the top to the fork",
+      "closed": false,
+      "waypoints": [[0, 6], [0, 0], [3, 0]]
+    },
+    {
+      "_comment": "TOP SPLIT — north lane, 9 steps (same length as the south lane)",
+      "closed": false,
+      "waypoints": [[3, 0], [3, -2], [8, -2], [8, 0]]
+    },
+    {
+      "_comment": "TOP SPLIT — south lane, 9 steps",
+      "closed": false,
+      "waypoints": [[3, 0], [3, 2], [8, 2], [8, 0]]
+    },
+    {
+      "_comment": "east to the corner, down the right edge, then west along the bottom back to START",
+      "closed": false,
+      "waypoints": [[8, 0], [11, 0], [11, 6], [0, 6]]
+    }
+  ]
+}

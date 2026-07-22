@@ -1,0 +1,45 @@
+{
+  "id": "mini",
+  "name": "Clover Court",
+  "blurb": "A compact loop with two split lanes — short laps, real route choices.",
+  "requireCheckpoints": true,
+  "start": [0, 7],
+  "checkpoints": [[0, 4], [12, 2], [2, 7]],
+  "paths": [
+    {
+      "_comment": "START up the left edge, then east along the top to the first fork",
+      "closed": false,
+      "waypoints": [[0, 7], [0, 0], [3, 0]]
+    },
+    {
+      "_comment": "TOP SPLIT — north lane, 9 steps (same length as the south lane)",
+      "closed": false,
+      "waypoints": [[3, 0], [3, -2], [8, -2], [8, 0]]
+    },
+    {
+      "_comment": "TOP SPLIT — south lane, 9 steps",
+      "closed": false,
+      "waypoints": [[3, 0], [3, 2], [8, 2], [8, 0]]
+    },
+    {
+      "_comment": "east to the corner, down the right edge, then west to the second fork",
+      "closed": false,
+      "waypoints": [[8, 0], [12, 0], [12, 7], [9, 7]]
+    },
+    {
+      "_comment": "BOTTOM SPLIT — south lane, 10 steps (same length as the north lane)",
+      "closed": false,
+      "waypoints": [[9, 7], [9, 9], [3, 9], [3, 7]]
+    },
+    {
+      "_comment": "BOTTOM SPLIT — north lane, 10 steps",
+      "closed": false,
+      "waypoints": [[9, 7], [9, 5], [3, 5], [3, 7]]
+    },
+    {
+      "_comment": "home straight back to START",
+      "closed": false,
+      "waypoints": [[3, 7], [0, 7]]
+    }
+  ]
+}

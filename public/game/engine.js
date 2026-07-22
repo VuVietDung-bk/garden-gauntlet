@@ -28,6 +28,13 @@
     for (i = 0; i < list.length; i++) { r -= list[i][wKey]; if (r <= 0) return list[i]; }
     return list[list.length - 1];
   }
+  // Two-stage draw for the tiered GIFTS/DEBUFFS tables: pick a family by
+  // `family_w`, then a tier within it by `w`. Returns the chosen tier
+  // ({text, fx}) so callers keep using tier.text / tier.fx unchanged.
+  function drawTiered(families) {
+    var fam = pickWeighted(families, 'family_w');
+    return pickWeighted(fam.tiers, 'w');
+  }
   // logSeq is a monotonic id (the UI keys its toast off it); the log itself is capped
   // so a long game never grows the state we clone on every action.
   var LOG_CAP = 200;
@@ -90,17 +97,26 @@
   function effRange(s, f) {
     var def = fortDef(f.type), r = def.range;
     if (def.category === 'attack' && adjacentTorch(s, f)) r += fortDef('torch').buff.range;
-    if (hasEffect(player(s, f.owner), 'rangeboost')) r += 1;
+    var rb = hasEffect(player(s, f.owner), 'rangeboost'); if (rb) r += (rb.power || 1);
     return r;
   }
   function effDamage(s, f) {
     var def = fortDef(f.type), d = def.damage;
-    if (def.category === 'attack' && adjacentTorch(s, f)) d += fortDef('torch').buff.damage;
+    if (def.category === 'attack' && adjacentTorch(s, f)) d *= fortDef('torch').buff.damageMult;
     return d;
   }
 
   // ---------- damage / effect application ----------
+  // Which fx are HARMFUL (an Aegis Charm blocks these; boons still land).
+  function isHarmfulFx(fx) {
+    switch (fx.kind) {
+      case 'goldtax': case 'damage': case 'loseitems': case 'disable': case 'knockback': return true;
+      case 'status': return !(D.EFFECTS[fx.effect] && D.EFFECTS[fx.effect].good);
+      default: return false; // gold / heal / interest / item / reroll / cleanse / teleport
+    }
+  }
   function applyHit(s, victim, damage, fx, sourceText) {
+    if (victim.aegisActive) { log(s, victim.name + ' is warded and ignores ' + sourceText + '.', 'shield'); return; }
     var shield = hasEffect(victim, 'shield');
     if (shield) { removeEffect(victim, 'shield'); log(s, victim.name + '\'s shield blocks ' + sourceText + '.', 'shield'); return; }
     var dmg = damage, vuln = hasEffect(victim, 'vulnerable');
@@ -109,8 +125,14 @@
     if (fx) applyFx(s, victim, fx, sourceText);
   }
 
+  // Random support-item drop (shop tile / "item" gift). Rarity scales with price:
+  // the draw weight is INVERSELY proportional to cost, so cheap items appear far more
+  // often than pricey ones. An item without a price falls back to an average weight.
   function grantRandomItem(s, p) {
-    var it = D.SUPPORT_ITEMS[Math.floor(Math.random() * D.SUPPORT_ITEMS.length)];
+    var items = D.SUPPORT_ITEMS, weights = [], total = 0, i;
+    for (i = 0; i < items.length; i++) { var w = items[i].cost > 0 ? 1 / items[i].cost : 0; weights.push(w); total += w; }
+    var r = Math.random() * total, it = items[items.length - 1];
+    for (i = 0; i < items.length; i++) { r -= weights[i]; if (r <= 0) { it = items[i]; break; } }
     p.items[it.id] = (p.items[it.id] || 0) + 1;
     log(s, p.name + ' receives ' + it.icon + ' ' + it.name + '.', 'gift');
     return it;
@@ -127,9 +149,14 @@
   }
 
   function applyFx(s, p, fx, sourceText) {
+    if (p.aegisActive && isHarmfulFx(fx)) {
+      var what = fx.kind === 'status' ? D.EFFECTS[fx.effect].name : fx.kind;
+      log(s, p.name + ' is warded — ' + what + ' is blocked.', 'shield');
+      return;
+    }
     switch (fx.kind) {
-      case 'gold': p.gold += fx.amount; log(s, p.name + ' +' + fx.amount + ' gold.', 'gift'); break;
-      case 'goldtax': { var t = Math.min(p.gold, fx.amount); p.gold -= t; log(s, p.name + ' loses ' + t + ' gold.', 'debuff'); break; }
+      case 'gold': p.gold += fx.amount; log(s, p.name + ' +' + fx.amount + ' sun.', 'gift'); break;
+      case 'goldtax': { var t = Math.min(p.gold, fx.amount); p.gold -= t; log(s, p.name + ' loses ' + t + ' sun.', 'debuff'); break; }
       case 'interest': { var g = Math.floor(p.gold * fx.rate); p.gold += g; log(s, p.name + ' earns ' + g + ' interest.', 'gift'); break; }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + fx.amount); log(s, p.name + ' heals ' + fx.amount + '.', 'gift'); break;
       case 'damage': p.hp -= fx.amount; log(s, p.name + ' takes ' + fx.amount + ' damage.', 'hit'); break;
@@ -178,6 +205,18 @@
       p.lastCheckpoint = tileId;
     }
   }
+  // A player dropped exactly ONTO the START tile by a warp "touches the start line",
+  // which completes a lap — unconditionally. Crossing START via warp is its own rule
+  // and does NOT depend on checkpoints (a player at 2/3 checkpoints who is warped onto
+  // START still finishes the lap). Then a fresh lap begins, and reaching the target wins.
+  function creditWarpToStart(s, pl) {
+    pl.laps += 1; pl.cpVisited = {}; pl.lastCheckpoint = s.map.start;
+    log(s, pl.name + ' is warped onto the start line, completing lap ' + pl.laps + '!', 'lap');
+    if (pl.laps >= s.targetLaps && s.winner === null) {
+      s.winner = pl.id; s.phase = 'gameover';
+      log(s, '🏆 ' + pl.name + ' wins the Garden Gauntlet!', 'lap');
+    }
+  }
   function walkForward(s, p, steps) {
     for (var i = 0; i < steps; i++) { var cand = forwardCandidates(s, p); if (!cand.length) break; enterTile(s, p, cand[0], false); }
   }
@@ -191,20 +230,52 @@
   }
 
   // ---------- combat ----------
+  // Transfer gold / a random item from the victim to the fortress owner (leech plants).
+  function stealFrom(s, owner, victim, steal, src) {
+    if (steal.gold) {
+      var amt = Math.min(victim.gold, steal.gold);
+      if (amt > 0) { victim.gold -= amt; owner.gold += amt; log(s, src + ' siphons ' + amt + ' sun from ' + victim.name + '.', 'debuff'); }
+      else log(s, src + ' finds no sun to take from ' + victim.name + '.', 'info');
+    }
+    if (steal.item) {
+      for (var n = 0; n < steal.item; n++) {
+        var held = [];
+        D.SUPPORT_ITEMS.forEach(function (it) { if (victim.items[it.id] > 0) held.push(it.id); });
+        if (!held.length) { if (n === 0) log(s, src + ' finds no items to take from ' + victim.name + '.', 'info'); break; }
+        var id = held[Math.floor(Math.random() * held.length)];
+        victim.items[id] -= 1; owner.items[id] = (owner.items[id] || 0) + 1;
+        log(s, src + ' lifts ' + itemDef(id).icon + ' ' + itemDef(id).name + ' from ' + victim.name + '.', 'debuff');
+      }
+    }
+  }
   // Fires whenever an enemy ENTERS a covered cell — crossing the line is enough,
-  // they do not have to end their move there.
-  function fireAt(s, victim) {
-    var vt = tilesIndex(s.map)[victim.tile];
+  // they do not have to end their move there. landOnly plants are the exception:
+  // they fire only when the enemy STOPS on a covered cell (isLanding).
+  function fireAt(s, victim, isLanding) {
+    var vt = tilesIndex(s.map)[victim.tile], toRemove = [];
     for (var i = 0; i < s.fortresses.length; i++) {
       var f = s.fortresses[i], def = fortDef(f.type);
       if (f.owner === victim.id) continue;
-      if (def.category === 'economy' || def.category === 'buff' || def.global) continue;
-      if (f.cooldownLeft > 0 || f.disabledTurns > 0) continue;
+      if (def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.global) continue;
+      if (def.landOnly && !isLanding) continue;
+      if (f.cooldownLeft > 0 || f.disabledTurns > 0) continue; // includes the arming period
       if (!coversTile(f, vt.x, vt.y, effRange(s, f))) continue;
-      applyHit(s, victim, effDamage(s, f), def.fx, def.name + ' (' + s.players[f.owner].name + ')');
+      var owner = s.players[f.owner], src = def.name + ' (' + owner.name + ')';
+      if (def.instakill) {
+        log(s, src + ' lunges at ' + victim.name + '!', 'hit');
+        applyHit(s, victim, victim.hp, def.fx, src); // exactly lethal, but a shield still blocks it
+      } else if (def.steal) {
+        if (victim.aegisActive) { log(s, victim.name + ' is warded and loses nothing to ' + src + '.', 'shield'); }
+        else { stealFrom(s, owner, victim, def.steal, src); if (def.fx) applyFx(s, victim, def.fx, src); }
+      } else {
+        applyHit(s, victim, effDamage(s, f), def.fx, src);
+      }
       f.cooldownLeft = def.cooldown;
-      if (victim.hp <= 0) return;
+      if (def.uses) { f.usesLeft -= 1; if (f.usesLeft <= 0) toRemove.push(f.id); }
+      if (def.consumable) toRemove.push(f.id);
+      if (victim.hp <= 0) break;
     }
+    if (toRemove.length) s.fortresses = s.fortresses.filter(function (x) { return toRemove.indexOf(x.id) === -1; });
   }
 
   function resetIfDead(s, p) {
@@ -215,6 +286,22 @@
   }
 
   // ---------- mines ----------
+  // Wall-nut: find a not-yet-consumed friendly Wall-nut that can take the hit meant
+  // for `fort` (a plant within its 3×3, but never the plant itself). Returns the
+  // shielding Wall-nut or null. `consumed` collects ids already spent this event.
+  function wallnutShield(s, fort, consumed) {
+    if (fortDef(fort.type).category === 'wall') return null; // a Wall-nut can't shield itself
+    for (var i = 0; i < s.fortresses.length; i++) {
+      var w = s.fortresses[i];
+      if (w.id === fort.id || w.owner !== fort.owner) continue;
+      var wd = fortDef(w.type);
+      if (wd.category !== 'wall' || !wd.protectRadius) continue;
+      if (consumed.indexOf(w.id) !== -1) continue;
+      if (Math.max(Math.abs(w.x - fort.x), Math.abs(w.y - fort.y)) <= wd.protectRadius) return w;
+    }
+    return null;
+  }
+
   function detonate(s, mine) {
     var r = mine.radius || 1, idx = tilesIndex(s.map);
     s.boomCount = (s.boomCount || 0) + 1;
@@ -223,13 +310,28 @@
     s.players.forEach(function (pl) {
       var t = idx[pl.tile];
       if (t && Math.max(Math.abs(t.x - mine.x), Math.abs(t.y - mine.y)) <= r) {
+        if (pl.aegisActive) { log(s, pl.name + ' is warded from the blast.', 'shield'); return; }
         pl.hp -= mine.damage; log(s, pl.name + ' is caught in the blast (-' + mine.damage + ').', 'hit'); resetIfDead(s, pl);
       }
     });
-    s.fortresses = s.fortresses.filter(function (f) {
-      if (Math.max(Math.abs(f.x - mine.x), Math.abs(f.y - mine.y)) <= r) { log(s, s.players[f.owner].name + '\'s ' + fortDef(f.type).name + ' is blown up.', 'boom'); return false; }
-      return true;
+    // Fortress destruction, with Wall-nut interception. Non-wall plants in the blast
+    // try to be saved by a friendly Wall-nut (which dies instead); Wall-nuts that end
+    // up unspent and inside the blast are destroyed by it.
+    var inBlast = s.fortresses.filter(function (f) { return Math.max(Math.abs(f.x - mine.x), Math.abs(f.y - mine.y)) <= r; });
+    var consumed = [], toRemove = [];
+    inBlast.forEach(function (f) {
+      if (fortDef(f.type).category === 'wall') return; // Wall-nuts handled after
+      var w = wallnutShield(s, f, consumed);
+      if (w) { consumed.push(w.id); log(s, s.players[w.owner].name + '\'s Wall-nut shields their ' + fortDef(f.type).name + ' from the blast.', 'shield'); }
+      else { toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s ' + fortDef(f.type).name + ' is blown up.', 'boom'); }
     });
+    inBlast.forEach(function (f) {
+      if (fortDef(f.type).category === 'wall' && consumed.indexOf(f.id) === -1 && toRemove.indexOf(f.id) === -1) {
+        toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s Wall-nut is blown up.', 'boom');
+      }
+    });
+    consumed.forEach(function (id) { if (toRemove.indexOf(id) === -1) toRemove.push(id); });
+    s.fortresses = s.fortresses.filter(function (f) { return toRemove.indexOf(f.id) === -1; });
   }
   // Mines count down per ROUND: a mine ticks only on ITS OWNER's turn (like fortress
   // cooldowns), so fuse is measured in the owner's own turns, not in raw turns.
@@ -241,6 +343,40 @@
       if (m.fuse <= 0) detonate(s, m); else remaining.push(m);
     });
     s.mines = remaining;
+  }
+
+  // Assign a kind (gift/debuff/…) to every non-special path tile.
+  //   'random'   — each tile drawn independently by weight (counts drift per map).
+  //   'balanced' — exact proportional counts via the largest-remainder method,
+  //                then shuffled onto the tiles, so every map matches the weights.
+  function assignTileTypes(s, map, cfg) {
+    var weights = cfg.tileWeights || {};
+    var normal = [];
+    map.tiles.forEach(function (t) {
+      if (t.kind === 'start' || t.kind === 'checkpoint') { s.tileType[t.id] = t.kind; return; }
+      normal.push(t);
+    });
+    // kinds with a positive weight, in the canonical TILE_KINDS order
+    var wlist = D.TILE_KINDS.map(function (k) { return { kind: k.kind, weight: weights[k.kind] != null ? weights[k.kind] : 0 }; })
+      .filter(function (x) { return x.weight > 0; });
+    if (!wlist.length) { normal.forEach(function (t) { s.tileType[t.id] = 'blank'; }); return; }
+
+    if (cfg.tileMix === 'random') {
+      normal.forEach(function (t) { s.tileType[t.id] = pickWeighted(wlist, 'weight').kind; });
+      return;
+    }
+
+    // balanced: integer quota per kind summing exactly to N (largest remainder)
+    var N = normal.length, totalW = 0; wlist.forEach(function (x) { totalW += x.weight; });
+    var quota = wlist.map(function (x) { var ideal = N * x.weight / totalW; var base = Math.floor(ideal); return { kind: x.kind, base: base, frac: ideal - base }; });
+    var used = 0; quota.forEach(function (x) { used += x.base; });
+    var leftover = N - used;
+    // hand the remaining slots to the largest fractional remainders (mutates the same objects)
+    quota.slice().sort(function (a, b) { return b.frac - a.frac; }).forEach(function (x) { if (leftover > 0) { x.base += 1; leftover -= 1; } });
+    var bag = [];
+    quota.forEach(function (x) { for (var i = 0; i < x.base; i++) bag.push(x.kind); });
+    for (var i = bag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp; }
+    normal.forEach(function (t, k) { s.tileType[t.id] = bag[k]; });
   }
 
   // =====================================================================
@@ -260,18 +396,15 @@
       log: [], logSeq: 0, winner: null, lastBoom: null, boomCount: 0,
       lastEvent: null, eventSeq: 0
     };
-    map.tiles.forEach(function (t) {
-      if (t.kind === 'start' || t.kind === 'checkpoint') { s.tileType[t.id] = t.kind; return; }
-      s.tileType[t.id] = pickWeighted(D.TILE_KINDS, 'weight').kind;
-    });
+    assignTileTypes(s, map, cfg);
     playerConfigs.forEach(function (pc, i) {
       s.players.push({
         id: i, name: pc.name, color: pc.color, accent: pc.accent, avatar: pc.avatar,
         tile: map.start, hp: cfg.maxHp, maxHp: cfg.maxHp,
         gold: cfg.startGold, laps: 0, rerolls: cfg.startRerolls || 0, effects: [],
         items: JSON.parse(JSON.stringify(cfg.startItems || {})),
-        usedItemThisTurn: false, recharge: {},
-        shovelOwned: false, shovelLevel: 0,
+        usedItemThisTurn: false, recharge: {}, aegisActive: false,
+        shovelOwned: false, shovelLevel: 0, shopOwned: false, shopStock: {},
         cpVisited: {}, lastCheckpoint: map.start
       });
     });
@@ -283,19 +416,35 @@
   function runUpkeep(s0) {
     var s = clone(s0), p = cur(s);
     p.usedItemThisTurn = false;
+    // Baseline income every round, independent of any fortress — a safety net so a player
+    // stripped of their economy can still rebuild. Configurable (0 disables).
+    var passive = s.config.passiveIncome || 0;
+    if (passive > 0) p.gold += passive;
     Object.keys(p.recharge).forEach(function (k) {
       p.recharge[k] -= 1;
       if (p.recharge[k] <= 0) delete p.recharge[k];
     });
+    var withered = [];
     s.fortresses.forEach(function (f) {
       if (f.owner !== p.id) return;
       if (f.cooldownLeft > 0) f.cooldownLeft -= 1;
       if (f.disabledTurns > 0) f.disabledTurns -= 1;
       var def = fortDef(f.type);
       if (def.income && f.disabledTurns <= 0) p.gold += def.income;
+      // lifespan plants (Puff-shroom) wither after a set number of the owner's rounds
+      if (def.lifespan) { f.lifeLeft -= 1; if (f.lifeLeft <= 0) withered.push(f.id); }
     });
+    if (withered.length) {
+      s.fortresses = s.fortresses.filter(function (f) {
+        if (withered.indexOf(f.id) === -1) return true;
+        log(s, p.name + '\'s ' + fortDef(f.type).name + ' withers away.', 'build'); return false;
+      });
+    }
     var pois = hasEffect(p, 'poison');
-    if (pois) { p.hp -= pois.power; log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p); }
+    if (pois && !p.aegisActive) { p.hp -= pois.power; log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p); }
+    var rgn = hasEffect(p, 'regen');
+    if (rgn && p.hp > 0 && p.hp < p.maxHp) { var h = Math.min(rgn.power, p.maxHp - p.hp); p.hp += h; log(s, p.name + ' regrows ' + h + ' HP.', 'gift'); }
+    tickShopStock(s, p); // the player's own shop shelves refill on their own rounds
     tickMines(s, p.id); // owner's mines count down one round at their upkeep
     s.phase = 'roll';
     return s;
@@ -318,8 +467,17 @@
   function commitMove(s0) {
     var s = clone(s0), p = cur(s), steps = s.dice;
     var extra = hasEffect(p, 'extramove'); if (extra) steps += extra.power;
-    if (hasEffect(p, 'root')) { steps = 0; log(s, p.name + ' is rooted and cannot move.', 'debuff'); }
-    else { var slow = hasEffect(p, 'slow'); if (slow && steps > slow.power) { steps = slow.power; log(s, p.name + ' is slowed to ' + steps + '.', 'debuff'); } }
+    var hst = hasEffect(p, 'haste'); if (hst) steps += hst.power; // lasts several turns, stacks with extramove
+    if (p.aegisActive) { /* warded: immune to movement effects (slow/root) this move */ }
+    else if (hasEffect(p, 'root')) { steps = 0; log(s, p.name + ' is rooted and cannot move.', 'debuff'); }
+    else {
+      // slow DIVIDES speed by `power` (default 2), rounded up, min 1 — not a hard cap.
+      var slow = hasEffect(p, 'slow');
+      if (slow) {
+        var slowed = Math.max(1, Math.ceil(steps / (slow.power || 2)));
+        if (slowed < steps) { steps = slowed; log(s, p.name + ' is slowed to ' + steps + '.', 'debuff'); }
+      }
+    }
     s.pending = { stepsLeft: steps, forkOptions: null }; s._moved = false;
     if (steps <= 0) return finishMove(s);
     s.phase = 'move'; // UI advances one tile at a time (advanceMove) so the walk is watchable
@@ -342,7 +500,9 @@
     s.pending.forkOptions = null;
     enterTile(s, p, nextId);
     s.pending.stepsLeft -= 1;
-    fireAt(s, p);
+    // "landing" = this is the tile the player stops on (last step, or a dead end).
+    var isLanding = s.pending.stepsLeft <= 0 || forwardCandidates(s, p).length === 0;
+    fireAt(s, p, isLanding);
     if (resetIfDead(s, p)) return finishMove(s);
     if (p.laps >= s.targetLaps) return finishMove(s);
     if (s.pending.stepsLeft <= 0) return finishMove(s);
@@ -355,15 +515,70 @@
     if (s._moved && p.hp > 0 && s.winner === null && p.laps < s.targetLaps) resolveTileEvent(s, p);
     if (p.laps >= s.targetLaps && s.winner === null) { s.winner = p.id; s.phase = 'gameover'; log(s, '🏆 ' + p.name + ' wins the Garden Gauntlet!', 'lap'); return s; }
     s.phase = 'action';
+    // An Aegis Charm protects until the CURRENT player's next move ends — which is this
+    // finishMove. (Used before rolling → this turn's move; used after moving → it survived
+    // to here on the following turn. Either way it fades once a move of theirs completes.)
+    if (p.aegisActive) { p.aegisActive = false; log(s, p.name + '\'s Aegis Charm fades.', 'shield'); }
     return s;
   }
 
+  // Is an fx a boon (for reveal colouring)? Best-effort classification.
+  function fxIsGood(fx) {
+    switch (fx.kind) {
+      case 'gold': case 'heal': case 'interest': case 'item': case 'reroll': case 'cleanse': return true;
+      case 'goldtax': case 'damage': case 'loseitems': case 'disable': return false;
+      case 'status': return !!(D.EFFECTS[fx.effect] && D.EFFECTS[fx.effect].good);
+      default: return true;
+    }
+  }
+  // Standings: laps → progress within the current lap → gold.
+  //   `distToStart[tile]` is the number of FORWARD steps from START to that tile
+  //   (well-defined because every fork's branches are equal length), so a larger
+  //   value = further along this lap. rank[0] = leader, rank[last] = trailing.
+  function rankPlayers(s) {
+    function prog(p) { var d = s.distToStart[p.tile]; return d === undefined ? 0 : d; }
+    return s.players.slice().sort(function (a, b) {
+      return (b.laps - a.laps) || (prog(b) - prog(a)) || (b.gold - a.gold);
+    });
+  }
+  // Which players a META event hits, by its scope.
+  function metaTargets(s, p, scope) {
+    if (scope === 'others') return s.players.filter(function (x) { return x.id !== p.id; });
+    if (scope === 'lowest') { var r = rankPlayers(s); return [r[r.length - 1]]; }
+    if (scope === 'leader') { var r2 = rankPlayers(s); return [r2[0]]; }
+    if (scope === 'random1') return [s.players[Math.floor(Math.random() * s.players.length)]];
+    return s.players.slice(); // 'all'
+  }
+
+  // Cursed players get HALF value from a gift's numeric payoff (gold / heal / interest).
+  // Returns a halved CLONE (data.js fx objects are shared, never mutate them).
+  function curseFx(fx) {
+    if (fx.kind === 'gold' || fx.kind === 'heal') { var c = Object.assign({}, fx); c.amount = Math.max(1, Math.floor(fx.amount / 2)); return c; }
+    if (fx.kind === 'interest') { var c2 = Object.assign({}, fx); c2.rate = fx.rate / 2; return c2; }
+    return fx;
+  }
   function resolveTileEvent(s, p) {
     var kind = s.tileType[p.tile];
     var lines = [];
-    if (kind === 'gift' || kind === 'mixed') { var g = pickWeighted(D.GIFTS, 'w'); log(s, '🎁 ' + g.text + '.', 'gift'); applyFx(s, p, g.fx, 'gift'); lines.push({ good: true, text: g.text }); }
-    if (kind === 'debuff' || kind === 'mixed') { var d = pickWeighted(D.DEBUFFS, 'w'); log(s, '☣️ ' + d.text + '.', 'debuff'); applyFx(s, p, d.fx, 'hazard'); resetIfDead(s, p); lines.push({ good: false, text: d.text }); }
+    if (kind === 'gift' || kind === 'mixed') {
+      var draws = hasEffect(p, 'lucky') ? 2 : 1; // Lucky = draw the gift table twice
+      for (var gi = 0; gi < draws; gi++) {
+        var g = drawTiered(D.GIFTS);
+        var fx = hasEffect(p, 'curse') ? curseFx(g.fx) : g.fx;
+        var txt = (draws > 1 ? '🍀 ' : '🎁 ') + g.text + (fx !== g.fx ? ' (cursed — halved)' : '') + '.';
+        log(s, txt, 'gift'); applyFx(s, p, fx, 'gift'); lines.push({ good: true, text: g.text });
+      }
+    }
+    if (kind === 'debuff' || kind === 'mixed') { var d = drawTiered(D.DEBUFFS); log(s, '☣️ ' + d.text + '.', 'debuff'); applyFx(s, p, d.fx, 'hazard'); resetIfDead(s, p); lines.push({ good: false, text: d.text }); }
     if (kind === 'shop') { var it = grantRandomItem(s, p); log(s, '🛒 A wandering merchant supplies you.', 'gift'); lines.push({ good: true, text: 'Merchant: ' + it.icon + ' ' + it.name }); }
+    if (kind === 'meta') {
+      var fam = pickWeighted(D.META_EVENTS, 'family_w');
+      var mt = pickWeighted(fam.tiers, 'w');
+      var targets = metaTargets(s, p, fam.scope);
+      log(s, '🌐 ' + mt.text + '.', 'meta');
+      targets.forEach(function (tp) { applyFx(s, tp, mt.fx, fam.name); resetIfDead(s, tp); });
+      lines.push({ good: fxIsGood(mt.fx), text: mt.text, icon: '🌐 ' });
+    }
     if (lines.length) { s.eventSeq = (s.eventSeq || 0) + 1; s.lastEvent = { key: s.eventSeq, kind: kind, playerId: p.id, lines: lines }; }
   }
 
@@ -395,8 +610,9 @@
     p.gold -= cost;
     if (hasEffect(p, 'discount')) removeEffect(p, 'discount');
     if (def.recharge) p.recharge[typeId] = def.recharge;
-    s.fortresses.push({ id: 'f' + s.fortresses.length + '_' + s.turn, owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: 0, disabledTurns: 0, paidCost: cost });
-    log(s, p.name + ' plants a ' + def.name + (def.directional ? ' facing ' + D.FACINGS[facing || 'N'].label : '') + ' for ' + cost + ' gold.', 'build');
+    // arm (Potato Mine) reuses cooldownLeft: it can't fire until it counts down to 0.
+    s.fortresses.push({ id: 'f' + s.fortresses.length + '_' + s.turn, owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: def.arm || 0, disabledTurns: 0, usesLeft: def.uses || 0, lifeLeft: def.lifespan || 0, paidCost: cost });
+    log(s, p.name + ' plants a ' + def.name + (def.directional ? ' facing ' + D.FACINGS[facing || 'N'].label : '') + ' for ' + cost + ' sun' + (def.arm ? ' — arming for ' + def.arm + ' rounds' : '') + '.', 'build');
     return s;
   }
 
@@ -409,7 +625,7 @@
     var s = clone(s0), p = cur(s);
     if (p.shovelOwned || p.gold < s.config.shovelCost) return s0;
     p.gold -= s.config.shovelCost; p.shovelOwned = true; p.shovelLevel = 0;
-    log(s, p.name + ' buys a 🪏 Shovel for ' + s.config.shovelCost + ' gold.', 'build');
+    log(s, p.name + ' buys a 🪏 Shovel for ' + s.config.shovelCost + ' sun.', 'build');
     return s;
   }
   function upgradeShovel(s0) {
@@ -430,7 +646,59 @@
     var refund = Math.floor(value * shovelRefundPct(s, p));
     s.fortresses = s.fortresses.filter(function (x) { return x.id !== fortressId; });
     p.gold += refund;
-    log(s, p.name + ' shovels up a ' + fortDef(f.type).name + ' (refund ' + refund + ' gold).', 'build');
+    log(s, p.name + ' shovels up a ' + fortDef(f.type).name + ' (refund ' + refund + ' sun).', 'build');
+    return s;
+  }
+
+  // ---------- item shop: unlock once, then buy support items (limited stock) ----------
+  // Stock is PER PLAYER and regenerates on that player's own upkeep, so buying is paced
+  // instead of spammable. Invariant: whenever n === stockMax, cd === restockEvery (idle),
+  // so a purchase from a full shelf immediately starts a fresh restock timer.
+  function shopStockOf(p, itemId) {
+    var st = p.shopStock && p.shopStock[itemId];
+    return st ? st.n : 0;
+  }
+  function shopRestockIn(p, itemId) {
+    var st = p.shopStock && p.shopStock[itemId];
+    var def = itemDef(itemId);
+    if (!st || !def || st.n >= def.stockMax) return 0;
+    return st.cd;
+  }
+  function tickShopStock(s, p) {
+    if (!p.shopOwned || !p.shopStock) return;
+    D.SUPPORT_ITEMS.forEach(function (it) {
+      var st = p.shopStock[it.id];
+      if (!st || st.n >= it.stockMax) return;
+      st.cd -= 1;
+      if (st.cd <= 0) {
+        st.n += 1; st.cd = it.restockEvery;
+        if (st.n >= it.stockMax) log(s, p.name + '\'s shop restocks ' + it.icon + ' ' + it.name + ' (full).', 'build');
+      }
+    });
+  }
+
+  function buyShop(s0) {
+    var s = clone(s0), p = cur(s);
+    if (p.shopOwned || p.gold < s.config.shopUnlockCost) return s0;
+    p.gold -= s.config.shopUnlockCost; p.shopOwned = true;
+    // shelves start FULL
+    p.shopStock = {};
+    D.SUPPORT_ITEMS.forEach(function (it) { p.shopStock[it.id] = { n: it.stockMax, cd: it.restockEvery }; });
+    log(s, p.name + ' unlocks the 🛍️ Item Shop for ' + s.config.shopUnlockCost + ' sun.', 'build');
+    return s;
+  }
+  function buyItem(s0, itemId) {
+    var s = clone(s0), p = cur(s);
+    if (!p.shopOwned) return s0;
+    var def = itemDef(itemId);
+    if (!def || def.cost === undefined || p.gold < def.cost) return s0;
+    var st = p.shopStock && p.shopStock[itemId];
+    if (!st || st.n <= 0) return s0; // out of stock — wait for a restock
+    if (st.n >= def.stockMax) st.cd = def.restockEvery; // leaving a full shelf starts the timer
+    st.n -= 1;
+    p.gold -= def.cost;
+    p.items[itemId] = (p.items[itemId] || 0) + 1;
+    log(s, p.name + ' buys ' + def.icon + ' ' + def.name + ' for ' + def.cost + ' sun (' + st.n + '/' + def.stockMax + ' left).', 'build');
     return s;
   }
 
@@ -464,9 +732,17 @@
         break;
       }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + def.heal); log(s, p.name + ' uses First-Aid Berry (+' + def.heal + ' HP).', 'gift'); break;
+      case 'aegis': p.aegisActive = true; log(s, p.name + ' invokes an Aegis Charm — immune to all effects until their next move ends.', 'shield'); break;
       case 'swap': {
         var other = target && player(s, target.playerId);
         if (!other || other.id === p.id) { ok = false; break; }
+        var start = s.map.start;
+        // Decide, BEFORE swapping, who gets dropped ONTO the start tile and thereby
+        // completes a lap. A player earns the lap only if they land on START *and*
+        // were NOT already standing on START — two players both on START swapping
+        // wouldn't actually cross the line, so neither may bank a free lap.
+        var pGetsLap = (other.tile === start) && (p.tile !== start);
+        var otherGetsLap = (p.tile === start) && (other.tile !== start);
         // Swap the WHOLE track state (position + lap progress) so it stays consistent —
         // otherwise a warped player keeps their old checkpoint progress at a new spot and
         // crossing START would not count a lap. Completed laps (score) are NOT swapped.
@@ -474,6 +750,10 @@
         var tmpCp = p.cpVisited; p.cpVisited = other.cpVisited; other.cpVisited = tmpCp;
         var tmpLc = p.lastCheckpoint; p.lastCheckpoint = other.lastCheckpoint; other.lastCheckpoint = tmpLc;
         log(s, p.name + ' swaps places with ' + other.name + '!', 'gift');
+        // Touching the start line via warp completes a lap immediately (checkpoints do
+        // not gate a warp crossing), so the player isn't left needing a full extra lap.
+        if (pGetsLap) creditWarpToStart(s, p);
+        if (otherGetsLap) creditWarpToStart(s, other);
         break;
       }
       case 'mine': {
@@ -486,8 +766,14 @@
         var fid = target && target.fortressId;
         var f = fid && s.fortresses.filter(function (x) { return x.id === fid; })[0];
         if (!f || f.owner === p.id) { ok = false; break; }
-        s.fortresses = s.fortresses.filter(function (x) { return x.id !== fid; });
-        log(s, p.name + '\'s rocket destroys ' + s.players[f.owner].name + '\'s ' + fortDef(f.type).name + '!', 'boom');
+        var shield = wallnutShield(s, f, []);
+        if (shield) {
+          s.fortresses = s.fortresses.filter(function (x) { return x.id !== shield.id; });
+          log(s, s.players[f.owner].name + '\'s Wall-nut takes ' + p.name + '\'s rocket, saving their ' + fortDef(f.type).name + '!', 'shield');
+        } else {
+          s.fortresses = s.fortresses.filter(function (x) { return x.id !== fid; });
+          log(s, p.name + '\'s rocket destroys ' + s.players[f.owner].name + '\'s ' + fortDef(f.type).name + '!', 'boom');
+        }
         break;
       }
       default: ok = false;
@@ -511,9 +797,10 @@
   // ---------- read-only helpers ----------
   function previewCoverage(s, plot, typeId, facing, ownerId) {
     var def = fortDef(typeId);
-    if (def.global || def.category === 'economy' || def.category === 'buff') return [];
+    if (def.global || def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy') return [];
     var fake = { type: typeId, x: plot.x, y: plot.y, facing: facing, owner: ownerId };
-    var r = def.range + (hasEffect(player(s, ownerId), 'rangeboost') ? 1 : 0);
+    var prb = hasEffect(player(s, ownerId), 'rangeboost');
+    var r = def.range + (prb ? (prb.power || 1) : 0);
     var out = [];
     s.map.tiles.forEach(function (t) { if (coversTile(fake, t.x, t.y, r)) out.push(t.id); });
     return out;
@@ -524,10 +811,13 @@
     commitMove: commitMove, advanceMove: advanceMove, buildFortress: buildFortress,
     fireSniper: fireSniper, useItem: useItem, endTurn: endTurn,
     buyShovel: buyShovel, upgradeShovel: upgradeShovel, shovelFortress: shovelFortress,
+    buyShop: buyShop, buyItem: buyItem,
+    shopStockOf: shopStockOf, shopRestockIn: shopRestockIn,
     shovelUpgradeCost: shovelUpgradeCost, shovelRefundPct: shovelRefundPct,
     SHOVEL_MAX_LEVEL: SHOVEL_MAX_LEVEL, SHOVEL_REFUND_PER_LEVEL: SHOVEL_REFUND_PER_LEVEL,
     fortDef: fortDef, itemDef: itemDef, previewCoverage: previewCoverage, hasEffect: hasEffect,
-    fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints
+    fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints,
+    drawTiered: drawTiered, fxIsGood: fxIsGood
   };
   root.GGEngine = ENGINE;
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
