@@ -7,6 +7,12 @@
   var useRef = React.useRef;
   var D = window.GGData;
   var E = window.GGEngine;
+  var AI = window.GGAI;
+  var AI_DELAY = 600;        // fixed pace for computer turns, so they stay watchable
+  // Safety valve against a hang, NOT a rule — it must sit above the longest honest turn or
+  // it silently robs the AI of its last builds. A rich late game on the largest map spends
+  // 14 (one economy plant, then one of every other type its recharge allows).
+  var AI_MAX_ACTIONS = 20;
   var TS = D.CONFIG.tileSize;
 
   // editable-per-game CONFIG keys (tileSize/plotReach are build/render constants, excluded)
@@ -70,8 +76,11 @@
     if (f.recharge) t.push('recharge ' + f.recharge);
     if (f.costPerOwned) t.push('+' + f.costPerOwned + '/owned');
     if (f.income) t.push('+' + f.income + ' sun');
-    if (f.protectRadius) t.push('shields 3×3');
+    if (f.protectRadius) t.push('shields 3×3' + (f.shieldAll ? ' (all at once)' : ''));
+    if (f.shieldHp > 1) t.push('takes ' + f.shieldHp + ' hits');
     if (f.lifespan) t.push('lasts ' + f.lifespan + ' rounds');
+    if (f.resetAll) t.push('fires on planting');
+    if (f.startRecharge) t.push('locked ' + f.startRecharge + ' rounds at start');
     return t;
   }
   function itemTags(it) {
@@ -79,7 +88,26 @@
     if (it.stockMax) t.push('stock ' + it.stockMax + ' · restock ' + it.restockEvery);
     if (it.id === 'mine') t.push((it.radius * 2 + 1) + '×' + (it.radius * 2 + 1) + ' · fuse ' + it.fuse + ' rounds');
     if (it.heal) t.push('+' + it.heal + ' HP');
+    if (it.minSteps) t.push('move ' + it.minSteps + '–' + it.maxSteps);
+    if (it.preRollOnly) t.push('before roll only');
+    t.push(E.isSpammable(it) ? 'spammable' : '1 per turn');
+    if (it.shopOnly) t.push('shop only');
+    if (it.odds) {
+      var tot = 0, ev = 0;
+      it.odds.forEach(function (o) { var d = E.itemDef(o.id); tot += o.w; ev += o.w * (d ? d.cost : 0); });
+      t.push('avg value ☀️ ' + Math.round(ev / tot));
+    }
     return t;
+  }
+  // The Blind Box publishes its own odds — a gamble the player cannot inspect is just a con.
+  function itemOdds(it) {
+    if (!it.odds) return null;
+    var tot = 0;
+    it.odds.forEach(function (o) { tot += o.w; });
+    return it.odds.map(function (o) {
+      var d = E.itemDef(o.id);
+      return { id: o.id, icon: d.icon, name: d.name, pct: Math.round(1000 * o.w / tot) / 10, cost: d.cost };
+    });
   }
 
   function tileIndex(map) { var idx = {}; map.tiles.forEach(function (t) { idx[t.id] = t; }); return idx; }
@@ -96,6 +124,9 @@
     var _n = useState(2); var count = _n[0], setCount = _n[1];
     var _names = useState(D.PLAYERS.map(function (p) { return p.name; })); var names = _names[0], setNames = _names[1];
     var _avatars = useState(D.PLAYERS.map(function (p) { return p.avatar; })); var avatars = _avatars[0], setAvatars = _avatars[1];
+    // every seat is a human by default; 'easy'/'hard' turn it into a computer player
+    var _seats = useState(D.PLAYERS.map(function () { return 'human'; })); var seats = _seats[0], setSeats = _seats[1];
+    function setSeat(i, v) { var a = seats.slice(); a[i] = v; setSeats(a); }
     var fileRefs = useRef([]);
     // --- per-game settings (override CONFIG before starting) ---
     var _cfg = useState(loadSettings()); var cfg = _cfg[0], setCfg = _cfg[1];
@@ -126,7 +157,12 @@
     }
     function start() {
       var players = [];
-      for (var i = 0; i < count; i++) players.push({ name: names[i] || D.PLAYERS[i].name, color: D.PLAYERS[i].color, accent: D.PLAYERS[i].accent, avatar: avatars[i] || D.PLAYERS[i].avatar });
+      for (var i = 0; i < count; i++) players.push({
+        name: names[i] || D.PLAYERS[i].name, color: D.PLAYERS[i].color, accent: D.PLAYERS[i].accent,
+        avatar: avatars[i] || D.PLAYERS[i].avatar,
+        kind: seats[i] === 'human' ? 'human' : 'ai',
+        aiLevel: seats[i] === 'hard' ? 'hard' : 'easy'
+      });
       saveSettings(cfg);
       props.onStart(mapId, players, cfg.defaultTargetLaps, cfg);
     }
@@ -161,6 +197,12 @@
                   onChange=${function (e) { onFile(i, e.target.files && e.target.files[0]); e.target.value = ''; }} />
                 <button class="btn-ghost small" onClick=${function () { fileRefs.current[i] && fileRefs.current[i].click(); }}>⬆ Photo</button>
                 ${custom ? html`<button class="btn-ghost small" title="Reset to emoji" onClick=${function () { setAvatar(i, D.PLAYERS[i].avatar); }}>↺</button>` : null}
+                <div class="seat-pick">
+                  ${[['human', '👤 Human'], ['easy', '🤖 Easy'], ['hard', '🤖 Hard']].map(function (o) {
+                    return html`<button key=${o[0]} class=${'chip tiny' + (seats[i] === o[0] ? ' sel' : '')}
+                      onClick=${function () { setSeat(i, o[0]); }}>${o[1]}</button>`;
+                  })}
+                </div>
               </div>`;
             })}
           </div>
@@ -305,7 +347,7 @@
 
     return html`<div class="overlay" onClick=${props.onClose}>
       <div class="book" onClick=${function (e) { e.stopPropagation(); }}>
-        <div class="book-head"><h2>📖 Garden Almanac</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
+        <div class="book-head"><h2>📖 Almanac</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
         <div class="book-body">
           ${Section('forts', 'Fortress plants', null, html`<div class="book-grid">
             ${D.FORTRESSES.map(function (f) {
@@ -320,10 +362,14 @@
           </div>`)}
           ${Section('items', 'Support items', null, html`<div class="book-grid">
             ${D.SUPPORT_ITEMS.map(function (it) {
+              var odds = itemOdds(it);
               return html`<div class="book-card" key=${it.id}>
                 <div class="bc-head"><span class="bc-sprite">${it.icon}</span><span class="bc-name">${it.name}</span></div>
-                <div class="bc-tags"><span class="tag">target: ${it.target}</span>${it.id === 'mine' ? html`<span class="tag">${(it.radius * 2 + 1)}×${(it.radius * 2 + 1)} · fuse ${it.fuse} rounds</span>` : null}</div>
+                <div class="bc-tags">${itemTags(it).map(function (t, i) { return html`<span class="tag" key=${i}>${t}</span>`; })}</div>
                 <div class="bc-desc">${it.desc}</div>
+                ${odds ? html`<div class="ic-odds">${odds.map(function (o) {
+                  return html`<div class="odds-row" key=${o.id}><span class="odds-name">${o.icon} ${o.name}</span><span class="odds-pct">${o.pct}%</span></div>`;
+                })}</div>` : null}
               </div>`;
             })}
           </div>`)}
@@ -482,6 +528,7 @@
                   ${f.cooldownLeft > 0 ? html`<span class="cd-badge">${f.cooldownLeft}</span>` : null}
                   ${f.disabledTurns > 0 ? html`<span class="cd-badge off">✖</span>` : null}
                   ${def.lifespan && f.lifeLeft > 0 ? html`<span class="cd-badge life" title="Withers in ${f.lifeLeft} rounds">${f.lifeLeft}</span>` : null}
+                  ${def.shieldHp > 1 && E.shieldLeftOf(f) > 0 ? html`<span class="cd-badge shield" title="Can absorb ${E.shieldLeftOf(f)} more hit(s)">🛡${E.shieldLeftOf(f)}</span>` : null}
                 </div>
               </div>`;
             }
@@ -559,6 +606,19 @@
       </div>`;
   }
 
+  // Sun a player will collect at the START of their next turn: the passive baseline plus
+  // every income plant they own. Mirrors runUpkeep's income step — disable ticks down first,
+  // so a plant with one round of jam left (disabledTurns <= 1) still pays next upkeep.
+  function nextIncome(game, p) {
+    var v = game.config.passiveIncome || 0;
+    game.fortresses.forEach(function (f) {
+      if (f.owner !== p.id) return;
+      var def = E.fortDef(f.type);
+      if (def.income && f.disabledTurns <= 1) v += def.income;
+    });
+    return v;
+  }
+
   function tileIcon(t, kind) {
     if (t.kind === 'start') return '🏁';
     if (t.kind === 'checkpoint') return '⛳';
@@ -570,20 +630,32 @@
   //  SIDEBAR PIECES
   // ===================================================================
   function PlayerCard(props) {
-    var p = props.p, target = props.targetable;
+    var p = props.p, target = props.targetable, inc = props.income;
     return html`<div class=${'pcard' + (props.active ? ' active' : '') + (target ? ' targetable' : '')} style=${{ '--pc': p.color }}
         onClick=${target ? function () { props.onTarget(p.id); } : null}>
       <div class="pcard-head">
-        <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(p.avatar)}</span>
+        <span class="avatar-wrap">
+          <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(p.avatar)}</span>
+          ${p.kind === 'ai' ? html`<span class=${'ai-dot ' + (p.aiLevel === 'hard' ? 'hard' : 'easy')} title=${'Computer player — ' + (p.aiLevel === 'hard' ? 'Hard' : 'Easy')}>🤖</span>` : null}
+        </span>
         <span class="pname">${p.name}</span>
-        ${props.cpTotal ? html`<span class="cps" title="Checkpoints needed before a lap counts">⛳ ${props.cpDone}/${props.cpTotal}</span>` : null}
-        <span class="laps">🏁 ${p.laps}</span>
+        <span class="laps" title=${'Laps completed — first to ' + props.targetLaps + ' wins'}>🏁 ${p.laps}/${props.targetLaps}</span>
       </div>
       <div class="hpbar"><div class="hpfill" style=${{ width: Math.max(0, p.hp / p.maxHp * 100) + '%' }}></div><span class="hptext">${p.hp}/${p.maxHp} HP</span></div>
-      <div class="pcard-stats"><span class="gold-badge">☀️ ${p.gold}</span>${p.rerolls > 0 ? html`<span class="reroll-badge">🍀 ${p.rerolls}</span>` : null}</div>
+      <div class="pcard-stats">
+        <span class="gold-badge">☀️ ${p.gold}</span>
+        ${inc > 0 ? html`<span class="income-badge" title="Sun collected at the start of the next turn — base income plus every income plant">+${inc}</span>` : null}
+        ${p.rerolls > 0 ? html`<span class="reroll-badge">🍀 ${p.rerolls}</span>` : null}
+      </div>
       ${(p.effects.length || p.aegisActive) ? html`<div class="effects">
         ${p.aegisActive ? html`<span class="eff good" title="Aegis — immune to all effects until this player's next move ends">🪬 Aegis</span>` : null}
-        ${p.effects.map(function (e, i) { var m = D.EFFECTS[e.effect]; return html`<span key=${i} class=${'eff ' + (m.good ? 'good' : 'bad')} title=${m.name + ' (' + e.turns + ') — ' + m.desc}>${m.icon}${e.turns > 1 ? e.turns : ''}</span>`; })}
+        ${p.effects.map(function (e, i) {
+          var m = D.EFFECTS[e.effect];
+          // detour is measured in FORKS (power), everything else in turns
+          var n = m.forkBased ? (e.power || 1) : e.turns;
+          var unit = m.forkBased ? (n === 1 ? 'next fork' : n + ' forks') : (n + (n === 1 ? ' turn' : ' turns'));
+          return html`<span key=${i} class=${'eff ' + (m.good ? 'good' : 'bad')} title=${m.name + ' — ' + m.desc + ' (' + unit + ' left)'}>${m.icon}${n > 1 ? n : ''}</span>`;
+        })}
       </div>` : null}
     </div>`;
   }
@@ -592,20 +664,24 @@
   // item interaction lives in one place.
   function ItemsPanel(props) {
     var game = props.game, ui = props.ui, cfg = game.config, p = game.players[game.current];
-    var used = p.usedItemThisTurn;
+    var slotSpent = p.usedItemThisTurn;   // the one unspammable use for this turn
     var owned = D.SUPPORT_ITEMS.filter(function (it) { return (p.items[it.id] || 0) > 0; });
     var targeting = ui.mode && ui.mode.indexOf('item-') === 0;
     return html`<div class="items-panel">
       <div class="ip-sec">
-        <div class="ip-head"><span>Your items <span class="panel-hint">hover for details</span></span>${used ? html`<span class="ib-used">used this turn</span>` : null}</div>
+        <div class="ip-head"><span>Your items <span class="panel-hint">hover for details</span></span>${slotSpent ? html`<span class="ib-used">1-per-turn item used</span>` : null}</div>
         ${owned.length === 0 ? html`<div class="note small">No items yet — buy below, or find them on 🎁 / 🛒 tiles.</div>` : html`<div class="item-list">
           ${owned.map(function (it) {
             var n = p.items[it.id] || 0;
             var active = (ui.itemId === it.id);
-            var info = { sprite: it.icon, name: it.name, cost: null, tags: itemTags(it), desc: it.desc };
-            return html`<button key=${it.id} class=${'item-btn' + (active ? ' sel' : '') + (used ? ' disabled' : '')}
+            var spammable = E.isSpammable(it, cfg);
+            // blocked if this turn's single unspammable use is spent (spammables never are),
+            // or if it is a pre-roll item and we are past the roll
+            var blocked = (slotSpent && !spammable) || (it.preRollOnly && game.phase !== 'roll');
+            var info = { sprite: it.icon, name: it.name, cost: null, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
+            return html`<button key=${it.id} class=${'item-btn' + (active ? ' sel' : '') + (blocked ? ' disabled' : '')}
               onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
-              onClick=${used ? null : function () { props.onUseItem(it); }}>
+              onClick=${blocked ? null : function () { props.onUseItem(it); }}>
               <span class="ib-icon">${it.icon}</span><span class="ib-name">${it.name}</span><span class="ib-count">×${n}</span>
             </button>`;
           })}
@@ -623,7 +699,7 @@
               var stock = E.shopStockOf(p, it.id), restockIn = E.shopRestockIn(p, it.id);
               var afford = p.gold >= it.cost, inStock = stock > 0;
               var blocked = !afford || !inStock;
-              var info = { sprite: it.icon, name: it.name, cost: it.cost, tags: itemTags(it), desc: it.desc };
+              var info = { sprite: it.icon, name: it.name, cost: it.cost, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
               return html`<button key=${it.id} class=${'shop-item' + (blocked ? ' disabled' : '')} disabled=${blocked}
                 onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
                 onClick=${blocked ? null : function () { props.onBuyItem(it.id); }}>
@@ -765,17 +841,37 @@
       </div>
       ${f.tags && f.tags.length ? html`<div class="ic-tags">${f.tags.map(function (t, i) { return html`<span class="tag" key=${i}>${t}</span>`; })}</div>` : null}
       <div class="ic-desc">${f.desc}</div>
+      ${f.odds ? html`<div class="ic-odds">
+        ${f.odds.map(function (o) {
+          return html`<div class="odds-row" key=${o.id}>
+            <span class="odds-name">${o.icon} ${o.name}</span>
+            <span class="odds-pct">${o.pct}%</span>
+          </div>`;
+        })}
+      </div>` : null}
     </div>`;
   }
 
+  // Doubles as a chooser: with `choices` it lists them and passes the picked key to run().
   function ConfirmDialog(props) {
     var c = props.confirm;
     return html`<div class="overlay confirm-overlay" onClick=${props.onCancel}>
       <div class="confirm-card" onClick=${function (e) { e.stopPropagation(); }}>
         <div class="confirm-icon">${c.icon || '❓'}</div>
         <div class="confirm-text">${c.text}</div>
+        ${c.choices ? html`<div class="confirm-choices">
+          ${c.choices.map(function (ch) {
+            return html`<button key=${ch.key} class="choice-row" onClick=${function () { props.onPick(ch.key); }}>
+              <span class="choice-icon">${ch.icon}</span>
+              <span class="choice-body">
+                <span class="choice-label">${ch.label}</span>
+                ${ch.sub ? html`<span class="choice-sub">${ch.sub}</span>` : null}
+              </span>
+            </button>`;
+          })}
+        </div>` : null}
         <div class="confirm-actions">
-          <button class="btn-primary" onClick=${props.onYes}>${c.yes || 'Confirm'}</button>
+          ${c.choices ? null : html`<button class="btn-primary" onClick=${props.onYes}>${c.yes || 'Confirm'}</button>`}
           <button class="btn-ghost" onClick=${props.onCancel}>Cancel</button>
         </div>
       </div>
@@ -802,6 +898,8 @@
     var revealKey = useRef(0);
     var statsRef = useRef(null);
     var flKey = useRef(0);
+    var aiActs = useRef(0);    // actions the AI has taken this turn
+    var aiTurn = useRef(-1);   // which turn that budget belongs to
     var STEP_DELAY = 360;
     var resetUi = function () { setUi({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); };
     // switching tabs cancels any in-progress board selection (placing / targeting / etc.)
@@ -810,11 +908,18 @@
     // confirmation gate for irreversible actions (build / use item / fire / end turn).
     // When the player has turned confirmations off, run the action immediately.
     function askConfirm(opts) {
+      // never gate a computer player behind a dialog it can't click
+      if (game.players[game.current].kind === 'ai') { opts.run(); return; }
       if (game.config && game.config.confirmActions === false) { opts.run(); return; }
       setConfirm(opts);
     }
     function confirmYes() { var run = confirm && confirm.run; setConfirm(null); if (run) run(); }
     function confirmNo() { setConfirm(null); }
+    function confirmPick(key) { var run = confirm && confirm.run; setConfirm(null); if (run) run(key); }
+    // A chooser is INPUT, not a confirmation, so it ignores the "skip confirmations"
+    // setting — there is no sane default to skip to. AI seats never reach it; they pass
+    // their own choice straight to the engine.
+    function askChoice(opts) { setConfirm(opts); }
 
     // hover detail card — anchored to the hovered button (to its LEFT, over the
     // board) so it never overlaps or reflows the sidebar and steals its own hover.
@@ -856,11 +961,37 @@
     // No reroll to decide? Skip the "Move" button — auto-commit shortly after the
     // dice settles (brief pause so the player still sees the number).
     useEffect(function () {
-      if (game.phase === 'rolled' && !rolling && game.winner === null && game.players[game.current].rerolls <= 0) {
+      if (game.phase === 'rolled' && !rolling && game.winner === null &&
+          (game.players[game.current].rerolls <= 0 || game.chosenRoll)) {
         var t = setTimeout(function () { setGame(E.commitMove(game)); }, 550);
         return function () { clearTimeout(t); };
       }
     }, [game, rolling]);
+
+    // ---- computer players -------------------------------------------------------
+    // Drives an AI seat one action at a time through the SAME engine calls a human's
+    // clicks use, paced by AI_DELAY so the turn is watchable. Waits out animations and
+    // dialogs; the 'move' phase is walked by the step effect above.
+    useEffect(function () {
+      if (game.winner !== null) return;
+      var p = game.players[game.current];
+      if (!AI || p.kind !== 'ai') return;
+      if (rolling || confirm || reveal) return;
+      if (game.phase === 'move') return;
+      if (game.phase === 'rolled' && (p.rerolls <= 0 || game.chosenRoll)) return; // auto-commit effect has it
+      if (aiTurn.current !== game.turn) { aiTurn.current = game.turn; aiActs.current = 0; resetUi(); }
+      var t = setTimeout(function () {
+        if (aiActs.current >= AI_MAX_ACTIONS) { setGame(E.endTurn(game)); return; }
+        aiActs.current += 1;
+        var act = AI.decide(game);
+        if (act.type === 'roll') { doRoll(); return; }      // keep the dice animation
+        var next = AI.apply(game, act);
+        // engine rejected the action -> end the turn rather than retry it forever
+        if (next === game && act.type !== 'endTurn') next = E.endTurn(game);
+        setGame(next);
+      }, AI_DELAY);
+      return function () { clearTimeout(t); };
+    }, [game, rolling, confirm, reveal]);
 
     // Floating combat/economy numbers: diff each player's hp & gold between states
     // and spawn a rising number over their token. (A death-reset jumps HP back to
@@ -923,7 +1054,43 @@
     function startSnipe(fid) { setUi({ mode: 'sniper', typeId: null, plotId: null, facing: 'N', sniperFortId: fid, itemId: null }); }
 
     function onUseItem(it) {
-      if (p.usedItemThisTurn) return;
+      // spammable items are always usable; unspammable ones only if the slot is unspent
+      if (p.usedItemThisTurn && !E.isSpammable(it, game.config)) return;
+      if (it.preRollOnly && game.phase !== 'roll') {
+        toastKey.current -= 1;
+        setToast({ text: it.name + ' can only be used before you roll.', kind: 'info', key: toastKey.current });
+        return;
+      }
+      if (it.target === 'steps') {                  // Calculated Gamble: name your move
+        var lo = it.minSteps || 1, hi = it.maxSteps || 6, opts = [];
+        for (var n = lo; n <= hi; n++) opts.push(n);
+        askChoice({
+          icon: it.icon, text: 'Name your next move — this replaces your roll.',
+          choices: opts.map(function (v) {
+            return { key: v, icon: '🎲', label: 'Move ' + v, sub: 'step' + (v > 1 ? 's' : '') + ' forward' };
+          }),
+          run: function (steps) { setGame(E.useItem(game, it.id, { steps: steps })); resetUi(); }
+        });
+        return;
+      }
+      if (it.target === 'effect') {                 // Antidote: pick which affliction to cure
+        var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
+        if (!bad.length) {
+          toastKey.current -= 1;
+          setToast({ text: 'Nothing to cure — you have no negative effects.', kind: 'info', key: toastKey.current });
+          return;
+        }
+        askChoice({
+          icon: it.icon, text: 'Cure which effect? Only the one you pick is removed.',
+          choices: bad.map(function (e) {
+            var d = D.EFFECTS[e.effect];
+            return { key: e.effect, icon: d.icon, label: d.name,
+              sub: d.desc + ' · ' + e.turns + ' turn' + (e.turns > 1 ? 's' : '') + ' left' };
+          }),
+          run: function (effect) { setGame(E.useItem(game, it.id, { effect: effect })); resetUi(); }
+        });
+        return;
+      }
       if (it.target === 'none') {
         askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + '?',
           run: function () { setGame(E.useItem(game, it.id, null)); resetUi(); } });
@@ -1020,7 +1187,7 @@
     // primary bottom-bar action for the current phase
     var primaryAction = null;
     if (!rolling && phase === 'roll') primaryAction = html`<button class="btn-primary big" onClick=${doRoll}>🎲 Roll</button>`;
-    else if (!rolling && phase === 'rolled' && p.rerolls > 0) primaryAction = html`<div class="bar-roll">
+    else if (!rolling && phase === 'rolled' && p.rerolls > 0 && !game.chosenRoll) primaryAction = html`<div class="bar-roll">
         <button class="btn-primary" onClick=${doMove}>Move ${game.dice}</button>
         <button class="btn-ghost" onClick=${doReroll}>🍀 Reroll (${p.rerolls})</button>
       </div>`;
@@ -1041,9 +1208,8 @@
           </div>
           <div class="players">
             ${game.players.map(function (pl) {
-              var cpTotal = game.map.requireCheckpoints ? game.map.checkpoints.length : 0;
               return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current}
-                cpTotal=${cpTotal} cpDone=${cpTotal ? cpTotal - E.missingCheckpoints(game, pl).length : 0}
+                targetLaps=${game.targetLaps} income=${nextIncome(game, pl)}
                 targetable=${(ui.mode === 'sniper' || ui.mode === 'item-player') && pl.id !== game.current} onTarget=${onToken} />`;
             })}
           </div>
@@ -1066,8 +1232,8 @@
             ${rolling ? html`<div class="dice rolling">🎲 ${face}</div>` : null}
             ${!rolling && phase === 'rolled' ? html`<div class="rolled">
               <div class="dice">🎲 ${game.dice}</div>
-              ${p.rerolls > 0 ? html`<span class="note small">Move, or spend a reroll.</span>`
-                : html`<span class="auto-move-note">Moving ${game.dice}…</span>`}
+              ${p.rerolls > 0 && !game.chosenRoll ? html`<span class="note small">Move, or spend a reroll.</span>`
+                : html`<span class="auto-move-note">${game.chosenRoll ? 'Chosen move ' : 'Moving '}${game.dice}…</span>`}
             </div>` : null}
             ${phase === 'fork' ? html`<div class="note">Pick a glowing fork on the board.</div>` : null}
           </div>` : null}
@@ -1103,7 +1269,7 @@
         </aside>
 
         ${hover ? html`<${InfoCard} info=${hover} />` : null}
-        ${confirm ? html`<${ConfirmDialog} confirm=${confirm} onYes=${confirmYes} onCancel=${confirmNo} />` : null}
+        ${confirm ? html`<${ConfirmDialog} confirm=${confirm} onYes=${confirmYes} onPick=${confirmPick} onCancel=${confirmNo} />` : null}
         ${toast ? html`<div key=${toast.key} class=${'toast lk-' + toast.kind}>${toast.text}</div>` : null}
         ${reveal ? html`<${EventReveal} key=${reveal.key} event=${reveal} players=${game.players} />` : null}
         ${book ? html`<${Book} onClose=${function () { setBook(false); }} />` : null}

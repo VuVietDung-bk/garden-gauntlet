@@ -103,6 +103,12 @@
   function effDamage(s, f) {
     var def = fortDef(f.type), d = def.damage;
     if (def.category === 'attack' && adjacentTorch(s, f)) d *= fortDef('torch').buff.damageMult;
+    // Strengthened is a FLAT bonus on anything of ours that actually deals damage, applied
+    // after the Torchwood multiplier so "+10" means +10 and not +20 next to a Torchwood.
+    if (d > 0) {
+      var st = hasEffect(player(s, f.owner), 'strong');
+      if (st) d += (st.power || 10);
+    }
     return d;
   }
 
@@ -129,7 +135,10 @@
   // the draw weight is INVERSELY proportional to cost, so cheap items appear far more
   // often than pricey ones. An item without a price falls back to an average weight.
   function grantRandomItem(s, p) {
-    var items = D.SUPPORT_ITEMS, weights = [], total = 0, i;
+    // shopOnly items (the Blind Box) are never handed out — the shop counter is the only
+    // place they exist, so every free-item source has to skip them.
+    var items = D.SUPPORT_ITEMS.filter(function (it) { return !it.shopOnly; });
+    var weights = [], total = 0, i;
     for (i = 0; i < items.length; i++) { var w = items[i].cost > 0 ? 1 / items[i].cost : 0; weights.push(w); total += w; }
     var r = Math.random() * total, it = items[items.length - 1];
     for (i = 0; i < items.length; i++) { r -= weights[i]; if (r <= 0) { it = items[i]; break; } }
@@ -160,10 +169,18 @@
       case 'interest': { var g = Math.floor(p.gold * fx.rate); p.gold += g; log(s, p.name + ' earns ' + g + ' interest.', 'gift'); break; }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + fx.amount); log(s, p.name + ' heals ' + fx.amount + '.', 'gift'); break;
       case 'damage': p.hp -= fx.amount; log(s, p.name + ' takes ' + fx.amount + ' damage.', 'hit'); break;
-      case 'item': grantRandomItem(s, p); break;
+      case 'item': { var ni = fx.count || 1; for (var gii = 0; gii < ni; gii++) grantRandomItem(s, p); break; }
       case 'loseitems': loseRandomItems(s, p, fx.amount); break;
-      case 'reroll': p.rerolls += (fx.amount || 1); log(s, p.name + ' gains a reroll.', 'gift'); break;
-      case 'cleanse': { var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; }); if (bad.length) { removeEffect(p, bad[0].effect); log(s, p.name + ' shakes off ' + D.EFFECTS[bad[0].effect].name + '.', 'gift'); } break; }
+      case 'reroll': p.rerolls += (fx.amount || 1); log(s, p.name + ' gains ' + (fx.amount || 1) + ' reroll' + ((fx.amount || 1) > 1 ? 's' : '') + '.', 'gift'); break;
+      case 'cleanse': {
+        var amt = fx.amount || 1;
+        for (var ci = 0; ci < amt; ci++) {
+          var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
+          if (!bad.length) break;
+          removeEffect(p, bad[0].effect); log(s, p.name + ' shakes off ' + D.EFFECTS[bad[0].effect].name + '.', 'gift');
+        }
+        break;
+      }
       case 'teleport': walkForward(s, p, fx.amount); log(s, p.name + ' warps ' + fx.amount + ' forward.', 'gift'); break;
       case 'knockback': walkBackward(s, p, fx.amount); log(s, p.name + ' is knocked back ' + fx.amount + '.', 'debuff'); break;
       case 'disable': { var owned = s.fortresses.filter(function (f) { return f.owner === p.id; }); if (owned.length) { var f = owned[Math.floor(Math.random() * owned.length)]; f.disabledTurns = Math.max(f.disabledTurns, fx.turns); log(s, p.name + '\'s ' + fortDef(f.type).name + ' is jammed.', 'debuff'); } break; }
@@ -217,11 +234,25 @@
       log(s, '🏆 ' + pl.name + ' wins the Garden Gauntlet!', 'lap');
     }
   }
+  // A forward teleport (gift / meta event) still CROSSES the start line, so it completes a
+  // lap exactly like a warp that lands on it — same rule as creditWarpToStart, independent
+  // of checkpoints. enterTile is called with normal=false so it only banks checkpoints; the
+  // lap is credited here instead.
   function walkForward(s, p, steps) {
-    for (var i = 0; i < steps; i++) { var cand = forwardCandidates(s, p); if (!cand.length) break; enterTile(s, p, cand[0], false); }
+    for (var i = 0; i < steps; i++) {
+      var cand = forwardCandidates(s, p); if (!cand.length) break;
+      enterTile(s, p, cand[0], false);
+      if (p.tile === s.map.start) creditWarpToStart(s, p);
+      if (s.winner !== null) break;                 // the teleport already won it
+    }
   }
   function walkBackward(s, p, steps) {
     for (var i = 0; i < steps; i++) {
+      // Never shove anyone back across a start line they already crossed: predecessors of
+      // START sit at the FAR end of the lap, so wrapping would leave them with the same lap
+      // count but a near-complete lap's worth of progress — i.e. a knockback would read as
+      // a huge gain in the standings.
+      if (p.tile === s.map.start) break;
       var preds = s.rev[p.tile] || [], best = null, bd = Infinity;
       for (var j = 0; j < preds.length; j++) { var d = s.distToStart[preds[j]]; if (d !== undefined && d < bd) { bd = d; best = preds[j]; } }
       if (best === null) { if (!preds.length) break; best = preds[0]; }
@@ -256,7 +287,7 @@
     for (var i = 0; i < s.fortresses.length; i++) {
       var f = s.fortresses[i], def = fortDef(f.type);
       if (f.owner === victim.id) continue;
-      if (def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.global) continue;
+      if (def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.category === 'reset' || def.global) continue;
       if (def.landOnly && !isLanding) continue;
       if (f.cooldownLeft > 0 || f.disabledTurns > 0) continue; // includes the arming period
       if (!coversTile(f, vt.x, vt.y, effRange(s, f))) continue;
@@ -278,6 +309,18 @@
     if (toRemove.length) s.fortresses = s.fortresses.filter(function (x) { return toRemove.indexOf(x.id) === -1; });
   }
 
+  // Thyme Warp: rewinds the board for EVERYONE, the owner included. It is deliberately a
+  // catch-up tool, not a weapon — whoever is furthest ahead loses the most ground, and
+  // everyone comes back to full HP. Laps already banked are untouched.
+  function thymeWarp(s, actor) {
+    log(s, actor.name + ' plants a Thyme Warp — the whole garden rewinds!', 'reset');
+    s.players.forEach(function (pl) {
+      pl.tile = pl.lastCheckpoint || s.map.start;
+      pl.hp = pl.maxHp;
+      log(s, pl.name + ' is pulled back to their last checkpoint, fully restored.', 'reset');
+    });
+  }
+
   function resetIfDead(s, p) {
     if (p.hp > 0) return false;
     p.hp = p.maxHp; p.effects = []; p.tile = p.lastCheckpoint || s.map.start;
@@ -286,20 +329,33 @@
   }
 
   // ---------- mines ----------
-  // Wall-nut: find a not-yet-consumed friendly Wall-nut that can take the hit meant
-  // for `fort` (a plant within its 3×3, but never the plant itself). Returns the
-  // shielding Wall-nut or null. `consumed` collects ids already spent this event.
-  function wallnutShield(s, fort, consumed) {
-    if (fortDef(fort.type).category === 'wall') return null; // a Wall-nut can't shield itself
+  // Hits a nut can still absorb. Older saves (and hand-built test fortresses) have no
+  // shieldLeft, so fall back to the def — a nut is always worth at least one hit.
+  function shieldLeftOf(f) {
+    var d = fortDef(f.type);
+    if (!d.protectRadius) return 0;
+    return (f.shieldLeft === undefined || f.shieldLeft === null) ? (d.shieldHp || 1) : f.shieldLeft;
+  }
+  function shieldCovers(w, f) {
+    return Math.max(Math.abs(w.x - f.x), Math.abs(w.y - f.y)) <= fortDef(w.type).protectRadius;
+  }
+  // Find a friendly nut with a hit to spare that can take the one meant for `fort` (a plant
+  // inside its 3×3, never the plant itself). `spent` maps nut id -> hits already absorbed
+  // this event. The CHEAPEST able nut goes first, so a 50-sun Wall-nut is spent before a
+  // Tall-nut that still has work to do.
+  function wallnutShield(s, fort, spent) {
+    if (fortDef(fort.type).category === 'wall') return null; // a nut can't shield a nut
+    var best = null, bestCost = Infinity;
     for (var i = 0; i < s.fortresses.length; i++) {
       var w = s.fortresses[i];
       if (w.id === fort.id || w.owner !== fort.owner) continue;
       var wd = fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius) continue;
-      if (consumed.indexOf(w.id) !== -1) continue;
-      if (Math.max(Math.abs(w.x - fort.x), Math.abs(w.y - fort.y)) <= wd.protectRadius) return w;
+      if (shieldLeftOf(w) - ((spent && spent[w.id]) || 0) <= 0) continue;
+      if (!shieldCovers(w, fort)) continue;
+      if (wd.cost < bestCost) { bestCost = wd.cost; best = w; }
     }
-    return null;
+    return best;
   }
 
   function detonate(s, mine) {
@@ -314,23 +370,54 @@
         pl.hp -= mine.damage; log(s, pl.name + ' is caught in the blast (-' + mine.damage + ').', 'hit'); resetIfDead(s, pl);
       }
     });
-    // Fortress destruction, with Wall-nut interception. Non-wall plants in the blast
-    // try to be saved by a friendly Wall-nut (which dies instead); Wall-nuts that end
-    // up unspent and inside the blast are destroyed by it.
+    // Fortress destruction, resolved in three passes: AREA nuts (Tall-nut) first, since one
+    // hit of theirs saves their whole 3×3 at once; then per-plant nuts (Wall-nut) for what
+    // is left; then whatever nobody covered. Nuts pay their hits at the end and only fall
+    // once they run out.
     var inBlast = s.fortresses.filter(function (f) { return Math.max(Math.abs(f.x - mine.x), Math.abs(f.y - mine.y)) <= r; });
-    var consumed = [], toRemove = [];
-    inBlast.forEach(function (f) {
-      if (fortDef(f.type).category === 'wall') return; // Wall-nuts handled after
-      var w = wallnutShield(s, f, consumed);
-      if (w) { consumed.push(w.id); log(s, s.players[w.owner].name + '\'s Wall-nut shields their ' + fortDef(f.type).name + ' from the blast.', 'shield'); }
-      else { toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s ' + fortDef(f.type).name + ' is blown up.', 'boom'); }
+    var spent = {}, saved = {}, toRemove = [];
+
+    // 1. area shields — one hit covers every friendly plant in range, the nut included
+    s.fortresses.forEach(function (w) {
+      var wd = fortDef(w.type);
+      if (wd.category !== 'wall' || !wd.protectRadius || !wd.shieldAll) return;
+      if (shieldLeftOf(w) <= 0) return;
+      var saves = inBlast.filter(function (f) { return f.owner === w.owner && shieldCovers(w, f); });
+      if (!saves.length) return;                      // nothing of theirs in the blast
+      spent[w.id] = 1;
+      saves.forEach(function (f) { saved[f.id] = true; });
+      log(s, s.players[w.owner].name + '\'s ' + wd.name + ' takes the whole blast, shielding ' +
+        saves.length + ' plant' + (saves.length > 1 ? 's' : '') + '.', 'shield');
     });
+
+    // 2. per-plant shields for anything the area nuts did not cover
     inBlast.forEach(function (f) {
-      if (fortDef(f.type).category === 'wall' && consumed.indexOf(f.id) === -1 && toRemove.indexOf(f.id) === -1) {
-        toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s Wall-nut is blown up.', 'boom');
+      if (saved[f.id] || fortDef(f.type).category === 'wall') return; // nuts handled below
+      var w = wallnutShield(s, f, spent);
+      if (w) {
+        spent[w.id] = (spent[w.id] || 0) + 1;
+        log(s, s.players[w.owner].name + '\'s ' + fortDef(w.type).name + ' shields their ' + fortDef(f.type).name + ' from the blast.', 'shield');
+      } else { toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s ' + fortDef(f.type).name + ' is blown up.', 'boom'); }
+    });
+
+    // 3. nuts in the blast that neither acted nor were shielded
+    inBlast.forEach(function (f) {
+      if (fortDef(f.type).category !== 'wall' || saved[f.id] || spent[f.id]) return;
+      if (toRemove.indexOf(f.id) === -1) {
+        toRemove.push(f.id); log(s, s.players[f.owner].name + '\'s ' + fortDef(f.type).name + ' is blown up.', 'boom');
       }
     });
-    consumed.forEach(function (id) { if (toRemove.indexOf(id) === -1) toRemove.push(id); });
+
+    // 4. charge the nuts that worked; they fall only when they run out
+    Object.keys(spent).forEach(function (id) {
+      var w = s.fortresses.filter(function (x) { return x.id === id; })[0];
+      if (!w) return;
+      var left = shieldLeftOf(w) - spent[id];
+      if (left > 0) { w.shieldLeft = left; }
+      else if (toRemove.indexOf(id) === -1) {
+        toRemove.push(id); log(s, s.players[w.owner].name + '\'s ' + fortDef(w.type).name + ' is spent.', 'boom');
+      }
+    });
     s.fortresses = s.fortresses.filter(function (f) { return toRemove.indexOf(f.id) === -1; });
   }
   // Mines count down per ROUND: a mine ticks only on ITS OWNER's turn (like fortress
@@ -400,10 +487,12 @@
     playerConfigs.forEach(function (pc, i) {
       s.players.push({
         id: i, name: pc.name, color: pc.color, accent: pc.accent, avatar: pc.avatar,
+        kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: pc.aiLevel === 'hard' ? 'hard' : 'easy',
         tile: map.start, hp: cfg.maxHp, maxHp: cfg.maxHp,
         gold: cfg.startGold, laps: 0, rerolls: cfg.startRerolls || 0, effects: [],
         items: JSON.parse(JSON.stringify(cfg.startItems || {})),
-        usedItemThisTurn: false, recharge: {}, aegisActive: false,
+        // startRecharge: plants nobody may open the game with start already on the clock
+        usedItemThisTurn: false, recharge: startingRecharge(), aegisActive: false,
         shovelOwned: false, shovelLevel: 0, shopOwned: false, shopStock: {},
         cpVisited: {}, lastCheckpoint: map.start
       });
@@ -453,6 +542,7 @@
   function rollDice(s0, forced) {
     var s = clone(s0);
     s.dice = forced || (1 + Math.floor(Math.random() * 6));
+    s.chosenRoll = false;   // an actual throw, not a Calculated Gamble
     log(s, cur(s).name + ' rolls a ' + s.dice + '.', 'roll');
     s.phase = 'rolled';
     return s;
@@ -460,6 +550,7 @@
   function useReroll(s0) {
     var s = clone(s0), p = cur(s);
     if (p.rerolls <= 0 || s.phase !== 'rolled') return s0;
+    if (s.chosenRoll) return s0;   // a Calculated Gamble was deliberately named, not rolled
     p.rerolls -= 1; s.dice = 1 + Math.floor(Math.random() * 6);
     log(s, p.name + ' rerolls — a ' + s.dice + '.', 'info');
     return s;
@@ -495,7 +586,14 @@
     if (cand.length === 0) return finishMove(s);
     else if (cand.length === 1) nextId = cand[0];
     else if (chosenTileId && cand.indexOf(chosenTileId) !== -1) nextId = chosenTileId;
-    else if (hasEffect(p, 'detour')) { nextId = cand[Math.floor(Math.random() * cand.length)]; log(s, p.name + ' is forced onto a detour.', 'debuff'); }
+    else if (hasEffect(p, 'detour')) {
+      nextId = cand[Math.floor(Math.random() * cand.length)];
+      // `power` is how many forks it forces; spend one and drop the effect once they run out.
+      var dt = hasEffect(p, 'detour');
+      dt.power = (dt.power || 1) - 1;
+      if (dt.power <= 0) removeEffect(p, 'detour');
+      log(s, p.name + ' is forced onto a detour' + (dt.power > 0 ? ' (' + dt.power + ' more)' : '') + '.', 'debuff');
+    }
     else { s.phase = 'fork'; s.pending.forkOptions = cand; return s; }
     s.pending.forkOptions = null;
     enterTile(s, p, nextId);
@@ -513,7 +611,10 @@
   function finishMove(s) {
     var p = cur(s); s.pending = null;
     if (s._moved && p.hp > 0 && s.winner === null && p.laps < s.targetLaps) resolveTileEvent(s, p);
-    if (p.laps >= s.targetLaps && s.winner === null) { s.winner = p.id; s.phase = 'gameover'; log(s, '🏆 ' + p.name + ' wins the Garden Gauntlet!', 'lap'); return s; }
+    // The tile event itself can end the game (a teleport across START, or a meta event that
+    // pushes someone over the line) — respect that instead of falling through to 'action'.
+    if (s.winner !== null) { s.phase = 'gameover'; return s; }
+    if (p.laps >= s.targetLaps) { s.winner = p.id; s.phase = 'gameover'; log(s, '🏆 ' + p.name + ' wins the Garden Gauntlet!', 'lap'); return s; }
     s.phase = 'action';
     // An Aegis Charm protects until the CURRENT player's next move ends — which is this
     // finishMove. (Used before rolling → this turn's move; used after moving → it survived
@@ -569,7 +670,15 @@
         log(s, txt, 'gift'); applyFx(s, p, fx, 'gift'); lines.push({ good: true, text: g.text });
       }
     }
-    if (kind === 'debuff' || kind === 'mixed') { var d = drawTiered(D.DEBUFFS); log(s, '☣️ ' + d.text + '.', 'debuff'); applyFx(s, p, d.fx, 'hazard'); resetIfDead(s, p); lines.push({ good: false, text: d.text }); }
+    if (kind === 'debuff' || kind === 'mixed') {
+      var hdraws = hasEffect(p, 'unlucky') ? 2 : 1;  // Unlucky = draw the hazard table twice
+      for (var di = 0; di < hdraws; di++) {
+        var d = drawTiered(D.DEBUFFS);
+        log(s, (hdraws > 1 ? '🐈‍⬛ ' : '☣️ ') + d.text + '.', 'debuff');
+        applyFx(s, p, d.fx, 'hazard'); resetIfDead(s, p);
+        lines.push({ good: false, text: d.text });
+      }
+    }
     if (kind === 'shop') { var it = grantRandomItem(s, p); log(s, '🛒 A wandering merchant supplies you.', 'gift'); lines.push({ good: true, text: 'Merchant: ' + it.icon + ' ' + it.name }); }
     if (kind === 'meta') {
       var fam = pickWeighted(D.META_EVENTS, 'family_w');
@@ -596,6 +705,11 @@
     return cost;
   }
   function rechargeLeft(p, typeId) { return p.recharge[typeId] || 0; }
+  function startingRecharge() {
+    var r = {};
+    D.FORTRESSES.forEach(function (def) { if (def.startRecharge) r[def.id] = def.startRecharge; });
+    return r;
+  }
 
   function buildFortress(s0, plotId, typeId, facing) {
     var s = clone(s0), p = cur(s);
@@ -610,8 +724,15 @@
     p.gold -= cost;
     if (hasEffect(p, 'discount')) removeEffect(p, 'discount');
     if (def.recharge) p.recharge[typeId] = def.recharge;
+    // resetAll (Thyme Warp) fires on the spot and never becomes a fortress — planting it
+    // IS using it, so the plot stays free and nothing is added to the board.
+    if (def.resetAll) {
+      log(s, p.name + ' plants a ' + def.name + ' for ' + cost + ' sun.', 'build');
+      thymeWarp(s, p);
+      return s;
+    }
     // arm (Potato Mine) reuses cooldownLeft: it can't fire until it counts down to 0.
-    s.fortresses.push({ id: 'f' + s.fortresses.length + '_' + s.turn, owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: def.arm || 0, disabledTurns: 0, usesLeft: def.uses || 0, lifeLeft: def.lifespan || 0, paidCost: cost });
+    s.fortresses.push({ id: 'f' + s.fortresses.length + '_' + s.turn, owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: def.arm || 0, disabledTurns: 0, usesLeft: def.uses || 0, lifeLeft: def.lifespan || 0, shieldLeft: def.protectRadius ? (def.shieldHp || 1) : 0, paidCost: cost });
     log(s, p.name + ' plants a ' + def.name + (def.directional ? ' facing ' + D.FACINGS[facing || 'N'].label : '') + ' for ' + cost + ' sun' + (def.arm ? ' — arming for ' + def.arm + ' rounds' : '') + '.', 'build');
     return s;
   }
@@ -716,19 +837,60 @@
     return s;
   }
 
+  // Support items split into SPAMMABLE (cheap: any number per turn) and UNSPAMMABLE
+  // (pricey: at most one per turn). `usedItemThisTurn` tracks only the unspammable slot.
+  function isSpammable(s, def) {
+    var thresh = (s.config && s.config.spammableUnder) || 125;
+    return (def.cost || 0) < thresh;
+  }
+
   // Use a support item. target shape depends on the item: {playerId} | {fortressId} | {x,y}
+  //   | {effect} (Antidote) | {steps} (Calculated Gamble)
   function useItem(s0, itemId, target) {
     var s = clone(s0), p = cur(s);
-    if (p.usedItemThisTurn) return s0;
     if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return s0;
     if (!p.items[itemId] || p.items[itemId] <= 0) return s0;
     var def = itemDef(itemId);
+    var spammable = isSpammable(s, def);
+    // an unspammable item is barred once this turn's single unspammable use is spent
+    if (!spammable && p.usedItemThisTurn) return s0;
     var ok = true;
     switch (itemId) {
       case 'antidote': {
+        // Cures ONE chosen affliction, not the whole set — picking which one is the
+        // decision the item is for. No choice (or a bogus one) is a no-op, never a
+        // silently wasted charge.
         var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
-        p.effects = p.effects.filter(function (e) { return D.EFFECTS[e.effect].good; });
-        log(s, p.name + ' uses Antidote' + (bad.length ? ' — cleansed ' + bad.length + ' effect(s).' : '.'), 'gift');
+        var wanted = target && target.effect;
+        var chosen = wanted && bad.filter(function (e) { return e.effect === wanted; })[0];
+        if (!chosen) { ok = false; break; }
+        removeEffect(p, chosen.effect);
+        log(s, p.name + ' uses Antidote — cures ' + D.EFFECTS[chosen.effect].name + '.', 'gift');
+        break;
+      }
+      case 'blindbox': {
+        // Draws from its OWN odds table, not the generic rarity curve — those odds are
+        // what make it worth its price on average (see SUPPORT_ITEMS).
+        var odds = def.odds || [], tot = 0, k;
+        for (k = 0; k < odds.length; k++) tot += odds[k].w;
+        if (!tot) { ok = false; break; }
+        var roll = Math.random() * tot, won = odds[odds.length - 1];
+        for (k = 0; k < odds.length; k++) { roll -= odds[k].w; if (roll <= 0) { won = odds[k]; break; } }
+        var prize = itemDef(won.id);
+        p.items[won.id] = (p.items[won.id] || 0) + 1;
+        log(s, p.name + ' opens a 🎲 Blind Box — ' + prize.icon + ' ' + prize.name + '!', 'gift');
+        break;
+      }
+      case 'gamble': {
+        // Names the next move. Only legal BEFORE rolling; it stands in for the roll, so it
+        // moves the turn straight to the 'rolled' phase with the chosen value. `chosenRoll`
+        // marks that this die was picked, not thrown (so nobody rerolls it away).
+        if (def.preRollOnly && s.phase !== 'roll') { ok = false; break; }
+        var n = target && target.steps;
+        var lo = def.minSteps || 1, hi = def.maxSteps || 6;
+        if (typeof n !== 'number' || n < lo || n > hi || n !== Math.floor(n)) { ok = false; break; }
+        s.dice = n; s.phase = 'rolled'; s.chosenRoll = true;
+        log(s, p.name + ' plays a Calculated Gamble — sets the move to ' + n + '.', 'gift');
         break;
       }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + def.heal); log(s, p.name + ' uses First-Aid Berry (+' + def.heal + ' HP).', 'gift'); break;
@@ -766,20 +928,26 @@
         var fid = target && target.fortressId;
         var f = fid && s.fortresses.filter(function (x) { return x.id === fid; })[0];
         if (!f || f.owner === p.id) { ok = false; break; }
-        var shield = wallnutShield(s, f, []);
-        if (shield) {
-          s.fortresses = s.fortresses.filter(function (x) { return x.id !== shield.id; });
-          log(s, s.players[f.owner].name + '\'s Wall-nut takes ' + p.name + '\'s rocket, saving their ' + fortDef(f.type).name + '!', 'shield');
+        // A friendly nut steps in front if one can; otherwise the target eats it itself —
+        // which is how a nut aimed at directly survives its first hits.
+        var shield = wallnutShield(s, f, {});
+        var struck = shield || f, left = shieldLeftOf(struck) - 1;
+        if (left > 0) {
+          struck.shieldLeft = left;
+          log(s, s.players[struck.owner].name + '\'s ' + fortDef(struck.type).name + ' holds against ' + p.name +
+            '\'s rocket' + (shield ? ', saving their ' + fortDef(f.type).name : '') + ' — ' + left + ' hit left.', 'shield');
         } else {
-          s.fortresses = s.fortresses.filter(function (x) { return x.id !== fid; });
-          log(s, p.name + '\'s rocket destroys ' + s.players[f.owner].name + '\'s ' + fortDef(f.type).name + '!', 'boom');
+          s.fortresses = s.fortresses.filter(function (x) { return x.id !== struck.id; });
+          if (shield) log(s, s.players[f.owner].name + '\'s ' + fortDef(shield.type).name + ' takes ' + p.name + '\'s rocket, saving their ' + fortDef(f.type).name + '!', 'shield');
+          else log(s, p.name + '\'s rocket destroys ' + s.players[f.owner].name + '\'s ' + fortDef(f.type).name + '!', 'boom');
         }
         break;
       }
       default: ok = false;
     }
     if (!ok) return s0;
-    p.items[itemId] -= 1; p.usedItemThisTurn = true;
+    p.items[itemId] -= 1;
+    if (!spammable) p.usedItemThisTurn = true;   // spammable items never spend the slot
     return s;
   }
 
@@ -787,9 +955,20 @@
     var s = clone(s0);
     if (s.winner !== null) return s;
     var p = cur(s);
-    p.effects = p.effects.filter(function (e) { if (e.appliedTurn < s.turn) e.turns -= 1; return e.turns > 0; });
+    p.effects = p.effects.filter(function (e) {
+      var d = D.EFFECTS[e.effect] || {};
+      // `persist` effects never expire by time — they are consumed when they fire (detour is
+      // spent at the next fork). `sameTurn` effects count the turn they were applied on, so a
+      // debuff whose consequence lands LATER in the same turn (No Build hits the build phase,
+      // which comes after movement) blocks exactly `turns` of the player's turns, not one
+      // extra. Everything else keeps a full turn after being applied (movement debuffs land
+      // before your move, so they must survive to your next one).
+      if (d.persist) return true;
+      if (d.sameTurn || e.appliedTurn < s.turn) e.turns -= 1;
+      return e.turns > 0;
+    });
     s.current = (s.current + 1) % s.players.length;
-    s.turn += 1; s.dice = null; s.pending = null;
+    s.turn += 1; s.dice = null; s.pending = null; s.chosenRoll = false;
     log(s, cur(s).name + '\'s turn.', 'info');
     return runUpkeep(s);
   }
@@ -797,7 +976,7 @@
   // ---------- read-only helpers ----------
   function previewCoverage(s, plot, typeId, facing, ownerId) {
     var def = fortDef(typeId);
-    if (def.global || def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy') return [];
+    if (def.global || def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.category === 'reset') return [];
     var fake = { type: typeId, x: plot.x, y: plot.y, facing: facing, owner: ownerId };
     var prb = hasEffect(player(s, ownerId), 'rangeboost');
     var r = def.range + (prb ? (prb.power || 1) : 0);
@@ -817,7 +996,9 @@
     SHOVEL_MAX_LEVEL: SHOVEL_MAX_LEVEL, SHOVEL_REFUND_PER_LEVEL: SHOVEL_REFUND_PER_LEVEL,
     fortDef: fortDef, itemDef: itemDef, previewCoverage: previewCoverage, hasEffect: hasEffect,
     fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints,
-    drawTiered: drawTiered, fxIsGood: fxIsGood
+    drawTiered: drawTiered, fxIsGood: fxIsGood, rankPlayers: rankPlayers,
+    shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers,
+    isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); }
   };
   root.GGEngine = ENGINE;
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
