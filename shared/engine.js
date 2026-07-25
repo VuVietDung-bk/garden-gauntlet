@@ -22,18 +22,38 @@
   }
   function fortDef(id) { for (var i = 0; i < D.FORTRESSES.length; i++) if (D.FORTRESSES[i].id === id) return D.FORTRESSES[i]; return null; }
   function itemDef(id) { for (var i = 0; i < D.SUPPORT_ITEMS.length; i++) if (D.SUPPORT_ITEMS[i].id === id) return D.SUPPORT_ITEMS[i]; return null; }
-  function pickWeighted(list, wKey) {
+
+  // ---------- deterministic RNG (seeded, lives IN state) ----------
+  // Every random draw runs through this so a game is fully reproducible from its seed: two
+  // engines fed the same seed + same actions reach the same state. That is the prerequisite
+  // for an authoritative online server (RNG on the server only) and for replay/testing.
+  // `s.rng` is a 32-bit integer advanced in place; since actions clone→mutate→return, the
+  // advanced value travels with the new state — no globals, still pure.
+  function seedRng(s, seed) {
+    var n = (seed === undefined || seed === null) ? (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) : seed;
+    s.rng = (n >>> 0) || 0x9e3779b9;   // never seed to 0
+  }
+  function rand(s) {                    // mulberry32 → float in [0,1)
+    s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+    var t = s.rng;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randInt(s, n) { return Math.floor(rand(s) * n); }
+
+  function pickWeighted(s, list, wKey) {
     var total = 0, i; for (i = 0; i < list.length; i++) total += list[i][wKey];
-    var r = Math.random() * total;
+    var r = rand(s) * total;
     for (i = 0; i < list.length; i++) { r -= list[i][wKey]; if (r <= 0) return list[i]; }
     return list[list.length - 1];
   }
   // Two-stage draw for the tiered GIFTS/DEBUFFS tables: pick a family by
   // `family_w`, then a tier within it by `w`. Returns the chosen tier
   // ({text, fx}) so callers keep using tier.text / tier.fx unchanged.
-  function drawTiered(families) {
-    var fam = pickWeighted(families, 'family_w');
-    return pickWeighted(fam.tiers, 'w');
+  function drawTiered(s, families) {
+    var fam = pickWeighted(s, families, 'family_w');
+    return pickWeighted(s, fam.tiers, 'w');
   }
   // logSeq is a monotonic id (the UI keys its toast off it); the log itself is capped
   // so a long game never grows the state we clone on every action.
@@ -140,7 +160,7 @@
     var items = D.SUPPORT_ITEMS.filter(function (it) { return !it.shopOnly; });
     var weights = [], total = 0, i;
     for (i = 0; i < items.length; i++) { var w = items[i].cost > 0 ? 1 / items[i].cost : 0; weights.push(w); total += w; }
-    var r = Math.random() * total, it = items[items.length - 1];
+    var r = rand(s) * total, it = items[items.length - 1];
     for (i = 0; i < items.length; i++) { r -= weights[i]; if (r <= 0) { it = items[i]; break; } }
     p.items[it.id] = (p.items[it.id] || 0) + 1;
     log(s, p.name + ' receives ' + it.icon + ' ' + it.name + '.', 'gift');
@@ -151,7 +171,7 @@
       var held = [];
       D.SUPPORT_ITEMS.forEach(function (it) { if (p.items[it.id] > 0) held.push(it.id); });
       if (!held.length) break;
-      var id = held[Math.floor(Math.random() * held.length)];
+      var id = held[randInt(s, held.length)];
       p.items[id] -= 1;
       log(s, p.name + ' loses ' + itemDef(id).icon + ' ' + itemDef(id).name + '.', 'debuff');
     }
@@ -183,7 +203,7 @@
       }
       case 'teleport': walkForward(s, p, fx.amount); log(s, p.name + ' warps ' + fx.amount + ' forward.', 'gift'); break;
       case 'knockback': walkBackward(s, p, fx.amount); log(s, p.name + ' is knocked back ' + fx.amount + '.', 'debuff'); break;
-      case 'disable': { var owned = s.fortresses.filter(function (f) { return f.owner === p.id; }); if (owned.length) { var f = owned[Math.floor(Math.random() * owned.length)]; f.disabledTurns = Math.max(f.disabledTurns, fx.turns); log(s, p.name + '\'s ' + fortDef(f.type).name + ' is jammed.', 'debuff'); } break; }
+      case 'disable': { var owned = s.fortresses.filter(function (f) { return f.owner === p.id; }); if (owned.length) { var f = owned[randInt(s, owned.length)]; f.disabledTurns = Math.max(f.disabledTurns, fx.turns); log(s, p.name + '\'s ' + fortDef(f.type).name + ' is jammed.', 'debuff'); } break; }
       case 'status': addEffect(s, p, fx.effect, fx.turns, fx.power); log(s, p.name + ': ' + D.EFFECTS[fx.effect].name + '.', D.EFFECTS[fx.effect].good ? 'gift' : 'debuff'); break;
       default: break;
     }
@@ -273,7 +293,7 @@
         var held = [];
         D.SUPPORT_ITEMS.forEach(function (it) { if (victim.items[it.id] > 0) held.push(it.id); });
         if (!held.length) { if (n === 0) log(s, src + ' finds no items to take from ' + victim.name + '.', 'info'); break; }
-        var id = held[Math.floor(Math.random() * held.length)];
+        var id = held[randInt(s, held.length)];
         victim.items[id] -= 1; owner.items[id] = (owner.items[id] || 0) + 1;
         log(s, src + ' lifts ' + itemDef(id).icon + ' ' + itemDef(id).name + ' from ' + victim.name + '.', 'debuff');
       }
@@ -449,7 +469,7 @@
     if (!wlist.length) { normal.forEach(function (t) { s.tileType[t.id] = 'blank'; }); return; }
 
     if (cfg.tileMix === 'random') {
-      normal.forEach(function (t) { s.tileType[t.id] = pickWeighted(wlist, 'weight').kind; });
+      normal.forEach(function (t) { s.tileType[t.id] = pickWeighted(s, wlist, 'weight').kind; });
       return;
     }
 
@@ -462,7 +482,7 @@
     quota.slice().sort(function (a, b) { return b.frac - a.frac; }).forEach(function (x) { if (leftover > 0) { x.base += 1; leftover -= 1; } });
     var bag = [];
     quota.forEach(function (x) { for (var i = 0; i < x.base; i++) bag.push(x.kind); });
-    for (var i = bag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp; }
+    for (var i = bag.length - 1; i > 0; i--) { var j = randInt(s, i + 1); var tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp; }
     normal.forEach(function (t, k) { s.tileType[t.id] = bag[k]; });
   }
 
@@ -481,8 +501,12 @@
       players: [], fortresses: [], mines: [], tileType: {},
       current: 0, turn: 1, phase: 'roll', dice: null, pending: null,
       log: [], logSeq: 0, winner: null, lastBoom: null, boomCount: 0,
-      lastEvent: null, eventSeq: 0
+      lastEvent: null, eventSeq: 0, rng: 0
     };
+    // Seed the RNG before ANY draw (tile-type assignment below is the first). A `seed` in the
+    // overrides makes the whole game reproducible (server/online, replay, tests); offline it
+    // is left out, so seedRng picks a fresh random seed for a normal varied game.
+    seedRng(s, cfg.seed);
     assignTileTypes(s, map, cfg);
     playerConfigs.forEach(function (pc, i) {
       s.players.push({
@@ -541,7 +565,7 @@
 
   function rollDice(s0, forced) {
     var s = clone(s0);
-    s.dice = forced || (1 + Math.floor(Math.random() * 6));
+    s.dice = forced || (1 + randInt(s, 6));
     s.chosenRoll = false;   // an actual throw, not a Calculated Gamble
     log(s, cur(s).name + ' rolls a ' + s.dice + '.', 'roll');
     s.phase = 'rolled';
@@ -551,7 +575,7 @@
     var s = clone(s0), p = cur(s);
     if (p.rerolls <= 0 || s.phase !== 'rolled') return s0;
     if (s.chosenRoll) return s0;   // a Calculated Gamble was deliberately named, not rolled
-    p.rerolls -= 1; s.dice = 1 + Math.floor(Math.random() * 6);
+    p.rerolls -= 1; s.dice = 1 + randInt(s, 6);
     log(s, p.name + ' rerolls — a ' + s.dice + '.', 'info');
     return s;
   }
@@ -587,7 +611,7 @@
     else if (cand.length === 1) nextId = cand[0];
     else if (chosenTileId && cand.indexOf(chosenTileId) !== -1) nextId = chosenTileId;
     else if (hasEffect(p, 'detour')) {
-      nextId = cand[Math.floor(Math.random() * cand.length)];
+      nextId = cand[randInt(s, cand.length)];
       // `power` is how many forks it forces; spend one and drop the effect once they run out.
       var dt = hasEffect(p, 'detour');
       dt.power = (dt.power || 1) - 1;
@@ -647,7 +671,7 @@
     if (scope === 'others') return s.players.filter(function (x) { return x.id !== p.id; });
     if (scope === 'lowest') { var r = rankPlayers(s); return [r[r.length - 1]]; }
     if (scope === 'leader') { var r2 = rankPlayers(s); return [r2[0]]; }
-    if (scope === 'random1') return [s.players[Math.floor(Math.random() * s.players.length)]];
+    if (scope === 'random1') return [s.players[randInt(s, s.players.length)]];
     return s.players.slice(); // 'all'
   }
 
@@ -664,7 +688,7 @@
     if (kind === 'gift' || kind === 'mixed') {
       var draws = hasEffect(p, 'lucky') ? 2 : 1; // Lucky = draw the gift table twice
       for (var gi = 0; gi < draws; gi++) {
-        var g = drawTiered(D.GIFTS);
+        var g = drawTiered(s, D.GIFTS);
         var fx = hasEffect(p, 'curse') ? curseFx(g.fx) : g.fx;
         var txt = (draws > 1 ? '🍀 ' : '🎁 ') + g.text + (fx !== g.fx ? ' (cursed — halved)' : '') + '.';
         log(s, txt, 'gift'); applyFx(s, p, fx, 'gift'); lines.push({ good: true, text: g.text });
@@ -673,7 +697,7 @@
     if (kind === 'debuff' || kind === 'mixed') {
       var hdraws = hasEffect(p, 'unlucky') ? 2 : 1;  // Unlucky = draw the hazard table twice
       for (var di = 0; di < hdraws; di++) {
-        var d = drawTiered(D.DEBUFFS);
+        var d = drawTiered(s, D.DEBUFFS);
         log(s, (hdraws > 1 ? '🐈‍⬛ ' : '☣️ ') + d.text + '.', 'debuff');
         applyFx(s, p, d.fx, 'hazard'); resetIfDead(s, p);
         lines.push({ good: false, text: d.text });
@@ -681,8 +705,8 @@
     }
     if (kind === 'shop') { var it = grantRandomItem(s, p); log(s, '🛒 A wandering merchant supplies you.', 'gift'); lines.push({ good: true, text: 'Merchant: ' + it.icon + ' ' + it.name }); }
     if (kind === 'meta') {
-      var fam = pickWeighted(D.META_EVENTS, 'family_w');
-      var mt = pickWeighted(fam.tiers, 'w');
+      var fam = pickWeighted(s, D.META_EVENTS, 'family_w');
+      var mt = pickWeighted(s, fam.tiers, 'w');
       var targets = metaTargets(s, p, fam.scope);
       log(s, '🌐 ' + mt.text + '.', 'meta');
       targets.forEach(function (tp) { applyFx(s, tp, mt.fx, fam.name); resetIfDead(s, tp); });
@@ -874,7 +898,7 @@
         var odds = def.odds || [], tot = 0, k;
         for (k = 0; k < odds.length; k++) tot += odds[k].w;
         if (!tot) { ok = false; break; }
-        var roll = Math.random() * tot, won = odds[odds.length - 1];
+        var roll = rand(s) * tot, won = odds[odds.length - 1];
         for (k = 0; k < odds.length; k++) { roll -= odds[k].w; if (roll <= 0) { won = odds[k]; break; } }
         var prize = itemDef(won.id);
         p.items[won.id] = (p.items[won.id] || 0) + 1;
@@ -998,7 +1022,9 @@
     fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints,
     drawTiered: drawTiered, fxIsGood: fxIsGood, rankPlayers: rankPlayers,
     shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers,
-    isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); }
+    isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); },
+    // seeded RNG — exposed for the online server / replay / deterministic tests
+    seedRng: seedRng, rand: rand, randInt: randInt
   };
   root.GGEngine = ENGINE;
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

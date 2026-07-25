@@ -1,11 +1,17 @@
 /*
- * Build step for Netlify. The game is fully static under public/, so "building"
- * only needs to verify the publish directory and its entry files exist.
+ * Build step for Netlify. The rules code lives in /shared (single source of truth);
+ * this first copies it into public/game, then verifies the fully-static publish
+ * directory and its entry files exist.
  */
 const fs = require('fs');
 const path = require('path');
+const syncShared = require('./sync-shared');
 
 const publicDir = path.join(__dirname, '..', 'public');
+
+// /shared -> public/game before checking, so a fresh checkout (game/ gitignored) is publishable
+const synced = syncShared();
+console.log('Synced ' + synced + ' shared file(s) -> public/game/');
 const required = [
   'index.html', 'app.js', 'styles.css',
   'game/data.js', 'game/maps.js', 'game/engine.js',

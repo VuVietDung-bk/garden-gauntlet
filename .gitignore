@@ -1,2 +1,12 @@
 ROADMAP.md
 AI_PLAYERS.md
+ONLINE_PLAN.md
+node_modules/
+
+/public/game/data.js
+/public/game/engine.js
+/public/game/maps.js
+/public/game/ai.js
+/node_modules
+# local persistence (JSON db store)
+/server/.data/

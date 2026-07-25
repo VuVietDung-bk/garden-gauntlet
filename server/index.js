@@ -1,0 +1,115 @@
+/*
+ * Garden Gauntlet online server (ONLINE_PLAN.md §3): one Node process serves the static
+ * client (public/) over HTTP *and* the realtime game over WebSocket on the same origin —
+ * no CORS, one thing to deploy. `npm start` runs this; `npm run serve:static` runs the
+ * old static-only dev server (server.js).
+ *
+ * Step 2 (this file) is the bootstrap: HTTP static + a WS endpoint that tracks connection
+ * lifecycle and answers a health ping. Rooms/lobby (step 3) and intent→engine (step 4)
+ * attach through the `onMessage` seam below.
+ */
+const http = require('http');
+const { WebSocketServer } = require('ws');
+const { serveStatic } = require('./static');
+const protocol = require('./protocol');
+
+// Shared rules code (single source of truth in /shared). require caches by path, so the D
+// object the engine sees is the very same one loadMaps() populates below.
+const D = require('../shared/data.js');
+const M = require('../shared/maps.js');
+const E = require('../shared/engine.js');
+const AI = require('../shared/ai.js');
+const { loadMaps } = require('./maps-loader');
+const RoomManager = require('./rooms');
+const auth = require('./auth');
+const { Db } = require('./db');
+const { createRest } = require('./rest');
+const ratelimit = require('./ratelimit');
+
+const PORT = process.env.PORT || 3000;
+// Per-connection burst limiter for WS intents (§15.4): capacity tokens, refilled over the window.
+const wsBucket = ratelimit.tokenBucket({
+  capacity: Number(process.env.GG_RL_WS) || 20,
+  windowMs: Number(process.env.GG_RL_WS_MS) || 10000
+});
+// Hard cap on a single WS frame (§15.4) so a client can't ship an oversized payload.
+const WS_MAX_PAYLOAD = Number(process.env.GG_WS_MAX) || 262144;
+
+const mapCount = loadMaps(D, M);
+const db = new Db();                         // §8 persistence (portable JSON store)
+const rest = createRest(db);                 // §8/§9 REST endpoints
+const rooms = new RoomManager({ D: D, E: E, AI: AI, db: db });
+
+const server = http.createServer((req, res) => {
+  var url = req.url.split('?')[0];
+  // /health for uptime checks / deploy probes.
+  if (url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, conns: wss ? wss.clients.size : 0 }));
+    return;
+  }
+  if (rest.owns(url)) { rest.handle(req, res); return; }   // REST (auth / me / matches / presets)
+  serveStatic(req, res);                                    // everything else is a static file
+});
+
+// WebSocket lives on the same server, path /ws (keeps room for future HTTP routes).
+const wss = new WebSocketServer({ server: server, path: '/ws', maxPayload: WS_MAX_PAYLOAD });
+
+let nextConnId = 1;
+
+wss.on('connection', (ws) => {
+  ws.connId = nextConnId++;
+  ws.isAlive = true;
+  ws._bucket = wsBucket.create();       // §15.4 intent burst budget for this connection
+  ws.on('pong', () => { ws.isAlive = true; });
+
+  ws.on('message', (raw) => {
+    const msg = protocol.parse(raw.toString());
+    if (!msg) { protocol.error(ws, 'bad_message', 'expected JSON with a "t" field'); return; }
+    onMessage(ws, msg);
+  });
+
+  ws.on('close', () => { rooms.onClose(ws); });
+  ws.on('error', () => { /* swallow; close will follow */ });
+});
+
+// Message router: health ping, then the RoomManager (lobby lifecycle + protocol). Intent →
+// engine routing (Bước 4) will attach here too. Anything unhandled gets a clean error.
+function onMessage(ws, msg) {
+  if (msg.t === 'ping') { protocol.send(ws, 'pong', { at: Date.now() }); return; }
+  if (msg.t === 'auth') { handleWsAuth(ws, msg); return; }
+  // Spend an intent token before touching game state (§15.4): a wedged/malicious client can't
+  // flood the room and starve `drive`. Other message types (lobby edits, join) are low-rate.
+  if (msg.t === 'intent' && !wsBucket.take(ws._bucket)) { protocol.error(ws, 'rate_limited', 'slow down'); return; }
+  if (rooms.handle(ws, msg)) return;
+  protocol.error(ws, 'not_implemented', 'unknown message type: ' + msg.t);
+}
+
+// Associate this socket with a logged-in account (§8): the client sends its access token; on
+// success we stamp identity onto the ws so create_room/join_room can fill seat.userId + name.
+function handleWsAuth(ws, msg) {
+  var payload = msg.token && auth.verify(msg.token, db.secret());
+  if (!payload || payload.typ !== 'access') { ws.userId = null; protocol.error(ws, 'bad_token', 'not signed in'); return; }
+  db.findUserById(payload.sub).then(function (u) {
+    if (!u) { ws.userId = null; protocol.error(ws, 'bad_token', 'unknown user'); return; }
+    ws.userId = u.id; ws.userName = u.displayName; ws.userAvatar = u.avatar;
+    protocol.send(ws, 'authed', { user: auth.publicUser(u) });
+  });
+}
+
+// Heartbeat: drop sockets that stop answering (browsers that vanish without a close frame).
+const HEARTBEAT_MS = 30000;
+const heartbeat = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) { /* ignore */ }
+  });
+}, HEARTBEAT_MS);
+wss.on('close', () => clearInterval(heartbeat));
+
+server.listen(PORT, () => {
+  console.log('Garden Gauntlet online server: http://localhost:' + PORT + '  (ws: /ws, ' + mapCount + ' maps)');
+});
+
+module.exports = { server: server, wss: wss };

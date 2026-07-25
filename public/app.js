@@ -31,7 +31,6 @@
     var o = {};
     CFG_NUM_FIELDS.forEach(function (f) { o[f.key] = D.CONFIG[f.key]; });
     o.startItems = Object.assign({}, D.CONFIG.startItems || {});
-    o.confirmActions = D.CONFIG.confirmActions !== false;
     o.tileMix = D.CONFIG.tileMix || 'balanced';
     o.tileWeights = Object.assign({}, D.CONFIG.tileWeights || {});
     return o;
@@ -52,10 +51,65 @@
   }
   function saveSettings(cfg) { try { window.localStorage.setItem('gg_settings', JSON.stringify(cfg)); } catch (e) {} }
   function clampNum(v, f) { if (isNaN(v)) v = f.min; return Math.max(f.min, Math.min(f.max, v)); }
+  // "Ask to confirm actions" is a PER-PLAYER preference (not part of the shared game config),
+  // so online each player picks their own; it lives in localStorage, read by every Game.
+  function loadConfirmPref() { try { var v = window.localStorage.getItem('gg_confirm'); return v === null ? true : v === '1'; } catch (e) { return true; } }
+  function saveConfirmPref(b) { try { window.localStorage.setItem('gg_confirm', b ? '1' : '0'); } catch (e) {} }
+  // Online session (room code + per-seat resume token) so a refresh or a dropped connection
+  // can rejoin the same seat mid-game (§7). Cleared when the player deliberately leaves.
+  function loadSession() { try { return JSON.parse(window.localStorage.getItem('gg_session') || 'null'); } catch (e) { return null; } }
+  function saveSession(s) { try { window.localStorage.setItem('gg_session', JSON.stringify(s)); } catch (e) {} }
+  function clearSession() { try { window.localStorage.removeItem('gg_session'); } catch (e) {} }
+  // Account auth (§8): {accessToken, refreshToken, user} in localStorage. Guests simply have none.
+  function loadAuth() { try { return JSON.parse(window.localStorage.getItem('gg_auth') || 'null'); } catch (e) { return null; } }
+  function saveAuth(a) { try { window.localStorage.setItem('gg_auth', JSON.stringify(a)); } catch (e) {} }
+  function clearAuth() { try { window.localStorage.removeItem('gg_auth'); } catch (e) {} }
+  function updateAuthUser(user) { var a = loadAuth(); if (a) { a.user = user; saveAuth(a); } }
+  // fetch wrapper that attaches the bearer token and transparently refreshes it once on 401.
+  function api(method, path, body) {
+    var a = loadAuth();
+    function call(tok) {
+      var h = { 'Content-Type': 'application/json' };
+      if (tok) h.Authorization = 'Bearer ' + tok;
+      return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    }
+    return call(a && a.accessToken).then(function (res) {
+      if (res.status !== 401 || !a || !a.refreshToken) return res;
+      return fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: a.refreshToken }) })
+        .then(function (rr) { return rr.ok ? rr.json() : null; })
+        .then(function (j) {
+          if (!j) { clearAuth(); return res; }
+          a.accessToken = j.accessToken; saveAuth(a);
+          return call(a.accessToken);
+        });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (json) { return { status: res.status, json: json }; });
+    });
+  }
 
   // avatar may be an emoji (default) or an uploaded image data-URL
   function isImgAvatar(av) { return typeof av === 'string' && av.indexOf('data:') === 0; }
   function avatarInner(av) { return isImgAvatar(av) ? html`<img class="av-img" src=${av} alt="" />` : av; }
+  // Read an uploaded image, crop to square and downscale to 64px -> a tiny JPEG data-URL (kept
+  // small because it lives in game state / the account record). Calls cb(dataUrl).
+  function cropImageFile(file, cb) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 64, c = document.createElement('canvas'); c.width = size; c.height = size;
+        var ctx = c.getContext('2d');
+        var s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        cb(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  // A small palette of plant/creature emoji for picking an avatar without uploading.
+  var AVATAR_EMOJI = ['🌱', '🌻', '🌵', '🍓', '🫐', '🥦', '🌶️', '🍄', '🌸', '🌷', '🍅', '🥕', '🌽', '🍀', '🐛', '🐝', '🦋', '🐌'];
 
   // Short capability tags for a fortress (shared by the Almanac and hover tooltips).
   function fortTags(f) {
@@ -119,6 +173,86 @@
   // ===================================================================
   //  SETUP
   // ===================================================================
+  // Reusable full game-settings editor (numbers, starting items, tile mix). Shared by the
+  // offline Setup screen and the online host's Lobby. Pure: it calls onChange(newCfg) with a
+  // fresh cfg object; the parent owns the state. (The confirm-actions toggle is NOT here — it
+  // is a per-player preference handled separately by each screen.)
+  function GameSettingsPanel(props) {
+    var cfg = props.cfg, mapId = props.mapId, onChange = props.onChange, ro = !!props.readOnly;
+    function setKey(k, v) { var n = Object.assign({}, cfg); n[k] = v; onChange(n); }
+    function setItemCount(id, v) { var it = Object.assign({}, cfg.startItems); if (v <= 0) delete it[id]; else it[id] = v; onChange(Object.assign({}, cfg, { startItems: it })); }
+    function setTileWeight(k, v) { var w = Object.assign({}, cfg.tileWeights); w[k] = Math.max(0, Math.min(99, v)); onChange(Object.assign({}, cfg, { tileWeights: w })); }
+    function setTileMix(m) { onChange(Object.assign({}, cfg, { tileMix: m })); }
+    return html`<div class=${'cfg-body' + (ro ? ' read-only' : '')}>
+      <div class="cfg-grid">
+        ${CFG_NUM_FIELDS.map(function (f) {
+          var val = f.pct ? Math.round((cfg[f.key] || 0) * 100) : cfg[f.key];
+          return html`<label class="cfg-field" key=${f.key}>
+            <span class="cfg-label">${f.label}${f.pct ? ' (%)' : ''}</span>
+            <input class="cfg-input" type="number" value=${val} disabled=${ro}
+              min=${f.pct ? 0 : f.min} max=${f.pct ? 100 : f.max} step=${f.pct ? 5 : f.step}
+              onInput=${function (e) {
+                var raw = parseFloat(e.target.value);
+                var v = f.pct ? clampNum(raw, { min: 0, max: 100 }) / 100 : clampNum(raw, f);
+                setKey(f.key, v);
+              }} />
+          </label>`;
+        })}
+      </div>
+      <div class="cfg-items">
+        <span class="cfg-label">Starting items</span>
+        <div class="cfg-item-row">
+          ${D.SUPPORT_ITEMS.map(function (it) {
+            var n = cfg.startItems[it.id] || 0;
+            return html`<div class="cfg-item" key=${it.id} title=${it.name}>
+              <span class="cfg-item-icon">${it.icon}</span>
+              ${ro ? null : html`<button class="step" onClick=${function () { setItemCount(it.id, Math.max(0, n - 1)); }}>−</button>`}
+              <span class="cfg-item-n">${n}</span>
+              ${ro ? null : html`<button class="step" onClick=${function () { setItemCount(it.id, Math.min(9, n + 1)); }}>+</button>`}
+            </div>`;
+          })}
+        </div>
+      </div>
+      ${(function () {
+        var mm = D.MAPS[mapId];
+        var N = mm ? mm.tiles.filter(function (t) { return t.kind !== 'start' && t.kind !== 'checkpoint'; }).length : 0;
+        var totalW = 0; D.TILE_KINDS.forEach(function (k) { totalW += (cfg.tileWeights[k.kind] || 0); });
+        return html`<div class="cfg-tiles">
+          <div class="cfg-label-row">
+            <span class="cfg-label">Tile mix <span class="panel-hint">${N} path tiles on this map</span></span>
+            <div class="mix-mode">
+              <button class=${'chip tiny' + (cfg.tileMix !== 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('balanced'); }}>Balanced</button>
+              <button class=${'chip tiny' + (cfg.tileMix === 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('random'); }}>Random</button>
+            </div>
+          </div>
+          <div class="cfg-tile-row">
+            ${D.TILE_KINDS.map(function (tk) {
+              var w = cfg.tileWeights[tk.kind] || 0;
+              var approx = totalW > 0 ? Math.round(N * w / totalW) : 0;
+              return html`<div class="cfg-tile" key=${tk.kind}>
+                <span class="cfg-tile-icon">${tk.icon || '⬜'}</span>
+                <span class="cfg-tile-name">${tk.kind}</span>
+                <input class="cfg-tile-input" type="number" min="0" max="99" value=${w} disabled=${ro}
+                  onInput=${function (e) { var v = parseInt(e.target.value, 10); setTileWeight(tk.kind, isNaN(v) ? 0 : v); }} />
+                <span class="cfg-tile-approx">≈ ${approx}</span>
+              </div>`;
+            })}
+          </div>
+          <div class="note small">${cfg.tileMix === 'random'
+            ? 'Random: every tile is rolled independently — counts vary between games (≈ shows the average).'
+            : 'Balanced: each map gets these exact counts, so the mix never skews.'}</div>
+        </div>`;
+      })()}
+      ${ro ? null : html`<button class="btn-ghost small" onClick=${function () { onChange(cfgDefaults()); }}>↺ Reset to defaults</button>`}
+    </div>`;
+  }
+
+  // A compact settings summary line (collapsed state / non-host lobby view).
+  function cfgSummary(cfg) {
+    return cfg.defaultTargetLaps + ' laps · HP ' + cfg.maxHp + ' · sun ' + cfg.startGold +
+      ' (+' + cfg.passiveIncome + '/round) · shovel ' + cfg.shovelCost + ' · tiles ' + cfg.tileMix;
+  }
+
   function Setup(props) {
     var _map = useState('medium'); var mapId = _map[0], setMapId = _map[1];
     var _n = useState(2); var count = _n[0], setCount = _n[1];
@@ -131,30 +265,11 @@
     // --- per-game settings (override CONFIG before starting) ---
     var _cfg = useState(loadSettings()); var cfg = _cfg[0], setCfg = _cfg[1];
     var _showCfg = useState(false); var showCfg = _showCfg[0], setShowCfg = _showCfg[1];
-    function setCfgKey(k, v) { var n = Object.assign({}, cfg); n[k] = v; setCfg(n); }
-    function setItemCount(id, v) { var it = Object.assign({}, cfg.startItems); if (v <= 0) delete it[id]; else it[id] = v; setCfg(Object.assign({}, cfg, { startItems: it })); }
-    function setTileWeight(k, v) { var w = Object.assign({}, cfg.tileWeights); w[k] = Math.max(0, Math.min(99, v)); setCfg(Object.assign({}, cfg, { tileWeights: w })); }
-    function setTileMix(m) { setCfg(Object.assign({}, cfg, { tileMix: m })); }
+    var _confirm = useState(loadConfirmPref()); var confirmActions = _confirm[0], setConfirmActions = _confirm[1];
+    function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
     function setName(i, v) { var n = names.slice(); n[i] = v; setNames(n); }
     function setAvatar(i, v) { var a = avatars.slice(); a[i] = v; setAvatars(a); }
-    // read an uploaded image, crop-to-square and downscale to 64px so the data-URL
-    // stays tiny (it is stored in game state and cloned on every action).
-    function onFile(i, file) {
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        var img = new Image();
-        img.onload = function () {
-          var size = 64, c = document.createElement('canvas'); c.width = size; c.height = size;
-          var ctx = c.getContext('2d');
-          var s = Math.min(img.width, img.height);
-          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-          setAvatar(i, c.toDataURL('image/jpeg', 0.82));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
+    function onFile(i, file) { cropImageFile(file, function (url) { setAvatar(i, url); }); }
     function start() {
       var players = [];
       for (var i = 0; i < count; i++) players.push({
@@ -212,75 +327,17 @@
             <h2>Game settings</h2>
             <button class="btn-ghost small" onClick=${function () { setShowCfg(!showCfg); }}>${showCfg ? 'Hide ▲' : 'Customize ▼'}</button>
           </div>
-          ${showCfg ? html`<div class="cfg-body">
-            <div class="cfg-grid">
-              ${CFG_NUM_FIELDS.map(function (f) {
-                var val = f.pct ? Math.round((cfg[f.key] || 0) * 100) : cfg[f.key];
-                return html`<label class="cfg-field" key=${f.key}>
-                  <span class="cfg-label">${f.label}${f.pct ? ' (%)' : ''}</span>
-                  <input class="cfg-input" type="number" value=${val}
-                    min=${f.pct ? 0 : f.min} max=${f.pct ? 100 : f.max} step=${f.pct ? 5 : f.step}
-                    onInput=${function (e) {
-                      var raw = parseFloat(e.target.value);
-                      var v = f.pct ? clampNum(raw, { min: 0, max: 100 }) / 100 : clampNum(raw, f);
-                      setCfgKey(f.key, v);
-                    }} />
-                </label>`;
-              })}
-            </div>
-            <div class="cfg-items">
-              <span class="cfg-label">Starting items</span>
-              <div class="cfg-item-row">
-                ${D.SUPPORT_ITEMS.map(function (it) {
-                  var n = cfg.startItems[it.id] || 0;
-                  return html`<div class="cfg-item" key=${it.id} title=${it.name}>
-                    <span class="cfg-item-icon">${it.icon}</span>
-                    <button class="step" onClick=${function () { setItemCount(it.id, Math.max(0, n - 1)); }}>−</button>
-                    <span class="cfg-item-n">${n}</span>
-                    <button class="step" onClick=${function () { setItemCount(it.id, Math.min(9, n + 1)); }}>+</button>
-                  </div>`;
-                })}
-              </div>
-            </div>
-            ${(function () {
-              var mm = D.MAPS[mapId];
-              var N = mm ? mm.tiles.filter(function (t) { return t.kind !== 'start' && t.kind !== 'checkpoint'; }).length : 0;
-              var totalW = 0; D.TILE_KINDS.forEach(function (k) { totalW += (cfg.tileWeights[k.kind] || 0); });
-              return html`<div class="cfg-tiles">
-                <div class="cfg-label-row">
-                  <span class="cfg-label">Tile mix <span class="panel-hint">${N} path tiles on this map</span></span>
-                  <div class="mix-mode">
-                    <button class=${'chip tiny' + (cfg.tileMix !== 'random' ? ' sel' : '')} onClick=${function () { setTileMix('balanced'); }}>Balanced</button>
-                    <button class=${'chip tiny' + (cfg.tileMix === 'random' ? ' sel' : '')} onClick=${function () { setTileMix('random'); }}>Random</button>
-                  </div>
-                </div>
-                <div class="cfg-tile-row">
-                  ${D.TILE_KINDS.map(function (tk) {
-                    var w = cfg.tileWeights[tk.kind] || 0;
-                    var approx = totalW > 0 ? Math.round(N * w / totalW) : 0;
-                    return html`<div class="cfg-tile" key=${tk.kind}>
-                      <span class="cfg-tile-icon">${tk.icon || '⬜'}</span>
-                      <span class="cfg-tile-name">${tk.kind}</span>
-                      <input class="cfg-tile-input" type="number" min="0" max="99" value=${w}
-                        onInput=${function (e) { var v = parseInt(e.target.value, 10); setTileWeight(tk.kind, isNaN(v) ? 0 : v); }} />
-                      <span class="cfg-tile-approx">≈ ${approx}</span>
-                    </div>`;
-                  })}
-                </div>
-                <div class="note small">${cfg.tileMix === 'random'
-                  ? 'Random: every tile is rolled independently — counts vary between games (≈ shows the average).'
-                  : 'Balanced: each map gets these exact counts, so the mix never skews.'}</div>
-              </div>`;
-            })()}
+          ${showCfg ? html`<div>
+            <${GameSettingsPanel} cfg=${cfg} mapId=${mapId} onChange=${setCfg} />
             <label class="cfg-toggle">
-              <input type="checkbox" checked=${cfg.confirmActions !== false} onChange=${function (e) { setCfgKey('confirmActions', e.target.checked); }} />
+              <input type="checkbox" checked=${confirmActions} onChange=${function (e) { toggleConfirm(e.target.checked); }} />
               <span>Ask to confirm before building, using items & ending turn</span>
             </label>
-            <button class="btn-ghost small" onClick=${function () { setCfg(cfgDefaults()); }}>↺ Reset to defaults</button>
-          </div>` : html`<div class="note small">${cfg.defaultTargetLaps} laps · HP ${cfg.maxHp} · sun ${cfg.startGold} (+${cfg.passiveIncome}/round) · shovel ${cfg.shovelCost} · confirms ${cfg.confirmActions === false ? 'off' : 'on'} · tiles ${cfg.tileMix}. Click Customize to change.</div>`}
+          </div>` : html`<div class="note small">${cfgSummary(cfg)} · confirms ${confirmActions ? 'on' : 'off'}. Click Customize to change.</div>`}
         </section>
 
         <button class="btn-primary big" onClick=${start}>Start Game →</button>
+        ${props.onBack ? html`<button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>` : null}
         <p class="tiphint">Follow the arrows — roads are one-way. Attack plants fire in the direction they face.</p>
       </div>`;
   }
@@ -882,7 +939,14 @@
   //  GAME
   // ===================================================================
   function Game(props) {
-    var _g = useState(props.initial); var game = _g[0], setGame = _g[1];
+    // Local hotseat owns the game state and mutates it through the engine directly. Online, the
+    // authoritative state comes from the server (props.game) and actions are sent as intents —
+    // setGame becomes a no-op so nothing local ever fights the broadcast.
+    var online = !!props.net;
+    var youId = (props.youPlayerId != null) ? props.youPlayerId : null;
+    var _g = useState(props.initial); var localGame = _g[0], setLocalGame = _g[1];
+    var game = online ? props.game : localGame;
+    function setGame(g) { if (!online) setLocalGame(g); }
     var _ui = useState({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null });
     var ui = _ui[0], setUi = _ui[1];
     var _tab = useState('build'); var tab = _tab[0], setTab = _tab[1];
@@ -894,6 +958,9 @@
     var _confirm = useState(null); var confirm = _confirm[0], setConfirm = _confirm[1];
     var _hover = useState(null); var hover = _hover[0], setHover = _hover[1];
     var _floaters = useState([]); var floaters = _floaters[0], setFloaters = _floaters[1];
+    // per-player preference (see loadConfirmPref) — each device decides for itself
+    var _cpref = useState(loadConfirmPref()); var confirmActions = _cpref[0], setConfirmActions = _cpref[1];
+    function toggleConfirm() { var v = !confirmActions; setConfirmActions(v); saveConfirmPref(v); }
     var toastKey = useRef(0);
     var revealKey = useRef(0);
     var statsRef = useRef(null);
@@ -910,7 +977,7 @@
     function askConfirm(opts) {
       // never gate a computer player behind a dialog it can't click
       if (game.players[game.current].kind === 'ai') { opts.run(); return; }
-      if (game.config && game.config.confirmActions === false) { opts.run(); return; }
+      if (!confirmActions) { opts.run(); return; }
       setConfirm(opts);
     }
     function confirmYes() { var run = confirm && confirm.run; setConfirm(null); if (run) run(); }
@@ -942,8 +1009,18 @@
     }, [game.logSeq]);
     useEffect(function () { if (!toast) return; var t = setTimeout(function () { setToast(null); }, 1900); return function () { clearTimeout(t); }; }, [toast]);
 
-    // walk one tile at a time so the move is watchable
+    // online: show server rejections (not your turn / busy / rejected) as a toast
     useEffect(function () {
+      if (!online) return;
+      return props.net.on(function (msg) {
+        if (msg.t === 'error') { toastKey.current -= 1; setToast({ text: msg.msg || msg.code, kind: 'info', key: toastKey.current }); }
+      });
+    }, []);
+
+    // walk one tile at a time so the move is watchable (LOCAL only — online, the server pumps
+    // the walk and we just render the {t:'step'} broadcasts it sends).
+    useEffect(function () {
+      if (online) return;
       if (game.phase !== 'move') return;
       var t = setTimeout(function () { setGame(E.advanceMove(game, null)); }, STEP_DELAY);
       return function () { clearTimeout(t); };
@@ -961,6 +1038,7 @@
     // No reroll to decide? Skip the "Move" button — auto-commit shortly after the
     // dice settles (brief pause so the player still sees the number).
     useEffect(function () {
+      if (online) return;   // online: the current player presses Move (or the server-side AI does)
       if (game.phase === 'rolled' && !rolling && game.winner === null &&
           (game.players[game.current].rerolls <= 0 || game.chosenRoll)) {
         var t = setTimeout(function () { setGame(E.commitMove(game)); }, 550);
@@ -973,6 +1051,7 @@
     // clicks use, paced by AI_DELAY so the turn is watchable. Waits out animations and
     // dialogs; the 'move' phase is walked by the step effect above.
     useEffect(function () {
+      if (online) return;   // online: AI seats are driven by the server, not any client
       if (game.winner !== null) return;
       var p = game.players[game.current];
       if (!AI || p.kind !== 'ai') return;
@@ -1021,8 +1100,14 @@
     var noSniper = E.hasEffect(p, 'nosniper');
     var itemMode = ui.mode && ui.mode.indexOf('item-') === 0;
 
+    // Every action goes through act(): local hotseat applies it to the engine right here;
+    // online sends it as an intent and waits for the server's authoritative broadcast.
+    function send(intent) { props.net.intent(intent); }
+    function act(intent, localFn) { if (online) send(intent); else setGame(localFn()); }
+
     function doRoll() {
       if (rolling) return;
+      if (online) { send({ a: 'roll' }); return; }
       var next = E.rollDice(game);
       setRolling(true);
       var spins = 0;
@@ -1031,9 +1116,9 @@
         if (spins > 9) { clearInterval(iv); setRolling(false); setFace(next.dice); setGame(next); }
       }, 65);
     }
-    function doReroll() { setGame(E.useReroll(game)); }
-    function doMove() { resetUi(); setGame(E.commitMove(game)); }
-    function onForkClick(tid) { setGame(E.advanceMove(game, tid)); }
+    function doReroll() { act({ a: 'reroll' }, function () { return E.useReroll(game); }); }
+    function doMove() { resetUi(); act({ a: 'move' }, function () { return E.commitMove(game); }); }
+    function onForkClick(tid) { if (online && game.current !== youId) return; act({ a: 'advance', tile: tid }, function () { return E.advanceMove(game, tid); }); }
 
     function onPickType(typeId) { setUi({ mode: 'placing', typeId: typeId, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); }
     function onPlotClick(plotId) {
@@ -1041,14 +1126,14 @@
       if (def.directional) { setUi(Object.assign({}, ui, { mode: 'facing', plotId: plotId })); return; }
       var typeId = ui.typeId, cost = E.fortressCost(game, p.id, typeId);
       askConfirm({ icon: def.sprite, yes: 'Plant it', text: 'Plant ' + def.name + ' here for ☀️ ' + cost + '?',
-        run: function () { setGame(E.buildFortress(game, plotId, typeId, 'N')); resetUi(); } });
+        run: function () { act({ a: 'build', plotId: plotId, typeId: typeId, facing: 'N' }, function () { return E.buildFortress(game, plotId, typeId, 'N'); }); resetUi(); } });
     }
     function onFacing(fk) { setUi(Object.assign({}, ui, { facing: fk })); }
     function onConfirmBuild() {
       var def = E.fortDef(ui.typeId), cost = E.fortressCost(game, p.id, ui.typeId);
       var plotId = ui.plotId, typeId = ui.typeId, facing = ui.facing;
       askConfirm({ icon: def.sprite, yes: 'Plant it', text: 'Plant ' + def.name + ' facing ' + D.FACINGS[facing].label + ' for ☀️ ' + cost + '?',
-        run: function () { setGame(E.buildFortress(game, plotId, typeId, facing)); resetUi(); } });
+        run: function () { act({ a: 'build', plotId: plotId, typeId: typeId, facing: facing }, function () { return E.buildFortress(game, plotId, typeId, facing); }); resetUi(); } });
     }
 
     function startSnipe(fid) { setUi({ mode: 'sniper', typeId: null, plotId: null, facing: 'N', sniperFortId: fid, itemId: null }); }
@@ -1069,7 +1154,7 @@
           choices: opts.map(function (v) {
             return { key: v, icon: '🎲', label: 'Move ' + v, sub: 'step' + (v > 1 ? 's' : '') + ' forward' };
           }),
-          run: function (steps) { setGame(E.useItem(game, it.id, { steps: steps })); resetUi(); }
+          run: function (steps) { act({ a: 'useItem', itemId: it.id, target: { steps: steps } }, function () { return E.useItem(game, it.id, { steps: steps }); }); resetUi(); }
         });
         return;
       }
@@ -1087,13 +1172,13 @@
             return { key: e.effect, icon: d.icon, label: d.name,
               sub: d.desc + ' · ' + e.turns + ' turn' + (e.turns > 1 ? 's' : '') + ' left' };
           }),
-          run: function (effect) { setGame(E.useItem(game, it.id, { effect: effect })); resetUi(); }
+          run: function (effect) { act({ a: 'useItem', itemId: it.id, target: { effect: effect } }, function () { return E.useItem(game, it.id, { effect: effect }); }); resetUi(); }
         });
         return;
       }
       if (it.target === 'none') {
         askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + '?',
-          run: function () { setGame(E.useItem(game, it.id, null)); resetUi(); } });
+          run: function () { act({ a: 'useItem', itemId: it.id, target: null }, function () { return E.useItem(game, it.id, null); }); resetUi(); } });
         return;
       }
       var mode = it.target === 'player' ? 'item-player' : it.target === 'fortress' ? 'item-fortress' : 'item-cell';
@@ -1104,11 +1189,11 @@
       if (ui.mode === 'sniper') {
         var fid = ui.sniperFortId, fname = E.fortDef(game.fortresses.filter(function (f) { return f.id === fid; })[0].type).name;
         askConfirm({ icon: '🏹', yes: 'Fire', text: 'Fire ' + fname + ' at ' + target.name + '?',
-          run: function () { setGame(E.fireSniper(game, fid, pid)); resetUi(); } });
+          run: function () { act({ a: 'fireSniper', fortressId: fid, targetPlayerId: pid }, function () { return E.fireSniper(game, fid, pid); }); resetUi(); } });
       } else if (ui.mode === 'item-player') {
         var it = E.itemDef(ui.itemId);
         askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on ' + target.name + '?',
-          run: function () { setGame(E.useItem(game, it.id, { playerId: pid })); resetUi(); } });
+          run: function () { act({ a: 'useItem', itemId: it.id, target: { playerId: pid } }, function () { return E.useItem(game, it.id, { playerId: pid }); }); resetUi(); } });
       }
     }
     function onFortress(fid) {
@@ -1116,32 +1201,35 @@
       var it = E.itemDef(ui.itemId), f = game.fortresses.filter(function (x) { return x.id === fid; })[0];
       var label = f ? (game.players[f.owner].name + "'s " + E.fortDef(f.type).name) : 'that fortress';
       askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on ' + label + '?',
-        run: function () { setGame(E.useItem(game, it.id, { fortressId: fid })); resetUi(); } });
+        run: function () { act({ a: 'useItem', itemId: it.id, target: { fortressId: fid } }, function () { return E.useItem(game, it.id, { fortressId: fid }); }); resetUi(); } });
     }
     function onCell(x, y) {
       if (ui.mode !== 'item-cell') return;
       var it = E.itemDef(ui.itemId);
       askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on this cell?',
-        run: function () { setGame(E.useItem(game, it.id, { x: x, y: y })); resetUi(); } });
+        run: function () { act({ a: 'useItem', itemId: it.id, target: { x: x, y: y } }, function () { return E.useItem(game, it.id, { x: x, y: y }); }); resetUi(); } });
     }
-    function onShovel(fid) { if (ui.mode === 'shovel') { setGame(E.shovelFortress(game, fid)); resetUi(); } }
-    function buyShovel() { setGame(E.buyShovel(game)); }
-    function upgradeShovel() { setGame(E.upgradeShovel(game)); }
-    function buyShop() { setGame(E.buyShop(game)); }
+    function onShovel(fid) { if (ui.mode === 'shovel') { act({ a: 'shovel', fortressId: fid }, function () { return E.shovelFortress(game, fid); }); resetUi(); } }
+    function buyShovel() { act({ a: 'buyShovel' }, function () { return E.buyShovel(game); }); }
+    function upgradeShovel() { act({ a: 'upgradeShovel' }, function () { return E.upgradeShovel(game); }); }
+    function buyShop() { act({ a: 'buyShop' }, function () { return E.buyShop(game); }); }
     function buyItem(itemId) {
       var it = E.itemDef(itemId);
       askConfirm({ icon: it.icon, yes: 'Buy', text: 'Buy ' + it.name + ' for ☀️ ' + it.cost + '?',
-        run: function () { setGame(E.buyItem(game, itemId)); } });
+        run: function () { act({ a: 'buyItem', itemId: itemId }, function () { return E.buyItem(game, itemId); }); } });
     }
     function startDig() { setUi({ mode: 'shovel', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); }
 
     function endTurn() {
       askConfirm({ icon: '↵', yes: 'End turn', text: 'End ' + p.name + "'s turn?",
-        run: function () { resetUi(); setGame(E.endTurn(game)); } });
+        run: function () { resetUi(); act({ a: 'endTurn' }, function () { return E.endTurn(game); }); } });
     }
 
     var phase = game.phase;
-    var myTurnActive = phase === 'roll' || phase === 'rolled' || phase === 'action';
+    // Local hotseat: whoever's turn it is sits at the same screen, so controls are always live.
+    // Online: only the seat that matches this client (youId) may act.
+    var myTurn = !online || game.current === youId;
+    var myTurnActive = myTurn && (phase === 'roll' || phase === 'rolled' || phase === 'action');
 
     // keyboard shortcuts: R roll · Enter move/end · Esc cancel/close · Space skip a step
     useEffect(function () {
@@ -1152,7 +1240,8 @@
         if (book) { if (e.key === 'Escape') setBook(false); return; }
         if (game.winner !== null) return;
         if (e.key === 'Escape') { if (ui.mode !== 'idle') { e.preventDefault(); resetUi(); } return; }
-        if (e.key === ' ' || e.key === 'Spacebar') { if (phase === 'move') { e.preventDefault(); setGame(E.advanceMove(game, null)); } return; }
+        if (online && game.current !== youId) return;   // not your turn online — no shortcuts
+        if (e.key === ' ' || e.key === 'Spacebar') { if (!online && phase === 'move') { e.preventDefault(); setGame(E.advanceMove(game, null)); } return; }
         if (e.key === 'Enter') {
           if (phase === 'action') { e.preventDefault(); endTurn(); }
           else if (phase === 'rolled' && p.rerolls > 0) { e.preventDefault(); doMove(); }
@@ -1184,19 +1273,22 @@
     var visibleTabIds = tabDefs.map(function (t) { return t.id; });
     var activeTab = visibleTabIds.indexOf(tab) >= 0 ? tab : (visibleTabIds[0] || null);
 
-    // primary bottom-bar action for the current phase
+    // primary bottom-bar action for the current phase (online: only on your own turn)
     var primaryAction = null;
-    if (!rolling && phase === 'roll') primaryAction = html`<button class="btn-primary big" onClick=${doRoll}>🎲 Roll</button>`;
+    if (!myTurn) primaryAction = null;
+    else if (!rolling && phase === 'roll') primaryAction = html`<button class="btn-primary big" onClick=${doRoll}>🎲 Roll</button>`;
     else if (!rolling && phase === 'rolled' && p.rerolls > 0 && !game.chosenRoll) primaryAction = html`<div class="bar-roll">
         <button class="btn-primary" onClick=${doMove}>Move ${game.dice}</button>
         <button class="btn-ghost" onClick=${doReroll}>🍀 Reroll (${p.rerolls})</button>
       </div>`;
+    // online has no auto-commit effect, so the mover always needs an explicit Move button
+    else if (online && !rolling && phase === 'rolled') primaryAction = html`<button class="btn-primary big" onClick=${doMove}>Move ${game.dice}</button>`;
     else if (phase === 'action') primaryAction = html`<button class="btn-primary big" onClick=${endTurn}>End turn ↵</button>`;
 
     return html`
       <div class="game">
         <aside class="sidebar left">
-          <div class="brand">🌱 Garden Gauntlet</div>
+          ${online && props.roomCode ? html`<div class="game-roomcode">Room <${CopyCode} code=${props.roomCode} /></div>` : null}
           <div class="turn-order">
             ${game.players.map(function (pl, i) {
               var isCur = i === game.current;
@@ -1214,6 +1306,10 @@
             })}
           </div>
           <button class="btn-ghost small" onClick=${function () { setBook(true); }}>📖 Almanac</button>
+          <label class="cfg-toggle mini" title="Only affects your device">
+            <input type="checkbox" checked=${confirmActions} onChange=${toggleConfirm} />
+            <span>Confirm actions</span>
+          </label>
           <div class="goal">Goal: first to <strong>${game.targetLaps}</strong> laps · ${game.map.name}</div>
         </aside>
 
@@ -1224,9 +1320,12 @@
         <aside class="sidebar right">
           <div class="turn-banner" style=${{ '--pc': p.color }}>
             <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(p.avatar)}</span>
-            <strong><span class="tb-turn">${p.name}'s turn</span></strong>
+            <strong><span class="tb-turn">${online && myTurn ? 'Your turn' : p.name + "'s turn"}</span></strong>
             <span class="tb-gold">☀️ ${p.gold}</span>
           </div>
+          ${props.spectator
+            ? html`<div class="note small spectating">👁 Spectating${props.spectators > 1 ? ' · ' + props.spectators + ' watching' : ''} — ${p.name}'s turn</div>`
+            : (online && !myTurn && game.winner === null ? html`<div class="note small waiting">⏳ Waiting for ${p.name}…</div>` : null)}
 
           ${(rolling || phase === 'rolled' || phase === 'fork') ? html`<div class="phase-top">
             ${rolling ? html`<div class="dice rolling">🎲 ${face}</div>` : null}
@@ -1286,25 +1385,758 @@
   }
 
   // ===================================================================
+  //  ONLINE (create / join / lobby, then hand off to Game with a net)
+  // ===================================================================
+  function authErr(code) {
+    return ({ email_taken: 'That email is already registered.', bad_email: 'Enter a valid email.',
+      weak_password: 'Password must be at least 6 characters.', bad_credentials: 'Wrong email or password.' })[code] || 'Something went wrong.';
+  }
+
+  // Full-screen login / sign-up gate shown before anything else (§8). On success it stores the
+  // tokens and calls onAuthed so the app proceeds to the home menu.
+  function AuthGate(props) {
+    var _tab = useState('login'); var tab = _tab[0], setTab = _tab[1];
+    var _email = useState(''); var email = _email[0], setEmail = _email[1];
+    var _pass = useState(''); var pass = _pass[0], setPass = _pass[1];
+    var _dn = useState(''); var dn = _dn[0], setDn = _dn[1];
+    var _err = useState(null); var err = _err[0], setErr = _err[1];
+    var _busy = useState(false); var busy = _busy[0], setBusy = _busy[1];
+    function submit() {
+      if (busy || !email || !pass) return;
+      setBusy(true); setErr(null);
+      var path = tab === 'register' ? '/auth/register' : '/auth/login';
+      var body = tab === 'register' ? { email: email, password: pass, displayName: dn } : { email: email, password: pass };
+      api('POST', path, body).then(function (r) {
+        setBusy(false);
+        if (r.status >= 200 && r.status < 300 && r.json.accessToken) {
+          saveAuth({ accessToken: r.json.accessToken, refreshToken: r.json.refreshToken, user: r.json.user });
+          props.onAuthed();
+        } else setErr(authErr(r.json.error));
+      }).catch(function () { setBusy(false); setErr('Network error — is the server running?'); });
+    }
+    function onKey(e) { if (e.key === 'Enter') submit(); }
+    return html`<div class="setup authgate">
+      <h1 class="title">🌱 Garden Gauntlet</h1>
+      <p class="subtitle">Sign in to play</p>
+      <div class="op-panel auth-card">
+        <div class="acc-tabs">
+          <button class=${'chip' + (tab === 'login' ? ' sel' : '')} onClick=${function () { setTab('login'); setErr(null); }}>Log in</button>
+          <button class=${'chip' + (tab === 'register' ? ' sel' : '')} onClick=${function () { setTab('register'); setErr(null); }}>Create account</button>
+        </div>
+        <input class="txt" type="email" placeholder="email" value=${email} onInput=${function (e) { setEmail(e.target.value); }} onKeyDown=${onKey} />
+        <input class="txt" type="password" placeholder="password" value=${pass} onInput=${function (e) { setPass(e.target.value); }} onKeyDown=${onKey} />
+        ${tab === 'register' ? html`<input class="txt" placeholder="display name (optional)" maxLength=${24} value=${dn} onInput=${function (e) { setDn(e.target.value); }} onKeyDown=${onKey} />` : null}
+        ${err ? html`<div class="note warn">${err}</div>` : null}
+        <button class="btn-primary big" disabled=${busy || !email || !pass} onClick=${submit}>${tab === 'register' ? 'Create account' : 'Log in'}</button>
+      </div>
+    </div>`;
+  }
+
+  // Personal account page (§8): edit display name + avatar (persisted to the DB), see match
+  // history, log out. Reached from the home menu.
+  function AccountPage(props) {
+    var auth = loadAuth(); var user = (auth && auth.user) || {};
+    var _name = useState(user.displayName || ''); var name = _name[0], setName = _name[1];
+    var _avatar = useState(user.avatar || '🌱'); var avatar = _avatar[0], setAvatar = _avatar[1];
+    var _busy = useState(false); var busy = _busy[0], setBusy = _busy[1];
+    var _msg = useState(null); var msg = _msg[0], setMsg = _msg[1];
+    var fileRef = useRef(null);
+    var dirty = name.trim() !== (user.displayName || '') || avatar !== (user.avatar || '🌱');
+    function save() {
+      if (!name.trim()) { setMsg('Name cannot be empty.'); return; }
+      setBusy(true); setMsg(null);
+      api('PATCH', '/me', { displayName: name.trim(), avatar: avatar }).then(function (r) {
+        setBusy(false);
+        if (r.status === 200) { updateAuthUser(r.json.user); setMsg('Saved ✓'); if (props.onChanged) props.onChanged(); }
+        else setMsg('Could not save.');
+      }).catch(function () { setBusy(false); setMsg('Network error.'); });
+    }
+    function logout() { api('POST', '/auth/logout'); clearAuth(); props.onLogout(); }
+    return html`<div class="setup account-page">
+      <h1 class="title">👤 Your account</h1>
+      <div class="op-panel">
+        <div class="acc-head">
+          <span class="acc-avatar" style=${{ background: '#eaf5df' }}>${avatarInner(avatar)}</span>
+          <div><div class="acc-dn">${user.displayName}</div><div class="note small">${user.email}</div></div>
+        </div>
+        <label class="op-label">Display name</label>
+        <input class="txt" value=${name} maxLength=${24} onInput=${function (e) { setName(e.target.value); }} />
+        <label class="op-label">Avatar</label>
+        <div class="avatar-grid">
+          ${AVATAR_EMOJI.map(function (em) { return html`<button key=${em} class=${'av-pick' + (avatar === em ? ' sel' : '')} onClick=${function () { setAvatar(em); }}>${em}</button>`; })}
+        </div>
+        <input type="file" accept="image/*" style=${{ display: 'none' }} ref=${function (el) { fileRef.current = el; }}
+          onChange=${function (e) { cropImageFile(e.target.files && e.target.files[0], function (url) { setAvatar(url); }); e.target.value = ''; }} />
+        <div class="acc-avatar-actions">
+          <button class="btn-ghost small" onClick=${function () { fileRef.current && fileRef.current.click(); }}>⬆ Upload photo</button>
+          ${isImgAvatar(avatar) ? html`<button class="btn-ghost small" onClick=${function () { setAvatar('🌱'); }}>↺ Use emoji</button>` : null}
+        </div>
+        ${msg ? html`<div class=${'note small' + (msg.indexOf('✓') >= 0 ? '' : ' warn')}>${msg}</div>` : null}
+        <button class="btn-primary" disabled=${busy || !dirty} onClick=${save}>Save changes</button>
+      </div>
+      <div class="op-panel">
+        <div class="op-label">Recent games</div>
+        <${MatchHistory} userId=${user.id} />
+      </div>
+      <div class="account-actions">
+        <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
+        <button class="btn-ghost small danger" onClick=${logout}>Log out</button>
+      </div>
+    </div>`;
+  }
+
+  function MatchHistory(props) {
+    var _m = useState(null); var matches = _m[0], setM = _m[1];
+    useEffect(function () { api('GET', '/matches').then(function (r) { setM(r.status === 200 ? r.json.matches : []); }).catch(function () { setM([]); }); }, []);
+    if (matches === null) return html`<div class="note small">Loading history…</div>`;
+    if (!matches.length) return html`<div class="note small">No games recorded yet.</div>`;
+    return html`<div class="history">
+      ${matches.slice(0, 8).map(function (m) {
+        var me = (m.players || []).filter(function (p) { return p.userId === props.userId; })[0];
+        var won = me && me.result === 'win';
+        return html`<div key=${m.id} class=${'hist-row' + (won ? ' win' : '')}>
+          <span class="hr-res">${won ? '🏆 Win' : '· Loss'}</span>
+          <span class="hr-map">${(D.MAPS[m.mapId] || {}).name || m.mapId}</span>
+          <span class="hr-meta">${(m.players || []).length}p · ${m.turns} turns</span>
+        </div>`;
+      })}
+    </div>`;
+  }
+
+  // Room code + one-click copy (uses the async clipboard API, with a textarea fallback).
+  function CopyCode(props) {
+    var _c = useState(false); var copied = _c[0], setCopied = _c[1];
+    function flash() { setCopied(true); setTimeout(function () { setCopied(false); }, 1500); }
+    function doCopy() {
+      var t = props.code || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(flash, function () { legacy(t); }); }
+      else legacy(t);
+      function legacy(txt) {
+        try { var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.focus(); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } catch (e) {}
+        flash();
+      }
+    }
+    return html`<span class=${'copy-code ' + (props.className || '')}>
+      <strong class="cc-code">${props.code}</strong>
+      <button class="btn-ghost tiny copy-btn" onClick=${doCopy} title="Copy the room code">${copied ? '✓ Copied' : '📋 Copy'}</button>
+    </span>`;
+  }
+
+  function OnlineSetup(props) {
+    var auth = loadAuth(); var me = (auth && auth.user) || {};
+    var _code = useState(''); var code = _code[0], setCode = _code[1];
+    var _map = useState('medium'); var mapId = _map[0], setMapId = _map[1];
+    var _laps = useState(D.CONFIG.defaultTargetLaps); var laps = _laps[0], setLaps = _laps[1];
+    var connecting = props.conn !== 'online';
+    var pname = me.displayName;                 // seats use your account identity
+    return html`<div class="setup online-setup">
+      <h1 class="title">🌱 Garden Gauntlet</h1>
+      <p class="subtitle">Online · play with friends over the internet</p>
+      <div class="op-panel playing-as"><span class="acc-avatar small" style=${{ background: '#eaf5df' }}>${avatarInner(me.avatar || '🌱')}</span> Playing as <strong>${pname}</strong></div>
+      ${connecting ? html`<div class="note">${props.conn === 'offline' ? '⚠️ Disconnected from server. Retrying…' : 'Connecting to server…'}</div>` : null}
+      ${props.error ? html`<div class="note warn">${props.error}</div>` : null}
+      <div class="online-forms">
+        <div class="op-panel">
+          <h3>Create a room</h3>
+          <label class="op-label">Map</label>
+          <select class="txt" value=${mapId} onChange=${function (e) { setMapId(e.target.value); }}>
+            ${D.MAP_LIST.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}</option>`; })}
+          </select>
+          <label class="op-label">Laps to win: ${laps}</label>
+          <input type="range" min=${1} max=${6} value=${laps} onInput=${function (e) { setLaps(Number(e.target.value)); }} />
+          <button class="btn-primary" disabled=${connecting} onClick=${function () { props.onCreate({ name: pname, mapId: mapId, config: { targetLaps: laps } }); }}>Create room</button>
+        </div>
+        <div class="op-panel">
+          <h3>Join a room</h3>
+          <label class="op-label">Room code</label>
+          <input class="txt code-input" value=${code} maxLength=${5} placeholder="ABCDE"
+            onInput=${function (e) { setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '')); }} />
+          <button class="btn-primary" disabled=${connecting || code.length < 5} onClick=${function () { props.onJoin({ name: pname, code: code }); }}>Join room</button>
+        </div>
+      </div>
+      <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
+    </div>`;
+  }
+
+  function Lobby(props) {
+    var room = props.room, net = props.net;
+    var isHost = room.youSlot != null && room.youSlot === room.hostSlot;
+    var mySeat = room.seats[room.youSlot];
+    var _showCfg = useState(false); var showCfg = _showCfg[0], setShowCfg = _showCfg[1];
+    // Host owns the shared game config locally and pushes changes to the server; it is not
+    // reset from broadcasts (the host is the source of truth for settings).
+    var _cfg = useState(function () { return Object.assign(cfgDefaults(), room.config || {}, { defaultTargetLaps: room.targetLaps }); });
+    var cfg = _cfg[0], setCfg = _cfg[1];
+    function pushCfg(next) { setCfg(next); net.lobbyConfig({ config: Object.assign({}, next, { targetLaps: next.defaultTargetLaps }) }); }
+    var _cp = useState(loadConfirmPref()); var confirmActions = _cp[0], setConfirmActions = _cp[1];
+    function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
+    // config presets (§9) — host only, saved to the signed-in account
+    var authed = !!(loadAuth() && loadAuth().user);
+    var _presets = useState(null); var presets = _presets[0], setPresets = _presets[1];
+    function refreshPresets() { api('GET', '/presets').then(function (r) { setPresets(r.status === 200 ? r.json.presets : []); }); }
+    // custom maps the host can pick (own + public) — §15.1
+    var _maps = useState({ mine: [], public: [] }); var customMaps = _maps[0], setCustomMaps = _maps[1];
+    useEffect(function () { if (isHost && authed) { refreshPresets(); api('GET', '/maps').then(function (r) { if (r.status === 200) setCustomMaps({ mine: r.json.mine, public: r.json.public }); }); } }, []);
+    // Host uploads a map .json file to use just for this room (validated server-side) — §15.1.
+    function onUploadMap(e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { try { net.lobbyConfig({ mapJson: JSON.parse(String(r.result)) }); } catch (err) { window.alert('That file is not valid JSON.'); } };
+      r.readAsText(f);
+    }
+    var uploaded = room.mapId && room.mapId.indexOf('upload:') === 0;
+    function savePreset() {
+      var nm = window.prompt('Save these settings as a preset named:'); if (!nm) return;
+      api('POST', '/presets', { name: nm, config: Object.assign({}, cfg, { targetLaps: cfg.defaultTargetLaps }) }).then(function (r) { if (r.status === 201) refreshPresets(); });
+    }
+    function loadPreset(id) {
+      var p = (presets || []).filter(function (x) { return x.id === id; })[0]; if (!p) return;
+      var merged = Object.assign(cfgDefaults(), p.config, { defaultTargetLaps: p.config.targetLaps || p.config.defaultTargetLaps || cfg.defaultTargetLaps });
+      pushCfg(merged);
+    }
+    // what everyone (host or guest) sees for the settings: host edits its own cfg; guests view
+    // the authoritative room.config broadcast by the server (read-only).
+    var roomCfg = Object.assign(cfgDefaults(), room.config || {}, { defaultTargetLaps: room.targetLaps });
+    var viewCfg = isHost ? cfg : roomCfg;
+    var aiTakeover = room.aiTakeover !== false;
+    var allowSpectators = room.allowSpectators !== false;
+    var active = room.seats.filter(function (s) { return s.kind === 'human' || s.kind === 'ai'; });
+    var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
+    var canStart = isHost && active.length >= 2 && humansReady;
+    return html`<div class="setup lobby">
+      <h1 class="title">🌱 Lobby</h1>
+      <div class="room-code">Room code <${CopyCode} code=${room.code} /> <span class="rc-hint">— share it with friends</span></div>
+      ${props.conn === 'offline' ? html`<div class="note warn">⚠️ Disconnected — reconnecting…</div>` : null}
+      ${props.error ? html`<div class="note warn">${props.error}</div>` : null}
+      <div class="lobby-seats">
+        ${room.seats.map(function (s) {
+          var you = s.slot === room.youSlot;
+          var host = s.slot === room.hostSlot;
+          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '')} style=${{ '--pc': s.color }}>
+            <span class="ls-av" style=${{ background: s.kind === 'open' ? '#3a4a3f' : s.color }}>${s.kind === 'open' ? '＋' : avatarInner(s.avatar)}</span>
+            <span class="ls-name">${s.kind === 'open' ? html`<em>Open seat</em>` : s.name}${you ? ' (you)' : ''}${host && s.kind !== 'open' ? ' 👑' : ''}</span>
+            <span class="ls-tag">${s.kind === 'ai' ? '🤖 ' + (s.aiLevel === 'hard' ? 'Hard AI' : 'Easy AI') : s.kind === 'human' ? (s.ready ? '✅ Ready' : '… not ready') : ''}</span>
+            ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'hard' } }); }}>+ Hard AI</button>` : null}
+            ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'easy' } }); }}>+ Easy AI</button>` : null}
+            ${isHost && s.kind === 'ai' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'open' }); }}>Remove</button>` : null}
+          </div>`;
+        })}
+      </div>
+      <div class="lobby-config op-panel">
+        <label class="op-label">Map</label>
+        ${isHost
+          ? html`<div class="map-pick-row">
+            <select class="txt" value=${room.mapId} onChange=${function (e) { net.lobbyConfig({ mapId: e.target.value }); }}>
+              ${uploaded ? html`<option value=${room.mapId}>${room.mapName} (uploaded)</option>` : null}
+              <optgroup label="Built-in">
+                ${D.MAP_LIST.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}</option>`; })}
+              </optgroup>
+              ${customMaps.mine.length ? html`<optgroup label="My maps">${customMaps.mine.map(function (m) { return html`<option key=${m.id} value=${'custom:' + m.id}>${m.name}${m.isPublic ? ' 🌍' : ''}</option>`; })}</optgroup>` : null}
+              ${customMaps.public.length ? html`<optgroup label="Community">${customMaps.public.map(function (m) { return html`<option key=${m.id} value=${'custom:' + m.id}>${m.name}${m.ownerName ? ' · ' + m.ownerName : ''}</option>`; })}</optgroup>` : null}
+            </select>
+            <label class="btn-ghost small map-upload" title="Upload a map .json file for this room"><input type="file" accept=".json,application/json" onChange=${onUploadMap} />⬆ Upload map file</label>
+          </div>`
+          : html`<div class="txt ro-field">${room.mapName || (D.MAPS[room.mapId] || {}).name || room.mapId}</div>`}
+        <div class="cfg-header">
+          <span class="op-label">Game settings${isHost ? '' : ' (host controls these)'}</span>
+          <button class="btn-ghost small" onClick=${function () { setShowCfg(!showCfg); }}>${showCfg ? 'Hide ▲' : (isHost ? 'Customize ▼' : 'View ▼')}</button>
+        </div>
+        ${showCfg
+          ? html`<${GameSettingsPanel} cfg=${viewCfg} mapId=${room.mapId} readOnly=${!isHost} onChange=${isHost ? pushCfg : function () {}} />`
+          : html`<div class="note small">${cfgSummary(viewCfg)}.${isHost ? ' Click Customize to change.' : ''}</div>`}
+        ${isHost && authed ? html`<div class="preset-row">
+          <select class="txt" value="" onChange=${function (e) { if (e.target.value) loadPreset(e.target.value); }}>
+            <option value="">${(presets && presets.length) ? 'Load a preset…' : 'No saved presets'}</option>
+            ${(presets || []).map(function (p) { return html`<option key=${p.id} value=${p.id}>${p.name}</option>`; })}
+          </select>
+          <button class="btn-ghost small" onClick=${savePreset}>💾 Save preset</button>
+        </div>` : null}
+        <label class="cfg-toggle ai-takeover">
+          <input type="checkbox" checked=${aiTakeover} disabled=${!isHost}
+            onChange=${isHost ? function (e) { net.lobbyConfig({ aiTakeover: e.target.checked }); } : null} />
+          <span>If a player disconnects, let the AI take over their turns${aiTakeover ? '' : ' (otherwise the game waits for them)'}</span>
+        </label>
+        <label class="cfg-toggle allow-spectators">
+          <input type="checkbox" checked=${allowSpectators} disabled=${!isHost}
+            onChange=${isHost ? function (e) { net.lobbyConfig({ allowSpectators: e.target.checked }); } : null} />
+          <span>Let anyone with the room code watch the game${allowSpectators ? '' : ' (spectators are turned off)'}</span>
+        </label>
+      </div>
+      <label class="cfg-toggle">
+        <input type="checkbox" checked=${confirmActions} onChange=${function (e) { toggleConfirm(e.target.checked); }} />
+        <span>Ask to confirm my actions (this device only)</span>
+      </label>
+      <div class="lobby-actions">
+        ${mySeat && mySeat.kind === 'human' ? html`<button class=${'btn-primary' + (mySeat.ready ? ' ready-on' : '')} onClick=${function () { net.lobbySet({ slot: { ready: !mySeat.ready } }); }}>${mySeat.ready ? '✅ Ready' : 'Ready up'}</button>` : null}
+        ${isHost ? html`<button class="btn-primary big" disabled=${!canStart} onClick=${function () { net.start(); }}>Start game</button>` : html`<span class="note small">Waiting for the host to start…</span>`}
+        <button class="btn-ghost small" onClick=${props.onLeave}>Leave</button>
+      </div>
+    </div>`;
+  }
+
+  function OnlineGame(props) {
+    var netRef = useRef(null);
+    var _conn = useState('connecting'); var conn = _conn[0], setConn = _conn[1];
+    var _room = useState(null); var room = _room[0], setRoom = _room[1];
+    var _game = useState(null); var game = _game[0], setGame = _game[1];
+    var _err = useState(null); var err = _err[0], setErr = _err[1];
+
+    useEffect(function () {
+      var net = new window.GGNet();
+      netRef.current = net;
+      var leaving = false, retry = null;
+      function tryConnect() { net.connect().catch(function () { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 1500); }); }
+      var off = net.on(function (msg) {
+        if (msg.t === '_open') {
+          setConn('online');
+          var acc = loadAuth();                          // re-authenticate the socket if signed in
+          if (acc && acc.accessToken) net.send({ t: 'auth', token: acc.accessToken });
+          var s = loadSession();                         // refresh / reconnect -> resume the seat
+          if (s && s.code && s.token) net.joinRoom({ code: s.code, resumeToken: s.token });
+          return;
+        }
+        if (msg.t === '_closed') { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 900); return; }
+        if (msg.t === 'room') { setRoom(msg); setErr(null); if (msg.youToken) saveSession({ code: msg.code, token: msg.youToken }); return; }
+        if (msg.t === 'state' || msg.t === 'step') { setGame(msg.game); return; }
+        if (msg.t === 'ended') { return; }              // winner is already in the game state
+        if (msg.t === 'error') {
+          setErr(msg.msg || msg.code);
+          if (msg.code === 'cannot_resume' || msg.code === 'no_such_room') { clearSession(); setRoom(null); setGame(null); }
+          return;
+        }
+      });
+      tryConnect();
+      return function () { leaving = true; if (retry) clearTimeout(retry); off(); net.close(); };
+    }, []);
+
+    function onCreate(opts) { setErr(null); netRef.current.createRoom(opts); }
+    function onJoin(opts) { setErr(null); netRef.current.joinRoom(opts); }
+    function leaveToMenu() { clearSession(); if (netRef.current) { netRef.current.leave(); netRef.current.close(); } props.onQuit(); }
+
+    // playing (or ended): hand the authoritative game to the shared Game view
+    if (room && room.status !== 'lobby' && game) {
+      var mySeat = room.seats[room.youSlot];
+      var youPlayerId = mySeat ? mySeat.playerId : null;
+      return html`<${Game} net=${netRef.current} game=${game} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
+    }
+    if (room && room.status === 'lobby') {
+      return html`<${Lobby} room=${room} net=${netRef.current} conn=${conn} error=${err} onLeave=${leaveToMenu} />`;
+    }
+    return html`<${OnlineSetup} conn=${conn} error=${err} onCreate=${onCreate} onJoin=${onJoin} onBack=${props.onQuit} />`;
+  }
+
+  // ===================================================================
+  //  MAP MAKER (§15.1) — draw a board, validate it live, save/load/share, test-play locally.
+  // ===================================================================
+  var MM_X0 = -3, MM_X1 = 23, MM_Y0 = -3, MM_Y1 = 23;   // editable grid range (cells)
+  function keyXY(x, y) { return x + ',' + y; }
+  function slugId() { return 'draft-' + Math.random().toString(36).slice(2, 8); }
+  // Build the grid cells as a SINGLE flat, row-major array (never nested arrays): React reorders
+  // DOM nodes across keyless nested arrays, which shears the CSS-grid auto-flow. One flat list
+  // with globally-unique keys keeps DOM order == visual order.
+  function gridCells(rows, cols, render) {
+    var out = [];
+    for (var yi = 0; yi < rows.length; yi++) for (var xi = 0; xi < cols.length; xi++) out.push(render(cols[xi], rows[yi]));
+    return out;
+  }
+
+  function MapMaker(props) {
+    var _paths = useState(function () { return [{ waypoints: [], closed: false }]; });
+    var paths = _paths[0], setPaths = _paths[1];
+    var _active = useState(0); var active = _active[0], setActive = _active[1];
+    var _start = useState(null); var start = _start[0], setStart = _start[1];
+    var _cps = useState([]); var cps = _cps[0], setCps = _cps[1];
+    var _name = useState('My Garden'); var name = _name[0], setName = _name[1];
+    var _blurb = useState(''); var blurb = _blurb[0], setBlurb = _blurb[1];
+    var _reqCp = useState(true); var reqCp = _reqCp[0], setReqCp = _reqCp[1];
+    var _mode = useState('path'); var mode = _mode[0], setMode = _mode[1];
+    var _editId = useState(null); var editId = _editId[0], setEditId = _editId[1];
+    var _pub = useState(false); var isPublic = _pub[0], setIsPublic = _pub[1];
+    var _mine = useState([]); var mine = _mine[0], setMine = _mine[1];
+    var _pubList = useState([]); var pubList = _pubList[0], setPubList = _pubList[1];
+    var _msg = useState(null); var msg = _msg[0], setMsg = _msg[1];
+    var _showJson = useState(false); var showJson = _showJson[0], setShowJson = _showJson[1];
+    var _help = useState(true); var help = _help[0], setHelp = _help[1];
+
+    function refresh() { api('GET', '/maps').then(function (r) { if (r.status === 200) { setMine(r.json.mine); setPubList(r.json.public); } }); }
+    useEffect(function () { refresh(); }, []);
+
+    // Build the map JSON from the editor state; validate with the SAME builder the engine uses.
+    var okPaths = paths.filter(function (p) { return p.waypoints.length >= 2; });
+    var json = { id: editId || slugId(), name: name || 'Untitled', blurb: blurb, requireCheckpoints: reqCp, start: start, checkpoints: cps, paths: okPaths };
+    var built = null, error = null;
+    if (!start) error = 'Click “Start” then a cell to place the start tile.';
+    else if (okPaths.length < 1) error = 'Draw at least one path (a path needs 2+ points).';
+    else { try { built = window.GGMaps.buildMap(json); } catch (e) { error = String((e && e.message) || e); } }
+    if (built) {
+      var st = built.tiles.filter(function (t) { return t.id === built.start; })[0];
+      if (!st || !st.out.length) { error = 'The start tile has no outgoing road — make the track a loop.'; built = null; }
+    }
+
+    // road + plot overlays for the grid
+    var roadSet = {};
+    paths.forEach(function (p) { if (p.waypoints.length >= 2) { try { window.GGMaps.expandWaypoints(p.waypoints, p.closed).forEach(function (c) { roadSet[keyXY(c[0], c[1])] = true; }); } catch (e) {} } });
+    var plotSet = {};
+    if (built) built.plots.forEach(function (pl) { plotSet[keyXY(pl.x, pl.y)] = true; });
+    var cpSet = {}; cps.forEach(function (c) { cpSet[keyXY(c[0], c[1])] = true; });
+    var wpNum = {};   // waypoint order labels for the ACTIVE path
+    (paths[active] ? paths[active].waypoints : []).forEach(function (w, i) { wpNum[keyXY(w[0], w[1])] = i + 1; });
+    // one-way direction arrows: for each road cell, which way the token leaves it (§15.1 UX)
+    var arrow = {};
+    function dirArrow(a, c) { if (c[0] > a[0]) return '→'; if (c[0] < a[0]) return '←'; if (c[1] > a[1]) return '↓'; if (c[1] < a[1]) return '↑'; return ''; }
+    paths.forEach(function (p) {
+      if (p.waypoints.length < 2) return;
+      try {
+        var cells = window.GGMaps.expandWaypoints(p.waypoints, p.closed);
+        for (var i = 0; i < cells.length - 1; i++) arrow[keyXY(cells[i][0], cells[i][1])] = dirArrow(cells[i], cells[i + 1]);
+        if (p.closed && cells.length > 1) arrow[keyXY(cells[cells.length - 1][0], cells[cells.length - 1][1])] = dirArrow(cells[cells.length - 1], cells[0]);
+      } catch (e) {}
+    });
+    var MODE_HINT = { path: 'Click cells to lay a straight one-way road; click a corner to turn.',
+      start: 'Click a road cell to set the 🏁 start (where everyone begins a lap).',
+      checkpoint: 'Click road cells to place ⛳ checkpoints (toggle to remove).',
+      erase: 'Click a road point, start, or checkpoint to remove it.' };
+
+    function setActivePath(fn) { setPaths(paths.map(function (p, i) { return i === active ? fn(p) : p; })); }
+    function onCell(x, y) {
+      if (mode === 'start') { setStart([x, y]); return; }
+      if (mode === 'checkpoint') {
+        setCps(cpSet[keyXY(x, y)] ? cps.filter(function (c) { return !(c[0] === x && c[1] === y); }) : cps.concat([[x, y]]));
+        return;
+      }
+      if (mode === 'erase') {
+        if (start && start[0] === x && start[1] === y) { setStart(null); return; }
+        if (cpSet[keyXY(x, y)]) { setCps(cps.filter(function (c) { return !(c[0] === x && c[1] === y); })); return; }
+        setActivePath(function (p) { return { waypoints: p.waypoints.filter(function (w) { return !(w[0] === x && w[1] === y); }), closed: p.closed }; });
+        return;
+      }
+      // path mode: append a waypoint (must stay axis-aligned with the previous point)
+      var cur = paths[active] || { waypoints: [], closed: false };
+      var last = cur.waypoints[cur.waypoints.length - 1];
+      if (last && last[0] === x && last[1] === y) return;                 // ignore repeat
+      if (last && last[0] !== x && last[1] !== y) { setMsg('Points must share a row or column (roads are straight).'); setTimeout(function () { setMsg(null); }, 2200); return; }
+      setActivePath(function (p) { return { waypoints: p.waypoints.concat([[x, y]]), closed: p.closed }; });
+    }
+
+    function newPath() { var np = paths.concat([{ waypoints: [], closed: false }]); setPaths(np); setActive(np.length - 1); setMode('path'); }
+    function undoPoint() { setActivePath(function (p) { return { waypoints: p.waypoints.slice(0, -1), closed: p.closed }; }); }
+    function delActivePath() { if (paths.length <= 1) { setPaths([{ waypoints: [], closed: false }]); setActive(0); return; } var np = paths.filter(function (_, i) { return i !== active; }); setPaths(np); setActive(Math.max(0, active - 1)); }
+    function toggleClosed() { setActivePath(function (p) { return { waypoints: p.waypoints, closed: !p.closed }; }); }
+
+    function loadRecord(rec, owned) {
+      var j = rec.json || {};
+      setPaths((j.paths && j.paths.length ? j.paths.map(function (p) { return { waypoints: (p.waypoints || []).map(function (w) { return [w[0], w[1]]; }), closed: !!p.closed }; }) : [{ waypoints: [], closed: false }]));
+      setActive(0);
+      setStart(j.start ? [j.start[0], j.start[1]] : null);
+      setCps((j.checkpoints || []).map(function (c) { return [c[0], c[1]]; }));
+      setName(owned ? rec.name : rec.name + ' (copy)');
+      setBlurb(j.blurb || '');
+      setReqCp(j.requireCheckpoints !== false);
+      setEditId(owned ? rec.id : null);          // editing someone else's public map saves a new copy
+      setIsPublic(owned ? !!rec.isPublic : false);
+      setMsg('Loaded “' + rec.name + '”.'); setTimeout(function () { setMsg(null); }, 2000);
+    }
+    function onPick(id) {
+      if (!id) return;
+      var owned = mine.filter(function (m) { return m.id === id; })[0];
+      if (owned) return loadRecord(owned, true);
+      var p = pubList.filter(function (m) { return m.id === id; })[0];
+      if (p) return loadRecord(p, false);
+    }
+    function newMap() { setPaths([{ waypoints: [], closed: false }]); setActive(0); setStart(null); setCps([]); setName('My Garden'); setBlurb(''); setReqCp(true); setEditId(null); setIsPublic(false); setMode('path'); }
+
+    function save() {
+      if (!built) { setMsg('Fix the map before saving: ' + error); return; }
+      var body = { name: name, json: json, isPublic: isPublic };
+      if (editId) {
+        api('PATCH', '/maps/' + editId, body).then(function (r) {
+          if (r.status === 200) { setMsg('Saved.'); refresh(); } else setMsg('Save failed: ' + (r.json.msg || r.json.error));
+        });
+      } else {
+        api('POST', '/maps', body).then(function (r) {
+          if (r.status === 201) { setEditId(r.json.map.id); setMsg('Saved “' + r.json.map.name + '”.'); refresh(); } else setMsg('Save failed: ' + (r.json.msg || r.json.error));
+        });
+      }
+    }
+    function del() {
+      if (!editId) { newMap(); return; }
+      if (!window.confirm('Delete this map permanently?')) return;
+      api('DELETE', '/maps/' + editId).then(function (r) { if (r.status === 200) { setMsg('Deleted.'); newMap(); refresh(); } });
+    }
+    function importJson(text) {
+      try { var j = JSON.parse(text); loadRecord({ name: j.name || 'Imported', json: j, isPublic: false }, false); setEditId(null); }
+      catch (e) { setMsg('That is not valid JSON.'); }
+    }
+    // Save the current map to a .json file on disk (share it, back it up, upload it in a room).
+    function downloadJson() {
+      var slug = (name || 'map').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
+      var blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = slug + '.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+      setMsg('Downloaded ' + slug + '.json'); setTimeout(function () { setMsg(null); }, 2000);
+    }
+    function uploadFile(e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      var r = new FileReader(); r.onload = function () { importJson(String(r.result)); }; r.readAsText(f);
+    }
+    function testPlay() { if (!built) { setMsg('Fix the map before test-playing.'); return; } props.onTestPlay(json); }
+
+    var rows = [];
+    for (var yy = MM_Y0; yy <= MM_Y1; yy++) rows.push(yy);
+    var cols = [];
+    for (var xx = MM_X0; xx <= MM_X1; xx++) cols.push(xx);
+
+    return html`<div class="setup mapmaker">
+      <div class="mm-head">
+        <h1 class="title">🛠 Map maker</h1>
+        <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
+      </div>
+      <div class="mm-help">
+        <button class="mm-help-toggle" onClick=${function () { setHelp(!help); }}>${help ? '▾' : '▸'} How to use the map maker</button>
+        ${help ? html`<ol class="mm-steps">
+          <li><strong>Place the start.</strong> Click <em>🏁 Start</em>, then click a cell — that is where every lap begins.</li>
+          <li><strong>Draw a road.</strong> Click <em>✏️ Draw road</em>, then click cells one by one. Each click adds a point; the road runs <em>straight</em> between points, so click a cell in the same row or column, and click a corner to turn. Roads are <strong>one-way</strong> in the order you click (arrows show the flow).</li>
+          <li><strong>Make it a loop.</strong> To race, the track must return to the start. Either end a road back on the start cell, or tick <em>“Loop back to first point”</em>.</li>
+          <li><strong>Branch (optional).</strong> Click <em>+ New road</em> to start another road. Two roads that leave the same cell make a <em>fork</em>; keep both lanes the same length so neither is a shortcut.</li>
+          <li><strong>Add checkpoints.</strong> Click <em>⛳ Checkpoint</em> and click road cells. A lap only counts once every checkpoint is visited.</li>
+          <li><strong>Check & play.</strong> The status turns green when the map is valid. <em>💾 Save</em> it, <em>▶️ Test play</em> locally, or tick <em>🌍 Share publicly</em> so friends can pick it online.</li>
+        </ol>` : null}
+      </div>
+      ${msg ? html`<div class="note small mm-msg">${msg}</div>` : null}
+      <div class="mm-body">
+        <div class="mm-tools op-panel">
+          <div class="mm-modes">
+            ${[['path', '✏️ Draw road'], ['start', '🏁 Start'], ['checkpoint', '⛳ Checkpoint'], ['erase', '🧽 Erase']].map(function (m) {
+              return html`<button key=${m[0]} class=${'btn-ghost small' + (mode === m[0] ? ' on' : '')} onClick=${function () { setMode(m[0]); }}>${m[1]}</button>`;
+            })}
+          </div>
+          <div class="mm-path-row">
+            <label class="op-label">Roads (${paths.length})</label>
+            <select class="txt" value=${active} onChange=${function (e) { setActive(Number(e.target.value)); setMode('path'); }}>
+              ${paths.map(function (p, i) { return html`<option key=${i} value=${i}>Road ${i + 1} — ${p.waypoints.length} pts${p.closed ? ' (loop)' : ''}</option>`; })}
+            </select>
+            <div class="mm-path-btns">
+              <button class="btn-ghost small" onClick=${newPath}>+ New road</button>
+              <button class="btn-ghost small" onClick=${undoPoint}>↩ Undo point</button>
+              <button class="btn-ghost small" onClick=${delActivePath}>🗑 Road</button>
+              <label class="cfg-toggle mini"><input type="checkbox" checked=${paths[active] ? paths[active].closed : false} onChange=${toggleClosed} /><span>Loop back to first point</span></label>
+            </div>
+          </div>
+          <div class="mm-meta">
+            <label class="op-label">Name</label>
+            <input class="txt" value=${name} maxLength=${60} onInput=${function (e) { setName(e.target.value); }} />
+            <label class="op-label">Blurb</label>
+            <input class="txt" value=${blurb} maxLength=${120} onInput=${function (e) { setBlurb(e.target.value); }} />
+            <label class="cfg-toggle mini"><input type="checkbox" checked=${reqCp} onChange=${function (e) { setReqCp(e.target.checked); }} /><span>A lap needs every checkpoint</span></label>
+            <label class="cfg-toggle mini"><input type="checkbox" checked=${isPublic} onChange=${function (e) { setIsPublic(e.target.checked); }} /><span>🌍 Share publicly (others can play it)</span></label>
+          </div>
+          <div class="mm-status ${built ? 'ok' : 'bad'}">
+            ${built ? html`✓ Valid — ${built.tiles.length} tiles · ${built.plots.length} plots · ${built.checkpoints.length} ⛳` : html`⚠️ ${error}`}
+          </div>
+          <div class="mm-save-row">
+            <button class="btn-primary" disabled=${!built} onClick=${save}>💾 ${editId ? 'Save' : 'Save new'}</button>
+            <button class="btn-ghost small" onClick=${testPlay} disabled=${!built}>▶️ Test play</button>
+            <button class="btn-ghost small" onClick=${newMap}>✨ New</button>
+            <button class="btn-ghost small" onClick=${del}>🗑 Delete</button>
+          </div>
+          <div class="mm-load-row">
+            <label class="op-label">Open a saved map</label>
+            <select class="txt" value="" onChange=${function (e) { onPick(e.target.value); e.target.value = ''; }}>
+              <option value="">Choose a map…</option>
+              ${mine.length ? html`<optgroup label="My maps">${mine.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}${m.isPublic ? ' 🌍' : ''}</option>`; })}</optgroup>` : null}
+              ${pubList.length ? html`<optgroup label="Community">${pubList.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}${m.ownerName ? ' · ' + m.ownerName : ''}</option>`; })}</optgroup>` : null}
+            </select>
+          </div>
+          <div class="mm-file-row">
+            <button class="btn-ghost small" onClick=${downloadJson}>⬇ Download .json</button>
+            <label class="btn-ghost small mm-upload" title="Load a map .json file from your computer"><input type="file" accept=".json,application/json" onChange=${uploadFile} />⬆ Upload .json</label>
+            <button class="btn-ghost small" onClick=${function () { setShowJson(!showJson); }}>${showJson ? 'Hide JSON' : '{ } JSON'}</button>
+          </div>
+          <p class="note small mm-file-note">Download your map to a file to back it up or share it, then <strong>Upload map file</strong> in a room lobby to play it — no account save needed.</p>
+          ${showJson ? html`<textarea class="txt mm-json" spellcheck="false" onInput=${function (e) { e.target._v = e.target.value; }}
+              onBlur=${function (e) { if (e.target.value && e.target.value !== JSON.stringify(json)) importJson(e.target.value); }}>${JSON.stringify(json, null, 1)}</textarea>` : null}
+        </div>
+        <div class="mm-grid-col">
+          <div class="mm-hint"><strong>${mode === 'path' ? '✏️ Draw road' : mode === 'start' ? '🏁 Start' : mode === 'checkpoint' ? '⛳ Checkpoint' : '🧽 Erase'}:</strong> ${MODE_HINT[mode]}</div>
+          <div class="mm-grid-wrap">
+            <div class="mm-grid" style=${{ gridTemplateColumns: 'repeat(' + cols.length + ', 22px)' }}>
+              ${gridCells(rows, cols, function (x, y) {
+                var k = keyXY(x, y);
+                var isStart = start && start[0] === x && start[1] === y;
+                // NB: cell-state classes are namespaced (mm-*) so they never collide with the game
+                // board's generic classes (.plot/.tile are position:absolute — that shears the grid).
+                var cls = 'mm-cell';
+                if (x === 0 || y === 0) cls += ' mm-axis';
+                if (x === 0 && y === 0) cls += ' mm-origin';
+                if (roadSet[k]) cls += ' mm-road';
+                if (plotSet[k]) cls += ' mm-plot';
+                if (isStart) cls += ' mm-start';
+                else if (cpSet[k]) cls += ' mm-cp';
+                if (wpNum[k]) cls += ' mm-wp';
+                var isArrow = !isStart && !cpSet[k] && !wpNum[k] && roadSet[k] && arrow[k];
+                if (isArrow) cls += ' mm-arrow';
+                var label = isStart ? '🏁' : (cpSet[k] ? '⛳' : (wpNum[k] ? wpNum[k] : (isArrow ? arrow[k] : '')));
+                return html`<div key=${k} class=${cls} title=${x + ',' + y} onClick=${function () { onCell(x, y); }}>${label}</div>`;
+              })}
+            </div>
+            ${(!start && okPaths.length === 0) ? html`<div class="mm-empty">Pick <strong>🏁 Start</strong>, then click a cell to begin.<br/>Then <strong>✏️ Draw road</strong> and click cells to lay your track.</div>` : null}
+          </div>
+          <div class="mm-legend">
+            <span><span class="lg sw-start"></span> start</span>
+            <span><span class="lg sw-cp"></span> checkpoint</span>
+            <span><span class="lg sw-road"></span> road (arrows = one-way)</span>
+            <span><span class="lg sw-plot"></span> buildable plot</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Spectator flow (§15.2): own connection, but no seat — enter a code, then render the shared
+  // Game view read-only from the server's broadcasts. No session is saved (viewers don't resume).
+  function SpectateGame(props) {
+    var netRef = useRef(null);
+    var _conn = useState('connecting'); var conn = _conn[0], setConn = _conn[1];
+    var _code = useState(''); var code = _code[0], setCode = _code[1];
+    var _watching = useState(false); var watching = _watching[0], setWatching = _watching[1];
+    var _room = useState(null); var room = _room[0], setRoom = _room[1];
+    var _game = useState(null); var game = _game[0], setGame = _game[1];
+    var _err = useState(null); var err = _err[0], setErr = _err[1];
+    var watchRef = useRef({ watching: false, code: '' });   // mirror for the _open handler (re-watch on reconnect)
+
+    useEffect(function () {
+      var net = new window.GGNet();
+      netRef.current = net;
+      var leaving = false, retry = null;
+      function tryConnect() { net.connect().catch(function () { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 1500); }); }
+      var off = net.on(function (msg) {
+        if (msg.t === '_open') {
+          setConn('online');
+          var acc = loadAuth(); if (acc && acc.accessToken) net.send({ t: 'auth', token: acc.accessToken });
+          if (watchRef.current.watching && watchRef.current.code) net.spectate({ code: watchRef.current.code });
+          return;
+        }
+        if (msg.t === '_closed') { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 900); return; }
+        if (msg.t === 'room') { setRoom(msg); setErr(null); return; }
+        if (msg.t === 'state' || msg.t === 'step') { setGame(msg.game); return; }
+        if (msg.t === 'ended') { return; }
+        if (msg.t === 'error') {
+          setErr(msg.msg || msg.code);
+          if (['no_such_room', 'not_watchable', 'spectate_disabled', 'room_closed'].indexOf(msg.code) >= 0) {
+            watchRef.current = { watching: false, code: watchRef.current.code }; setWatching(false); setRoom(null); setGame(null);
+          }
+          return;
+        }
+      });
+      tryConnect();
+      return function () { leaving = true; if (retry) clearTimeout(retry); off(); net.close(); };
+    }, []);
+
+    function watch() {
+      var c = code.trim().toUpperCase(); if (c.length < 5) return;
+      setErr(null); watchRef.current = { watching: true, code: c }; setWatching(true);
+      netRef.current.spectate({ code: c });
+    }
+    function stop() { if (netRef.current) netRef.current.unspectate(); watchRef.current = { watching: false, code: '' }; props.onQuit(); }
+
+    if (watching && room && room.status !== 'lobby' && game) {
+      return html`<${Game} net=${netRef.current} game=${game} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
+    }
+    var connecting = conn !== 'online';
+    return html`<div class="setup online-setup">
+      <h1 class="title">🌱 Garden Gauntlet</h1>
+      <p class="subtitle">Spectate · watch a live game with its room code</p>
+      ${connecting ? html`<div class="note">${conn === 'offline' ? '⚠️ Disconnected from server. Retrying…' : 'Connecting to server…'}</div>` : null}
+      ${err ? html`<div class="note warn">${err}</div>` : null}
+      <div class="op-panel">
+        <h3>Watch a game</h3>
+        <label class="op-label">Room code</label>
+        <input class="txt code-input" value=${code} maxLength=${5} placeholder="ABCDE"
+          onInput=${function (e) { setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '')); }} />
+        <button class="btn-primary" disabled=${connecting || code.length < 5} onClick=${watch}>👁 Watch</button>
+        ${watching && !err ? html`<div class="note small">Connecting to the game…</div>` : null}
+      </div>
+      <button class="btn-ghost small" onClick=${props.onQuit}>← Back to menu</button>
+    </div>`;
+  }
+
+  function HomeMenu(props) {
+    var auth = loadAuth(); var me = (auth && auth.user) || {};
+    return html`<div class="setup home">
+      <button class="acc-chip" onClick=${function () { props.onPick('account'); }} title="Your account">
+        <span class="acc-avatar tiny" style=${{ background: '#eaf5df' }}>${avatarInner(me.avatar || '🌱')}</span>
+        <span>${me.displayName || 'Account'}</span>
+      </button>
+      <h1 class="title">🌱 Garden Gauntlet</h1>
+      <p class="subtitle">Race your sprout through a gauntlet of rival plant-forts.</p>
+      <div class="home-choices">
+        <button class="btn-primary big" onClick=${function () { props.onPick('local'); }}>🛋️ Local hotseat</button>
+        <button class="btn-primary big" onClick=${function () { props.onPick('online'); }}>🌐 Online multiplayer</button>
+        <button class="btn-ghost big" onClick=${function () { props.onPick('watch'); }}>👁 Watch a game</button>
+        <button class="btn-ghost big" onClick=${function () { props.onPick('maker'); }}>🛠 Map maker</button>
+      </div>
+      <p class="note small">Local: pass one device around. Online: play from separate devices with a room code. Watch: spectate a live game. Map maker: build & share your own boards.</p>
+    </div>`;
+  }
+
+  // ===================================================================
   //  APP
   // ===================================================================
   function App() {
     var _s = useState(null); var game = _s[0], setGame = _s[1];
     var _l = useState(false); var loaded = _l[0], setLoaded = _l[1];
     var _e = useState(null); var err = _e[0], setErr = _e[1];
+    var _auth = useState(0); var authTick = _auth[0], setAuthTick = _auth[1];   // bump to re-read login state
+    // resume straight into the online flow if a live session token is saved (refresh mid-game)
+    var _mode = useState(loadSession() ? 'online' : 'home'); var mode = _mode[0], setMode = _mode[1];   // home | local | online | account
     useEffect(function () {
       window.GGMaps.loadMaps().then(function () { setLoaded(true); })
         .catch(function (e) { setErr(String(e && e.message || e)); });
     }, []);
     function start(mapId, players, laps, overrides) { var g = E.createGame(mapId, players, laps, overrides); g = E.runUpkeep(g); setGame(g); }
+    // Test-play a map from the Map maker: register the built board under a scratch id and drop
+    // straight into a local hotseat game with two players (§15.1).
+    function testPlayMap(json) {
+      var built = window.GGMaps.buildMap(json); built.id = '__draft'; D.MAPS['__draft'] = built;
+      var players = [0, 1].map(function (i) { var b = D.PLAYERS[i]; return { name: b.name, color: b.color, accent: b.accent, avatar: b.avatar, kind: 'human' }; });
+      start('__draft', players, D.CONFIG.defaultTargetLaps);
+      setMode('local');
+    }
     if (err) return html`<div class="setup"><h1 class="title">🌱 Garden Gauntlet</h1>
       <div class="note warn">Could not load maps: ${err}<br /><br />
       Map data lives in <strong>public/maps/*.json</strong> and is fetched over HTTP —
       start the server with <strong>npm start</strong> and open http://localhost:3000
       (opening index.html straight from disk blocks the fetch).</div></div>`;
     if (!loaded) return html`<div class="setup"><h1 class="title">🌱 Garden Gauntlet</h1><p class="subtitle">Loading maps…</p></div>`;
-    if (!game) return html`<${Setup} onStart=${start} />`;
-    return html`<${Game} initial=${game} onQuit=${function () { setGame(null); }} />`;
+
+    // Login is required up front (§8). Everything else is behind it.
+    if (!loadAuth()) return html`<${AuthGate} onAuthed=${function () { setAuthTick(authTick + 1); setMode('home'); }} />`;
+
+    // Account page: edit profile, view history, log out.
+    if (mode === 'account') return html`<${AccountPage} onBack=${function () { setMode('home'); }}
+      onChanged=${function () { setAuthTick(authTick + 1); }}
+      onLogout=${function () { clearSession(); setGame(null); setMode('home'); setAuthTick(authTick + 1); }} />`;
+
+    // Online multiplayer flow (own connection + lobby, then the shared Game view).
+    if (mode === 'online') return html`<${OnlineGame} onQuit=${function () { setMode('home'); }} />`;
+
+    // Spectator flow (own connection, no seat) — watch a live game read-only.
+    if (mode === 'watch') return html`<${SpectateGame} onQuit=${function () { setMode('home'); }} />`;
+
+    // Map maker (§15.1): build a board, then optionally test-play it locally.
+    if (mode === 'maker') return html`<${MapMaker} onBack=${function () { setMode('home'); }} onTestPlay=${testPlayMap} />`;
+
+    // Local hotseat: setup screen, then the Game driven by the in-browser engine.
+    if (mode === 'local') {
+      if (!game) return html`<${Setup} onStart=${start} onBack=${function () { setMode('home'); }} />`;
+      return html`<${Game} initial=${game} onQuit=${function () { setGame(null); }} />`;
+    }
+    return html`<${HomeMenu} onPick=${function (m) { setMode(m); }} />`;
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);

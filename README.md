@@ -54,8 +54,17 @@ Rocket (destroy one fortress). The in-game **📖 Almanac** documents everything
 
 ## Custom maps
 
-Maps are plain JSON in **`public/maps/`** — edit them or add your own; no code changes.
-List your files in `public/maps/index.json`, then each file looks like:
+**In the app:** pick **🛠 Map maker** from the title screen to draw your own board — click cells
+to lay one-way roads, drop a start and checkpoints, watch it validate live (tiles / plots /
+checkpoints, or the exact error), then **save** it to your account, **▶️ Test play** it in local
+hotseat, and optionally **🌍 share it publicly**. You can also **⬇ download** a map to a `.json`
+file and **⬆ upload** one back. In an online lobby the host can pick any built-in, personal, or
+community map, or **⬆ upload a map file** to use just for that room (no account save needed). Saved
+and uploaded maps are validated server-side with the same builder the engine uses, so a shared map
+is always playable.
+
+**By hand:** maps are also plain JSON in **`public/maps/`** — edit them or add your own; no code
+changes. List your files in `public/maps/index.json`, then each file looks like:
 
 ```jsonc
 {
@@ -87,11 +96,40 @@ Rules of the format:
 ## Run locally (Node in WSL)
 
 ```bash
-npm start          # serves public/ at http://localhost:3000
+npm start            # online server (static + WebSocket) at http://localhost:3000
+npm run serve:static # static-only dev server (no WebSocket), same port
 ```
 
-Use the server (or any static host) rather than opening `public/index.html` from disk —
-map JSON is fetched over HTTP, which `file://` blocks.
+`npm start` runs `server/index.js` — one process serving the static client over HTTP **and**
+the realtime game over WebSocket (`/ws`) on the same origin (see `ONLINE_PLAN.md`). Both
+commands first sync `shared/` → `public/game/`. Use a server (or any static host) rather than
+opening `public/index.html` from disk — map JSON is fetched over HTTP, which `file://` blocks.
+
+### Play online
+
+From the title screen pick **🌐 Online multiplayer**. One player **creates a room** (picks the
+map & laps) and shares the 5-letter code — there's a **📋 Copy** button in the lobby and on the
+in-game board; others **join** with it. The host can fill empty
+seats with **AI** and tune the **full game settings** (everyone in the lobby can see them;
+only the host edits). The host also chooses whether a **disconnected player is covered by AI**
+(keeps the game moving) or the game **waits** for them. Then everyone readies up and the host starts. The server is authoritative:
+it owns the dice/draws (seeded RNG), drives the token walk, and only accepts a move from the
+player whose turn it is — so every tab stays perfectly in sync. If someone drops or refreshes,
+they **rejoin the same seat** (their turn is played by the AI meanwhile, so the game never
+stalls). The **“Ask to confirm my actions”** setting is per-player — each device decides for
+itself. Anyone can also **👁 watch a game** read-only with its room code (the host can turn
+spectators off in the lobby). **🛋️ Local hotseat** (pass one device around) still works exactly
+as before.
+
+**Accounts.** The app opens on a **login screen** — sign up or log in first, then choose Local
+or Online. A dedicated **account page** (chip in the top-right of the menu) lets you edit your
+**display name and avatar** (emoji or an uploaded photo), see your **match history**, and log
+out. Your profile and history are saved server-side; config **presets** can be saved and loaded
+by the host in the lobby. Auth and storage are self-contained (scrypt + signed tokens + a JSON
+file store — no database to install); a Postgres adapter can slot in behind `server/db.js` for
+production. The server also **rate-limits** login/register (per IP) and gameplay intents (per
+connection) and caps WebSocket frame size, to blunt brute-force and spam (tunable via the
+`GG_RL_*` / `GG_WS_MAX` env vars).
 
 ## Build & deploy
 
@@ -102,11 +140,25 @@ npm run build      # verifies public/ is publishable
 Netlify config (`netlify.toml`): build command `npm run build`, publish directory `public`.
 
 ## Project layout
-- `public/index.html` — entry; loads React + htm (CDN) and the game scripts.
+The **rules code lives in `shared/`** — the single source of truth, shared verbatim by
+the browser client and (later) an authoritative server. `npm run build` / `npm start`
+copy `shared/*.js` into `public/game/` via `scripts/sync-shared.js`; those copies are
+build artifacts (gitignored), so **edit `shared/`, never `public/game/`**.
+
+- `shared/data.js` — fortress/item/gift/hazard tables and tuning (pure data).
+- `shared/maps.js` — map JSON loader + graph builder.
+- `shared/engine.js` — pure game logic (no DOM; also runnable under Node; deterministic from a seed).
+- `shared/ai.js` — pure AI (`AI.decide` / `AI.apply`).
+- `public/index.html` — entry; loads React + htm (CDN) and the game scripts from `/game/`.
+- `public/game/*.js` — **generated** copies of `shared/*` (do not edit; `npm run sync` refreshes them).
 - `public/maps/*.json` — the maps (edit these to make your own board).
-- `public/game/data.js` — fortress/item/gift/hazard tables and tuning (pure data).
-- `public/game/maps.js` — map JSON loader + graph builder.
-- `public/game/engine.js` — pure game logic (no DOM; also runnable under Node).
-- `public/app.js` — React UI (setup, pannable board, controls).
+- `public/app.js` — React UI (home menu, setup, pannable board, controls, online lobby, map maker).
+- `public/net.js` — browser WebSocket client for online play (loaded before `app.js`).
 - `public/styles.css` — all styling and plant animations.
-- `server.js` — tiny static dev server. `scripts/build.js` — Netlify build check.
+- `server/` — online server: `index.js` (HTTP static + REST + WS), `rooms.js` (RoomManager +
+  lobby + AI-takeover), `gameloop.js` (intent → engine), `protocol.js`, `maps-loader.js`,
+  `db.js` (portable JSON store), `auth.js` (scrypt + signed tokens), `rest.js` (auth/me/matches/
+  presets/maps), `maps-loader.js` (loads built-in maps + `validateMap` for user maps),
+  `ratelimit.js` (auth/WS abuse guards), plus `test/` (headless).
+- `server.js` — tiny static-only dev server (`npm run serve:static`).
+- `scripts/build.js` — Netlify build (sync + verify). `scripts/sync-shared.js` — `/shared` → `public/game`.

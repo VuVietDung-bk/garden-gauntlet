@@ -1,0 +1,648 @@
+/*
+ * RoomManager (ONLINE_PLAN.md §4) — all realtime room state lives in RAM. Owns the room
+ * lifecycle lobby → playing → ended, the 4 seats, room codes, and the lobby protocol
+ * (create/join/lobby_set/lobby_config/start/leave). Intent → engine routing (§5.4) and the
+ * step animation pump land in later steps; `start` here just builds the game and broadcasts it.
+ *
+ * A room:
+ *   { code, hostConnId, status, mapId, targetLaps, config,
+ *     seats:[ {slot, kind:'open'|'human'|'ai', name, color, accent, avatar, ready,
+ *              connId, userId, aiLevel, playerId} ],
+ *     game, seed, actionLog, conns:Map<connId,ws>, createdAt, lastActivity }
+ */
+const protocol = require('./protocol');
+const gameloop = require('./gameloop');
+const M = require('../shared/maps.js');
+const { validateMap } = require('./maps-loader');
+
+var MAX_SEATS = 4;
+// Room-code alphabet: base32 without look-alikes (no 0/O/1/I) — easy to read out loud.
+var CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+var CODE_LEN = 5;
+
+function RoomManager(deps) {
+  this.D = deps.D;
+  this.E = deps.E;
+  this.AI = deps.AI;               // drives AI seats and disconnected humans (§7)
+  this.db = deps.db || null;       // §8/§9 persistence (may be null in unit tests)
+  this.rooms = {};                 // code -> room
+  // Server-paced walk speed (§6): ms between auto-advanced tiles. Tests can lower it.
+  this.stepDelay = deps.stepDelay || Number(process.env.GG_STEP_MS) || 300;
+  // Pace of server-driven AI actions (§7). Tests can lower it.
+  this.aiDelay = deps.aiDelay || Number(process.env.GG_AI_MS) || 500;
+  // Grace period a PLAYING room survives with zero connections, so a lone player can reload and
+  // rejoin (§7). After it lapses with nobody back, the room is reaped.
+  this.reapMs = deps.reapMs || Number(process.env.GG_REAP_MS) || 120000;
+}
+
+var AI_MAX_ACTIONS = 20;           // safety cap per AI turn (mirrors the client)
+
+function genToken() {
+  var s = '';
+  for (var i = 0; i < 3; i++) s += Math.floor(Math.random() * 0x100000000).toString(16);
+  return s;
+}
+
+// ---- helpers ---------------------------------------------------------------
+
+RoomManager.prototype.genCode = function () {
+  for (var tries = 0; tries < 10000; tries++) {
+    var c = '';
+    for (var i = 0; i < CODE_LEN; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    if (!this.rooms[c]) return c;
+  }
+  throw new Error('could not allocate a unique room code');
+};
+
+RoomManager.prototype.newSeed = function () {
+  // 31-bit positive int; engine seedRng coerces to uint32 anyway.
+  return (Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+};
+
+RoomManager.prototype.paletteSeat = function (slot) {
+  var base = this.D.PLAYERS[slot] || this.D.PLAYERS[0];
+  return { color: base.color, accent: base.accent, avatar: base.avatar, name: base.name };
+};
+
+RoomManager.prototype.makeSeats = function () {
+  var seats = [];
+  for (var i = 0; i < MAX_SEATS; i++) {
+    var pal = this.paletteSeat(i);
+    seats.push({ slot: i, kind: 'open', name: pal.name, color: pal.color, accent: pal.accent,
+      avatar: pal.avatar, ready: false, connId: null, userId: null, aiLevel: 'hard', playerId: null });
+  }
+  return seats;
+};
+
+RoomManager.prototype.activeSeats = function (room) {
+  return room.seats.filter(function (s) { return s.kind === 'human' || s.kind === 'ai'; });
+};
+
+// Sanitized seat for the wire (drop internal-only fields, expose a connected flag).
+function seatWire(s) {
+  return { slot: s.slot, kind: s.kind, name: s.name, color: s.color, accent: s.accent,
+    avatar: s.avatar, ready: s.ready, connected: s.connId !== null, aiLevel: s.aiLevel,
+    userId: s.userId, playerId: s.playerId };
+}
+
+RoomManager.prototype.roomView = function (room) {
+  var hostSlot = null;
+  room.seats.forEach(function (s) { if (s.connId !== null && s.connId === room.hostConnId) hostSlot = s.slot; });
+  return {
+    code: room.code, status: room.status, mapId: room.mapId,
+    mapName: (this.D.MAPS[room.mapId] || {}).name || room.mapId,
+    hostId: room.hostConnId, hostSlot: hostSlot, targetLaps: room.targetLaps, config: room.config,
+    aiTakeover: room.aiTakeover !== false,
+    allowSpectators: room.allowSpectators !== false,
+    spectators: room.spectators ? room.spectators.size : 0,
+    seats: room.seats.map(seatWire)
+  };
+};
+
+// Send the room snapshot to one connection, tagged with which slot is theirs and that seat's
+// private resume token (so the client can rejoin this exact seat after a disconnect — §7).
+RoomManager.prototype.sendRoom = function (ws, room) {
+  var youSlot = null, youToken = null;
+  room.seats.forEach(function (s) { if (s.connId === ws.connId) { youSlot = s.slot; youToken = s.resumeToken; } });
+  var v = this.roomView(room);
+  v.youSlot = youSlot;
+  v.youToken = youToken;
+  protocol.send(ws, 'room', v);
+};
+
+RoomManager.prototype.broadcastRoom = function (room) {
+  var self = this;
+  room.conns.forEach(function (ws) { self.sendRoom(ws, room); });
+  if (room.spectators) room.spectators.forEach(function (ws) { self.sendRoom(ws, room); });  // §15.2
+};
+
+RoomManager.prototype.broadcast = function (room, t, payload) {
+  room.conns.forEach(function (ws) { protocol.send(ws, t, payload); });
+  if (room.spectators) room.spectators.forEach(function (ws) { protocol.send(ws, t, payload); });  // §15.2
+};
+
+RoomManager.prototype.touch = function (room) { room.lastActivity = Date.now(); };
+
+RoomManager.prototype.attach = function (ws, room, slot) {
+  ws.roomCode = room.code;
+  ws.slot = slot;
+  room.conns.set(ws.connId, ws);
+  if (room.reapTimer) { clearTimeout(room.reapTimer); room.reapTimer = null; }   // someone's back
+};
+
+// ---- dispatch --------------------------------------------------------------
+
+RoomManager.prototype.handle = function (ws, msg) {
+  switch (msg.t) {
+    case 'create_room': return this.createRoom(ws, msg);
+    case 'join_room': return this.joinRoom(ws, msg);
+    case 'lobby_set': return this.lobbySet(ws, msg);
+    case 'lobby_config': return this.lobbyConfig(ws, msg);
+    case 'start': return this.start(ws, msg);
+    case 'intent': return this.intent(ws, msg);
+    case 'spectate': return this.spectate(ws, msg);
+    case 'unspectate': this.stopSpectating(ws); return true;
+    case 'leave': return this.leave(ws);
+    default: return false;      // not ours — let the caller reply not_implemented
+  }
+};
+
+RoomManager.prototype.slotOfPlayer = function (room, playerId) {
+  for (var i = 0; i < room.seats.length; i++) if (room.seats[i].playerId === playerId) return room.seats[i].slot;
+  return null;
+};
+
+RoomManager.prototype.roomOf = function (ws) {
+  return ws.roomCode ? this.rooms[ws.roomCode] : null;
+};
+RoomManager.prototype.seatOf = function (ws, room) {
+  for (var i = 0; i < room.seats.length; i++) if (room.seats[i].connId === ws.connId) return room.seats[i];
+  return null;
+};
+
+// ---- lobby actions ---------------------------------------------------------
+
+RoomManager.prototype.createRoom = function (ws, msg) {
+  if (this.roomOf(ws)) { protocol.error(ws, 'already_in_room', 'leave your current room first'); return true; }
+  var mapId = (msg.mapId && this.D.MAPS[msg.mapId]) ? msg.mapId : (this.D.MAP_LIST[0] && this.D.MAP_LIST[0].id);
+  if (!mapId) { protocol.error(ws, 'no_maps', 'server has no maps loaded'); return true; }
+
+  if (ws.spectateCode) this.stopSpectating(ws);   // was watching another room -> stop first
+  var room = {
+    code: this.genCode(), hostConnId: ws.connId, status: 'lobby',
+    mapId: mapId, targetLaps: this.D.CONFIG.defaultTargetLaps, config: {},
+    aiTakeover: true,                    // §7: AI covers a disconnected human (host can turn off)
+    allowSpectators: true,               // §15.2: anyone with the code may watch a game in progress
+    seats: this.makeSeats(), game: null, seed: null, actionLog: [],
+    conns: new Map(), spectators: new Map(), createdAt: Date.now(), lastActivity: Date.now()
+  };
+  this.applyConfig(room, msg.config);
+  this.rooms[room.code] = room;
+
+  var seat = room.seats[0];
+  seat.kind = 'human'; seat.connId = ws.connId; seat.ready = false; seat.resumeToken = genToken();
+  this.identify(seat, ws, msg);
+  this.attach(ws, room, 0);
+
+  this.sendRoom(ws, room);
+  return true;
+};
+
+// Fill a human seat's name/avatar/userId from the message and any signed-in account on the ws.
+RoomManager.prototype.identify = function (seat, ws, msg) {
+  seat.userId = ws.userId || null;
+  if (msg.name) seat.name = String(msg.name).slice(0, 24);
+  else if (ws.userName) seat.name = String(ws.userName).slice(0, 24);
+  if (msg.avatar) seat.avatar = String(msg.avatar).slice(0, 8);
+  else if (ws.userAvatar) seat.avatar = String(ws.userAvatar).slice(0, 8);
+};
+
+RoomManager.prototype.joinRoom = function (ws, msg) {
+  if (msg.resumeToken) return this.rejoin(ws, msg);   // reconnecting to an existing seat (§7)
+  if (this.roomOf(ws)) { protocol.error(ws, 'already_in_room', 'leave your current room first'); return true; }
+  if (ws.spectateCode) this.stopSpectating(ws);       // was watching -> take a seat instead
+  var code = (msg.code || '').toUpperCase();
+  var room = this.rooms[code];
+  if (!room) { protocol.error(ws, 'no_such_room', 'no room with code ' + code); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'not_joinable', 'game already started'); return true; }
+
+  var seat = null;
+  for (var i = 0; i < room.seats.length; i++) if (room.seats[i].kind === 'open') { seat = room.seats[i]; break; }
+  if (!seat) { protocol.error(ws, 'room_full', 'no open seats'); return true; }
+
+  seat.kind = 'human'; seat.connId = ws.connId; seat.ready = false; seat.resumeToken = genToken();
+  this.identify(seat, ws, msg);
+  this.attach(ws, room, seat.slot);
+  this.touch(room);
+
+  this.broadcastRoom(room);
+  return true;
+};
+
+// Reconnect to a specific seat by its resume token (works in lobby OR mid-game). Reattaches the
+// new connection, restores the host if it had vanished, and re-syncs this client with the state.
+RoomManager.prototype.rejoin = function (ws, msg) {
+  if (this.roomOf(ws)) this.detach(ws, this.roomOf(ws));
+  if (ws.spectateCode) this.stopSpectating(ws);
+  var code = (msg.code || '').toUpperCase();
+  var room = this.rooms[code];
+  if (!room) { protocol.error(ws, 'cannot_resume', 'that room no longer exists'); return true; }
+  var seat = null;
+  for (var i = 0; i < room.seats.length; i++) if (room.seats[i].resumeToken && room.seats[i].resumeToken === msg.resumeToken) { seat = room.seats[i]; break; }
+  if (!seat) { protocol.error(ws, 'cannot_resume', 'your seat is no longer available'); return true; }
+
+  seat.connId = ws.connId;
+  this.attach(ws, room, seat.slot);
+  if (room.hostConnId === null) room.hostConnId = ws.connId;   // nobody hosting -> you host
+  this.touch(room);
+
+  this.broadcastRoom(room);                                    // everyone: this seat reconnected
+  if (room.status === 'playing' && room.game) protocol.send(ws, 'state', { game: room.game, seq: room.seq });
+  this.drive(room);                                            // if AI was covering this seat, it stops now
+  return true;
+};
+
+// A player edits their own seat; the host may retype open<->ai seats and set aiLevel.
+RoomManager.prototype.lobbySet = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'not_in_lobby', 'game already started'); return true; }
+  var mine = this.seatOf(ws, room);
+  var isHost = ws.connId === room.hostConnId;
+  var s = msg.slot || {};
+
+  // Host adding/removing an AI seat (or changing its level) — targets a seat by index.
+  if (msg.seatKind !== undefined || (typeof msg.targetSlot === 'number')) {
+    if (!isHost) { protocol.error(ws, 'not_host', 'only the host manages AI seats'); return true; }
+    var t = room.seats[msg.targetSlot];
+    if (!t) { protocol.error(ws, 'bad_seat', 'no such seat'); return true; }
+    if (t.kind === 'human') { protocol.error(ws, 'seat_taken', 'that seat has a player'); return true; }
+    if (msg.seatKind === 'ai') { t.kind = 'ai'; t.ready = true; t.connId = null; }
+    else if (msg.seatKind === 'open') { t.kind = 'open'; t.ready = false; }
+    if (t.kind === 'ai' && (s.aiLevel === 'easy' || s.aiLevel === 'hard')) t.aiLevel = s.aiLevel;
+    this.touch(room); this.broadcastRoom(room);
+    return true;
+  }
+
+  // Otherwise it's the caller editing their own seat.
+  if (!mine) { protocol.error(ws, 'no_seat', 'you have no seat here'); return true; }
+  if (typeof s.color === 'string') mine.color = s.color.slice(0, 16);
+  if (typeof s.accent === 'string') mine.accent = s.accent.slice(0, 16);
+  if (typeof s.avatar === 'string') mine.avatar = s.avatar.slice(0, 8);
+  if (typeof s.name === 'string') mine.name = s.name.slice(0, 24);
+  if (typeof s.ready === 'boolean') mine.ready = s.ready;
+  this.touch(room);
+  this.broadcastRoom(room);
+  return true;
+};
+
+RoomManager.prototype.applyConfig = function (room, config) {
+  if (!config || typeof config !== 'object') return;
+  if (typeof config.targetLaps === 'number' && config.targetLaps >= 1 && config.targetLaps <= 20) {
+    room.targetLaps = Math.floor(config.targetLaps);
+  }
+  // Remaining overrides (Hạng mục 3 config) are passed straight into createGame; keep only the
+  // ones that are plain JSON scalars/objects and never the reserved seed (server owns the seed).
+  var over = {};
+  for (var k in config) {
+    if (!config.hasOwnProperty(k) || k === 'targetLaps' || k === 'seed') continue;
+    var v = config[k];
+    if (v === null || typeof v !== 'function') over[k] = v;
+  }
+  room.config = over;
+};
+
+RoomManager.prototype.lobbyConfig = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can configure'); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'not_in_lobby', 'game already started'); return true; }
+  var self = this;
+  // An uploaded map file (§15.1): validate the inline JSON and use it just for this room, keyed
+  // by room code (ephemeral — never stored to an account). Cleaned up when the room is destroyed.
+  if (msg.mapJson) {
+    var uv = validateMap(msg.mapJson, M);
+    if (!uv.ok) { protocol.error(ws, 'bad_map', 'uploaded map is invalid: ' + uv.error); return true; }
+    var ukey = 'upload:' + room.code;
+    uv.built.id = ukey;
+    this.D.MAPS[ukey] = uv.built;
+    room.mapId = ukey;
+    this.applyRestConfig(room, msg);
+    this.touch(room); this.broadcastRoom(room);
+    return true;
+  }
+  if (msg.mapId && msg.mapId !== room.mapId) {
+    if (this.D.MAPS[msg.mapId]) { room.mapId = msg.mapId; }        // built-in or already-materialized custom
+    else {
+      // A custom map (custom:<id>) the host chose — fetch, access-check, validate & cache it, then
+      // apply the rest of the config and broadcast once it's ready (§15.1).
+      this.materializeMap(ws, msg.mapId, function (err) {
+        if (err) { protocol.error(ws, 'bad_map', err); return; }
+        room.mapId = msg.mapId;
+        self.applyRestConfig(room, msg);
+        self.touch(room); self.broadcastRoom(room);
+      });
+      return true;
+    }
+  }
+  this.applyRestConfig(room, msg);
+  this.touch(room);
+  this.broadcastRoom(room);
+  return true;
+};
+
+// Apply the non-map lobby settings (kept separate so the async map path can reuse it).
+RoomManager.prototype.applyRestConfig = function (room, msg) {
+  if (typeof msg.aiTakeover === 'boolean') room.aiTakeover = msg.aiTakeover;
+  if (typeof msg.allowSpectators === 'boolean') {
+    room.allowSpectators = msg.allowSpectators;
+    // Turning spectators off evicts anyone currently watching.
+    if (!msg.allowSpectators && room.spectators) {
+      var self = this;
+      room.spectators.forEach(function (sws) { sws.spectateCode = null; sws.spectator = false; protocol.error(sws, 'spectate_disabled', 'the host turned off spectators'); });
+      room.spectators.clear();
+    }
+  }
+  this.applyConfig(room, msg.config);
+};
+
+// Fetch/validate/cache a custom map (custom:<recordId>) into D.MAPS under its client-facing key.
+// Access: the map's owner, or a public map. Idempotent (cached maps resolve immediately). cb(err).
+RoomManager.prototype.materializeMap = function (ws, mapId, cb) {
+  if (this.D.MAPS[mapId]) return cb(null);
+  if (String(mapId).indexOf('custom:') !== 0) return cb('unknown map ' + mapId);
+  if (!this.db) return cb('custom maps need a database');
+  var recId = String(mapId).slice('custom:'.length);
+  var self = this;
+  this.db.getMap(recId).then(function (rec) {
+    if (!rec) return cb('that map no longer exists');
+    if (!rec.isPublic && rec.ownerId !== ws.userId) return cb('you cannot use that map');
+    var v = validateMap(rec.json, M);
+    if (!v.ok) return cb('map is invalid: ' + v.error);
+    v.built.id = mapId; v.built.name = rec.name || v.built.name;   // key it under the client-facing id
+    self.D.MAPS[mapId] = v.built;                                    // RAM cache (not added to MAP_LIST)
+    cb(null);
+  }).catch(function () { cb('could not load that map'); });
+};
+
+// ---- spectators (§15.2): read-only viewers of a game in progress -----------
+
+// Attach a read-only viewer to a PLAYING room. Spectators live in room.spectators (separate from
+// the seated `conns`) so they never touch seat/host/turn logic; `intent` from them is refused
+// (no seat). They receive the same room/state/step/ended broadcasts.
+RoomManager.prototype.spectate = function (ws, msg) {
+  if (this.roomOf(ws)) { protocol.error(ws, 'already_in_room', 'leave your seat before spectating'); return true; }
+  if (ws.spectateCode) this.stopSpectating(ws);
+  var code = (msg.code || '').toUpperCase();
+  var room = this.rooms[code];
+  if (!room) { protocol.error(ws, 'no_such_room', 'no room with code ' + code); return true; }
+  if (room.status !== 'playing') { protocol.error(ws, 'not_watchable', 'that game is not in progress'); return true; }
+  if (room.allowSpectators === false) { protocol.error(ws, 'spectate_disabled', 'the host has turned off spectators'); return true; }
+
+  room.spectators.set(ws.connId, ws);
+  ws.spectateCode = room.code; ws.spectator = true;
+  this.touch(room);
+  this.broadcastRoom(room);                                     // new viewer gets the room; players see the count
+  protocol.send(ws, 'state', { game: room.game, seq: room.seq });
+  return true;
+};
+
+// Detach a viewer (explicit unspectate or socket close). Safe to call when not spectating.
+RoomManager.prototype.stopSpectating = function (ws) {
+  var room = ws.spectateCode ? this.rooms[ws.spectateCode] : null;
+  ws.spectateCode = null; ws.spectator = false;
+  if (room && room.spectators && room.spectators.delete(ws.connId)) this.broadcastRoom(room);
+};
+
+RoomManager.prototype.start = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can start'); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'already_started', 'game already started'); return true; }
+
+  var active = this.activeSeats(room);
+  if (active.length < 2) { protocol.error(ws, 'need_players', 'need at least 2 players'); return true; }
+  var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
+  if (!humansReady) { protocol.error(ws, 'not_ready', 'all human players must be ready'); return true; }
+
+  // Build engine playerConfigs from active seats, in slot order; remember slot<->playerId.
+  var playerConfigs = active.map(function (s, i) {
+    s.playerId = i;
+    return { name: s.name, color: s.color, accent: s.accent, avatar: s.avatar,
+      kind: s.kind === 'ai' ? 'ai' : 'human', aiLevel: s.aiLevel };
+  });
+  room.seats.forEach(function (s) { if (s.kind === 'open') s.playerId = null; });
+
+  room.seed = this.newSeed();
+  var overrides = Object.assign({}, room.config, { seed: room.seed });
+  room.game = this.E.runUpkeep(this.E.createGame(room.mapId, playerConfigs, room.targetLaps, overrides));
+  room.status = 'playing';
+  room.seq = 0;
+  this.touch(room);
+
+  this.broadcastRoom(room);                                   // status -> playing
+  this.broadcast(room, 'state', { game: room.game, seq: 0 }); // initial full state (Buoc 4 increments seq)
+  this.drive(room);                                           // if seat 0 is an AI, it starts now
+  return true;
+};
+
+// A gameplay intent (§5.3): only during play, only from the current player's seat, and only
+// if the engine actually changes state. On success: log it, bump seq, broadcast the new state;
+// then let the server drive any resulting movement (§6) and announce a winner.
+RoomManager.prototype.intent = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (room.status !== 'playing') { protocol.error(ws, 'not_playing', 'no game in progress'); return true; }
+  // While the server is auto-advancing a walk, the board is "in motion" — no new intents until
+  // it settles (at a fork it pauses, so the fork choice below is still accepted).
+  if (room.pumping) { protocol.error(ws, 'busy', 'the board is still moving'); return true; }
+  var seat = this.seatOf(ws, room);
+  if (!seat || seat.playerId === null) { protocol.error(ws, 'no_seat', 'you are not a player in this game'); return true; }
+  if (seat.playerId !== room.game.current) { protocol.error(ws, 'not_your_turn', 'wait for your turn'); return true; }
+
+  var next = gameloop.applyIntent(room.game, msg);
+  if (next === room.game) { protocol.error(ws, 'rejected', 'that action is not allowed right now'); return true; }
+
+  room.game = next;
+  room.seq += 1;
+  room.actionLog.push({ slot: seat.slot, playerId: seat.playerId, action: gameloop.loggableIntent(msg), at: Date.now() });
+  this.touch(room);
+  this.broadcast(room, 'state', { game: next, seq: room.seq });
+
+  if (!this.maybeEnd(room)) this.drive(room);   // pump a walk, or hand off to AI if next seat has none
+  return true;
+};
+
+// Broadcast + end-check for the winner. Returns true if the game just ended.
+RoomManager.prototype.maybeEnd = function (room) {
+  if (room.game.winner !== null && room.status === 'playing') {
+    room.status = 'ended';
+    this.broadcast(room, 'ended', { winnerSlot: this.slotOfPlayer(room, room.game.winner) });
+    this.recordMatch(room);
+    return true;
+  }
+  return false;
+};
+
+// Persist a finished game to match_history (§9), but only if a registered player took part
+// (guest-only games would just bloat the store and are never queried).
+RoomManager.prototype.recordMatch = function (room) {
+  if (!this.db) return;
+  var g = room.game, self = this;
+  var active = this.activeSeats(room);
+  if (!active.some(function (s) { return s.userId; })) return;
+  try {
+    var players = active.map(function (s) {
+      var pl = g.players[s.playerId] || {};
+      return { slot: s.slot, userId: s.userId || null, name: s.name, kind: s.kind,
+        laps: pl.laps || 0, result: (pl.id === g.winner ? 'win' : 'loss') };
+    });
+    this.db.addMatch({
+      roomCode: room.code, mapId: room.mapId, config: room.config,
+      players: players, winnerSlot: this.slotOfPlayer(room, g.winner),
+      seed: room.seed, turns: g.turn
+    });
+  } catch (e) { /* history is best-effort, never breaks the game */ }
+};
+
+// Step-by-step movement is driven by the SERVER so every client sees the same walk at the same
+// pace (§6). After commitMove (or a fork choice) leaves the game in phase 'move', pump one tile
+// per STEP_DELAY, broadcasting {t:'step'} each time, until it reaches a fork (pause for the
+// player's choice), the action phase, or a win. Guarded by room.pumping against re-entry.
+RoomManager.prototype.pumpMovement = function (room) {
+  if (room.pumping || !room.game || room.game.phase !== 'move') return;
+  room.pumping = true;
+  var self = this;
+  var tick = function () {
+    // Bail if the room went away or the game ended/left the move phase between ticks.
+    if (self.rooms[room.code] !== room || room.status !== 'playing' || room.game.phase !== 'move') {
+      room.pumping = false; return;
+    }
+    var next = self.E.advanceMove(room.game, null);
+    room.game = next;
+    room.seq += 1;
+    self.touch(room);
+    self.broadcast(room, 'step', { game: next, seq: room.seq });
+    if (next.winner !== null) { room.pumping = false; self.maybeEnd(room); return; }
+    if (next.phase === 'move') { setTimeout(tick, self.stepDelay); return; }
+    room.pumping = false;                 // reached a fork or the action phase
+    self.drive(room);                     // an AI seat may need to keep going (choose fork / act)
+  };
+  setTimeout(tick, self.stepDelay);
+};
+
+// ---- server-driven seats (§7): AI seats and disconnected humans ------------
+
+RoomManager.prototype.seatOfPlayer = function (room, playerId) {
+  for (var i = 0; i < room.seats.length; i++) if (room.seats[i].playerId === playerId) return room.seats[i];
+  return null;
+};
+
+// The current seat must be played by the server when it is an AI seat (always), or a human who
+// is disconnected AND the host left AI-takeover on. A connected human always plays themselves;
+// a disconnected human with takeover off simply pauses the game until they rejoin.
+RoomManager.prototype.needsAI = function (room) {
+  var seat = this.seatOfPlayer(room, room.game.current);
+  if (!seat) return false;
+  if (seat.kind === 'ai') return true;
+  if (seat.connId === null) return room.aiTakeover !== false;
+  return false;
+};
+
+// Central "what happens next" after any state change: walk a pending move, else let the AI act
+// if the current seat has no live human, else wait for that human's intent.
+RoomManager.prototype.drive = function (room) {
+  if (this.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
+  if (room.conns.size === 0) return;    // nobody watching — pause AI/pump until someone (re)joins
+  if (room.pumping) return;
+  if (room.game.phase === 'move') { this.pumpMovement(room); return; }
+  if (this.needsAI(room)) this.scheduleAi(room);
+};
+
+RoomManager.prototype.scheduleAi = function (room) {
+  if (room.aiTimer) return;              // one pending AI tick at a time
+  var self = this;
+  room.aiTimer = setTimeout(function () {
+    room.aiTimer = null;
+    if (self.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
+    if (room.pumping) return;
+    if (room.game.phase === 'move') { self.drive(room); return; }
+    if (!self.needsAI(room)) return;     // a human reconnected and took the seat back
+
+    // budget per turn so a wedged AI can never loop forever
+    if (room.aiTurn !== room.game.turn) { room.aiTurn = room.game.turn; room.aiActs = 0; }
+    var g = room.game, next;
+    if (room.aiActs >= AI_MAX_ACTIONS) {
+      next = self.E.endTurn(g);
+    } else {
+      room.aiActs += 1;
+      var act = self.AI.decide(g);
+      next = self.AI.apply(g, act);
+      if (next === g && act.type !== 'endTurn') next = self.E.endTurn(g);  // rejected -> don't retry forever
+    }
+    room.game = next;
+    room.seq += 1;
+    room.actionLog.push({ slot: self.slotOfPlayer(room, g.current), ai: true, at: Date.now() });
+    self.touch(room);
+    self.broadcast(room, 'state', { game: next, seq: room.seq });
+    if (self.maybeEnd(room)) return;
+    self.drive(room);                    // continue: pump the walk / next AI action / wait for a human
+  }, this.aiDelay);
+};
+
+RoomManager.prototype.leave = function (ws) {
+  var room = this.roomOf(ws);
+  if (!room) return true;
+  this.detach(ws, room);
+  return true;
+};
+
+// ---- connection lifecycle --------------------------------------------------
+
+// Called on ws close and on explicit leave. Lobby: free the seat. Playing: keep the seat but
+// mark it disconnected so the player can rejoin by token; meanwhile the AI covers it (§7).
+// Migrates host and cleans up empty rooms.
+RoomManager.prototype.detach = function (ws, room) {
+  room = room || this.roomOf(ws);
+  if (!room) return;
+  var seat = this.seatOf(ws, room);
+  room.conns.delete(ws.connId);
+  ws.roomCode = null; ws.slot = null;
+
+  if (seat) {
+    seat.connId = null;
+    if (room.status === 'lobby') {
+      var pal = this.paletteSeat(seat.slot);
+      seat.kind = 'open'; seat.ready = false; seat.userId = null; seat.resumeToken = null;
+      seat.name = pal.name; seat.color = pal.color; seat.accent = pal.accent; seat.avatar = pal.avatar;
+    }
+    // playing: seat stays (disconnected) — rejoin by token, AI covers the turns until then.
+  }
+
+  // Host migration: hand host to the earliest still-connected human.
+  if (ws.connId === room.hostConnId) {
+    var next = null;
+    room.seats.forEach(function (s) { if (!next && s.kind === 'human' && s.connId !== null) next = s; });
+    room.hostConnId = next ? next.connId : null;
+  }
+
+  if (room.conns.size === 0) {
+    if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
+    // A playing room survives a grace period so a lone player can reload & rejoin; otherwise reap
+    // now. Spectators alone never keep a game alive — with no players it is frozen anyway (§15.2).
+    if (room.status === 'playing') { this.scheduleReap(room); return; }
+    this.destroyRoom(room);
+    return;
+  }
+  this.touch(room);
+  this.broadcastRoom(room);
+  if (room.status === 'playing') this.drive(room);   // disconnected on your turn? AI takes over
+};
+
+RoomManager.prototype.scheduleReap = function (room) {
+  if (room.reapTimer) return;
+  var self = this;
+  room.reapTimer = setTimeout(function () {
+    if (room.conns.size === 0) self.destroyRoom(room);
+  }, this.reapMs);
+};
+
+// Tear a room down: clear timers, evict any spectators (their room is gone), and drop it.
+RoomManager.prototype.destroyRoom = function (room) {
+  if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
+  if (room.reapTimer) { clearTimeout(room.reapTimer); room.reapTimer = null; }
+  if (this.D.MAPS['upload:' + room.code]) delete this.D.MAPS['upload:' + room.code];   // drop this room's uploaded map
+  if (room.spectators) {
+    room.spectators.forEach(function (sws) { sws.spectateCode = null; sws.spectator = false; protocol.error(sws, 'room_closed', 'the room has closed'); });
+    room.spectators.clear();
+  }
+  delete this.rooms[room.code];
+};
+
+RoomManager.prototype.onClose = function (ws) {
+  if (ws.spectateCode) { this.stopSpectating(ws); return; }   // viewers hold no seat
+  var room = this.roomOf(ws);
+  if (room) this.detach(ws, room);
+};
+
+module.exports = RoomManager;
