@@ -221,29 +221,32 @@
     ] },
     { id: 'item', name: "Traveller's Gift", icon: '🎒', family_w: 14, tiers: [
       { w: 82, text: 'A wandering traveller gifts you 1 support item', fx: { kind: 'item', count: 1 } },
-      { w: 18, text: 'A generous caravan gifts you 2 support items', fx: { kind: 'item', count: 2 } }
+      { w: 17, text: 'A generous caravan shares 2 support items', fx: { kind: 'item', count: 2 } },
+      { w: 1, text: 'A whole merchant caravan showers you with 3 support items', fx: { kind: 'item', count: 3 } }
     ] },
     { id: 'heal', name: 'Healing Dew', icon: '🌿', family_w: 12, tiers: [
-      { w: 60, text: 'Morning dew restores 40 HP', fx: { kind: 'heal', amount: 40 } },
-      { w: 30, text: 'A herbal poultice restores 80 HP', fx: { kind: 'heal', amount: 80 } },
-      { w: 10, text: 'A miracle bloom restores 160 HP', fx: { kind: 'heal', amount: 160 } }
+      { w: 60, text: 'Morning dew restores 20 HP', fx: { kind: 'heal', amount: 20 } },
+      { w: 35, text: 'A herbal poultice restores 40 HP', fx: { kind: 'heal', amount: 40 } },
+      { w: 5, text: 'A miracle bloom restores 80 HP', fx: { kind: 'heal', amount: 80 } }
     ] },
     { id: 'shield', name: 'Thorn Shield', icon: '🛡️', family_w: 9, tiers: [
       { w: 70, text: 'A thorny shell blocks the next hit (up to 2 turns)', fx: { kind: 'status', effect: 'shield', turns: 2, power: 1 } },
       { w: 30, text: 'A living hedge blocks the next hit (up to 4 turns)', fx: { kind: 'status', effect: 'shield', turns: 4, power: 1 } }
     ] },
     { id: 'warp', name: 'Vine Warp', icon: '🌱', family_w: 8, tiers: [
-      { w: 55, text: 'A springy tendril flings you 2 tiles ahead', fx: { kind: 'teleport', amount: 2 } },
-      { w: 30, text: 'Vine-warp whisks you 3 tiles ahead', fx: { kind: 'teleport', amount: 3 } },
-      { w: 15, text: 'A great catapult-vine hurls you 5 tiles ahead', fx: { kind: 'teleport', amount: 5 } }
+      { w: 60, text: 'A springy tendril flings you 2 tiles ahead', fx: { kind: 'teleport', amount: 2 } },
+      { w: 38, text: 'Vine-warp whisks you 3 tiles ahead', fx: { kind: 'teleport', amount: 3 } },
+      { w: 2, text: 'A great catapult-vine hurls you 5 tiles ahead', fx: { kind: 'teleport', amount: 5 } }
     ] },
     { id: 'sprint', name: 'Caffeinated Sap', icon: '💨', family_w: 8, tiers: [
       { w: 60, text: 'Caffeinated sap: +2 to your next move', fx: { kind: 'status', effect: 'extramove', turns: 1, power: 2 } },
-      { w: 40, text: 'Rocket-fuel sap: +3 to your next move', fx: { kind: 'status', effect: 'extramove', turns: 1, power: 3 } }
+      { w: 38, text: 'Rocket-fuel sap: +3 to your next move', fx: { kind: 'status', effect: 'extramove', turns: 1, power: 3 } },
+      { w: 2, text: 'Nitro sap floods your veins: +4 to your next move', fx: { kind: 'status', effect: 'extramove', turns: 1, power: 4 } }
     ] },
     { id: 'cleanse', name: 'Fresh Air', icon: '🍃', family_w: 7, tiers: [
-      { w: 75, text: 'A gust of fresh air clears 1 debuff', fx: { kind: 'cleanse', amount: 1 } },
-      { w: 25, text: 'A clean mountain breeze clears 2 debuffs', fx: { kind: 'cleanse', amount: 2 } }
+      { w: 72, text: 'A gust of fresh air clears 1 debuff', fx: { kind: 'cleanse', amount: 1 } },
+      { w: 24, text: 'A clean mountain breeze clears 2 debuffs', fx: { kind: 'cleanse', amount: 2 } },
+      { w: 4, text: 'A cleansing rain washes away ALL your debuffs', fx: { kind: 'cleanse', amount: 99 } }
     ] },
     { id: 'reroll', name: 'Lucky Clover', icon: '🍀', family_w: 6, tiers: [
       { w: 70, text: 'A lucky clover grants a reroll', fx: { kind: 'reroll', amount: 1 } },
@@ -251,34 +254,39 @@
       { w: 3, text: 'Impossibly high luck grants five rerolls', fx: { kind: 'reroll', amount: 5 } }
     ] },
     { id: 'discount', name: 'Seed Sale', icon: '🏷️', family_w: 6, tiers: [
-      { w: 90, text: 'Seed sale: your next build is half price', fx: { kind: 'status', effect: 'discount', turns: 2, power: 0.5 } },
-      { w: 10, text: 'Fire sale: your next build is 70% off', fx: { kind: 'status', effect: 'discount', turns: 2, power: 0.3 } }
+      { w: 93, text: 'Seed sale: your next build is half price', fx: { kind: 'status', effect: 'discount', turns: 2, power: 0.5 } },
+      { w: 6, text: 'Fire sale: your next build is 70% off', fx: { kind: 'status', effect: 'discount', turns: 2, power: 0.3 } },
+      { w: 1, text: 'A seed windfall: your next build is completely FREE', fx: { kind: 'status', effect: 'discount', turns: 2, power: 0 } }
     ] },
     { id: 'focus', name: 'Sunbeam Focus', icon: '🎯', family_w: 5, tiers: [
-      { w: 70, text: 'Sunbeam focus: +1 fortress range for 3 turns', fx: { kind: 'status', effect: 'rangeboost', turns: 3, power: 1 } },
-      { w: 30, text: 'A solar lens: +2 fortress range for 3 turns', fx: { kind: 'status', effect: 'rangeboost', turns: 3, power: 2 } }
+      { w: 67, text: 'Sunbeam focus: +1 fortress range for 3 turns', fx: { kind: 'status', effect: 'rangeboost', turns: 3, power: 1 } },
+      { w: 28, text: 'A solar lens: +2 fortress range for 3 turns', fx: { kind: 'status', effect: 'rangeboost', turns: 3, power: 2 } },
+      { w: 5, text: 'A blazing solar array: +3 fortress range for 3 turns', fx: { kind: 'status', effect: 'rangeboost', turns: 3, power: 3 } }
     ] },
     { id: 'interest', name: 'Compost Interest', icon: '📈', family_w: 5, tiers: [
-      { w: 90, text: 'Compost interest: +20% of your sun', fx: { kind: 'interest', rate: 0.2 } },
-      { w: 10, text: 'A bumper compost yield: +40% of your sun', fx: { kind: 'interest', rate: 0.4 } }
+      { w: 89, text: 'Compost interest: +20% of your sun', fx: { kind: 'interest', rate: 0.2 } },
+      { w: 10, text: 'A bumper compost yield: +40% of your sun', fx: { kind: 'interest', rate: 0.4 } },
+      { w: 1, text: 'A legendary compost yield: +60% of your sun', fx: { kind: 'interest', rate: 0.6 } }
     ] },
     // ----- family that grants the new Strengthened (1d) -----
     { id: 'strong', name: 'Growth Serum', icon: '💪', family_w: 6, tiers: [
-      { w: 70, text: 'A growth serum — all your attacking plants hit for +10 (3 turns)', fx: { kind: 'status', effect: 'strong', turns: 3, power: 10 } },
-      { w: 30, text: 'A potent growth serum — all your attacking plants hit for +20 (3 turns)', fx: { kind: 'status', effect: 'strong', turns: 3, power: 20 } }
+      { w: 67, text: 'A growth serum — all your attacking plants hit for +10 (3 turns)', fx: { kind: 'status', effect: 'strong', turns: 3, power: 10 } },
+      { w: 28, text: 'A potent growth serum — all your attacking plants hit for +20 (3 turns)', fx: { kind: 'status', effect: 'strong', turns: 3, power: 20 } },
+      { w: 5, text: 'An unstable growth serum — all your attacking plants hit for +30 (3 turns)', fx: { kind: 'status', effect: 'strong', turns: 3, power: 30 } }
     ] },
     // ----- families that grant the new expansion buffs (1b) -----
     { id: 'regen', name: 'Regrowth Sap', icon: '💚', family_w: 5, tiers: [
-      { w: 70, text: 'Regrowth sap knits your wounds (+20 HP each turn for 3 turns)', fx: { kind: 'status', effect: 'regen', turns: 3, power: 20 } },
-      { w: 30, text: 'Potent regrowth sap floods you (+30 HP each turn for 4 turns)', fx: { kind: 'status', effect: 'regen', turns: 4, power: 30 } }
+      { w: 67, text: 'Regrowth sap knits your wounds (+15 HP each turn for 3 turns)', fx: { kind: 'status', effect: 'regen', turns: 3, power: 15 } },
+      { w: 28, text: 'Potent regrowth sap floods you (+20 HP each turn for 4 turns)', fx: { kind: 'status', effect: 'regen', turns: 4, power: 20 } },
+      { w: 5, text: 'A miraculous regrowth sap surges through you (+30 HP each turn for 4 turns)', fx: { kind: 'status', effect: 'regen', turns: 4, power: 30 } }
     ] },
     { id: 'haste', name: 'Windsole', icon: '⚡', family_w: 5, tiers: [
-      { w: 70, text: 'Windsole boots: +1 movement each turn (3 turns)', fx: { kind: 'status', effect: 'haste', turns: 3, power: 1 } },
-      { w: 30, text: 'Storm-runner boots: +2 movement each turn (3 turns)', fx: { kind: 'status', effect: 'haste', turns: 3, power: 2 } }
+      { w: 85, text: 'Windsole boots: +1 movement each turn (3 turns)', fx: { kind: 'status', effect: 'haste', turns: 3, power: 1 } },
+      { w: 15, text: 'Storm-runner boots: +2 movement each turn (3 turns)', fx: { kind: 'status', effect: 'haste', turns: 3, power: 2 } }
     ] },
     { id: 'lucky', name: 'Ladybug Luck', icon: '🍀', family_w: 4, tiers: [
-      { w: 70, text: 'A ladybug perches on you — gift tiles draw twice for 3 turns', fx: { kind: 'status', effect: 'lucky', turns: 3, power: 1 } },
-      { w: 30, text: 'A swarm of ladybugs blesses you — gift tiles draw twice for 5 turns', fx: { kind: 'status', effect: 'lucky', turns: 5, power: 1 } }
+      { w: 90, text: 'A ladybug perches on you — gift tiles draw twice for 3 turns', fx: { kind: 'status', effect: 'lucky', turns: 3, power: 1 } },
+      { w: 10, text: 'A swarm of ladybugs blesses you — gift tiles draw twice for 5 turns', fx: { kind: 'status', effect: 'lucky', turns: 5, power: 1 } }
     ] }
   ];
 
@@ -288,51 +296,60 @@
       { w: 30, text: 'A tar pit mires you for two turns', fx: { kind: 'status', effect: 'slow', turns: 2, power: 2 } }
     ] },
     { id: 'poison', name: 'Spore Cloud', icon: '☠️', family_w: 11, tiers: [
-      { w: 60, text: 'A spore cloud poisons you (10/turn for 3)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 10 } },
-      { w: 40, text: 'A toxic bloom poisons you deeply (15/turn for 4)', fx: { kind: 'status', effect: 'poison', turns: 4, power: 15 } }
+      { w: 60, text: 'A spore cloud poisons you (15/turn for 3)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 15 } },
+      { w: 35, text: 'A toxic bloom poisons you deeply (20/turn for 4)', fx: { kind: 'status', effect: 'poison', turns: 4, power: 20 } },
+      { w: 5, text: 'A necrotic bloom rots you to the core (25/turn for 5)', fx: { kind: 'status', effect: 'poison', turns: 5, power: 25 } }
     ] },
     { id: 'tax', name: 'Aphid Swarm', icon: '💸', family_w: 11, tiers: [
       { w: 60, text: 'Aphids nibble away 10 sun', fx: { kind: 'goldtax', amount: 10 } },
       { w: 30, text: 'A locust swarm strips 25 sun', fx: { kind: 'goldtax', amount: 25 } },
       { w: 10, text: 'A bandit beetle robs 50 sun', fx: { kind: 'goldtax', amount: 50 } }
     ] },
+    { id: 'rot', name: 'Compost Rot', icon: '📉', family_w: 5, tiers: [
+      { w: 87, text: 'Compost rot spoils 20% of your sun', fx: { kind: 'goldpct', rate: 0.2 } },
+      { w: 10, text: 'A creeping blight spoils 40% of your sun', fx: { kind: 'goldpct', rate: 0.4 } },
+      { w: 3, text: 'A ravaging blight devours 60% of your sun', fx: { kind: 'goldpct', rate: 0.6 } }
+    ] },
     { id: 'damage', name: 'Falling Hazard', icon: '🥥', family_w: 11, tiers: [
-      { w: 55, text: 'A falling coconut cracks you for 30', fx: { kind: 'damage', amount: 30 } },
+      { w: 60, text: 'A falling coconut cracks you for 30', fx: { kind: 'damage', amount: 30 } },
       { w: 30, text: 'A rockslide batters you for 50', fx: { kind: 'damage', amount: 50 } },
-      { w: 15, text: 'A crashing log crushes you for 90', fx: { kind: 'damage', amount: 90 } }
+      { w: 10, text: 'A crashing log crushes you for 90', fx: { kind: 'damage', amount: 90 } }
     ] },
     { id: 'knock', name: 'Gust Bomb', icon: '💥', family_w: 9, tiers: [
       { w: 60, text: 'A gust bomb knocks you back 2', fx: { kind: 'knockback', amount: 2 } },
       { w: 30, text: 'A blast bomb knocks you back 3', fx: { kind: 'knockback', amount: 3 } },
       { w: 10, text: 'A hurricane hurls you back 5', fx: { kind: 'knockback', amount: 5 } }
     ] },
-    { id: 'root', name: 'Tangleroot', icon: '🕸️', family_w: 8, tiers: [
-      { w: 70, text: 'Tangled roots make you skip your next move', fx: { kind: 'status', effect: 'root', turns: 1 } },
-      { w: 30, text: 'Iron brambles pin you for two turns', fx: { kind: 'status', effect: 'root', turns: 2 } }
+    { id: 'root', name: 'Tangleroot', icon: '🕸️', family_w: 4, tiers: [
+      { w: 90, text: 'Tangled roots make you skip your next move', fx: { kind: 'status', effect: 'root', turns: 1 } },
+      { w: 10, text: 'Iron brambles pin you for two turns', fx: { kind: 'status', effect: 'root', turns: 2 } }
     ] },
     { id: 'loseitem', name: 'Thieving Crow', icon: '🐦', family_w: 8, tiers: [
-      { w: 70, text: 'A thieving crow snatches a support item', fx: { kind: 'loseitems', amount: 1 } },
-      { w: 30, text: 'A pair of magpies grab two supplies', fx: { kind: 'loseitems', amount: 2 } }
+      { w: 79, text: 'A thieving crow snatches a support item', fx: { kind: 'loseitems', amount: 1 } },
+      { w: 19, text: 'A pair of magpies grab two supplies', fx: { kind: 'loseitems', amount: 2 } },
+      { w: 2, text: 'A murder of crows strips three of your supplies', fx: { kind: 'loseitems', amount: 3 } }
     ] },
     { id: 'disable', name: 'Rust Jam', icon: '⚙️', family_w: 7, tiers: [
       { w: 70, text: 'Rust jams a random fortress for 2 turns', fx: { kind: 'disable', turns: 2 } },
       { w: 30, text: 'Deep corrosion jams a fortress for 3 turns', fx: { kind: 'disable', turns: 3 } }
     ] },
     { id: 'vuln', name: 'Wilt', icon: '💔', family_w: 5, tiers: [
-      { w: 70, text: 'Wilt leaves you taking +10 damage (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 10 } },
-      { w: 30, text: 'Deep wilt leaves you taking +20 damage (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 20 } }
+      { w: 67, text: 'Wilt leaves you taking +10 damage (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 10 } },
+      { w: 30, text: 'Deep wilt leaves you taking +20 damage (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 20 } },
+      { w: 3, text: 'Total wilt leaves you taking +30 damage (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 30 } }
     ] },
     // detour is measured in FORKS (persist, forkBased): `power` = how many upcoming forks
     // are forced random. Never expires by time, so a light one still bites eventually.
     { id: 'detour', name: 'Overgrowth', icon: '🔀', family_w: 5, tiers: [
-      { w: 70, text: 'Overgrowth forces a random turn at your next fork', fx: { kind: 'status', effect: 'detour', turns: 1, power: 1 } },
-      { w: 30, text: 'Dense overgrowth forces random turns at your next 2 forks', fx: { kind: 'status', effect: 'detour', turns: 1, power: 2 } }
+      { w: 67, text: 'Overgrowth forces a random turn at your next fork', fx: { kind: 'status', effect: 'detour', turns: 1, power: 1 } },
+      { w: 28, text: 'Dense overgrowth forces random turns at your next 2 forks', fx: { kind: 'status', effect: 'detour', turns: 1, power: 2 } },
+      { w: 5, text: 'A living labyrinth forces random turns at your next 3 forks', fx: { kind: 'status', effect: 'detour', turns: 1, power: 3 } }
     ] },
     // buildlock is `sameTurn`, so turns = exactly how many of your turns are frozen: the
     // light snap costs only this turn's build, the hard freeze this turn and the next.
     { id: 'buildlock', name: 'Frost Snap', icon: '🧊', family_w: 5, tiers: [
-      { w: 70, text: 'A frost snap stops you building this turn', fx: { kind: 'status', effect: 'buildlock', turns: 1 } },
-      { w: 30, text: 'A hard freeze stops you building this turn and the next', fx: { kind: 'status', effect: 'buildlock', turns: 2 } }
+      { w: 85, text: 'A frost snap stops you building this turn', fx: { kind: 'status', effect: 'buildlock', turns: 1 } },
+      { w: 15, text: 'A hard freeze stops you building this turn and the next', fx: { kind: 'status', effect: 'buildlock', turns: 2 } }
     ] },
     { id: 'nosniper', name: 'Fog', icon: '🌫️', family_w: 4, tiers: [
       { w: 70, text: 'Fog rolls in and blinds your snipers (3 turns)', fx: { kind: 'status', effect: 'nosniper', turns: 3 } },
@@ -345,8 +362,8 @@
     ] },
     // ----- family that inflicts the new Unlucky (1d) — the mirror of Lucky -----
     { id: 'unlucky', name: 'Ill Omen', icon: '🐈‍⬛', family_w: 5, tiers: [
-      { w: 70, text: 'An ill omen dogs you — hazards strike twice (3 turns)', fx: { kind: 'status', effect: 'unlucky', turns: 3 } },
-      { w: 30, text: 'A black omen settles on you — hazards strike twice (5 turns)', fx: { kind: 'status', effect: 'unlucky', turns: 5 } }
+      { w: 90, text: 'An ill omen dogs you — hazards strike twice (3 turns)', fx: { kind: 'status', effect: 'unlucky', turns: 3 } },
+      { w: 10, text: 'A black omen settles on you — hazards strike twice (5 turns)', fx: { kind: 'status', effect: 'unlucky', turns: 5 } }
     ] }
   ];
 
@@ -357,16 +374,19 @@
   var META_EVENTS = [
     // ----- A. economy boons (all) -----
     { id: 'harvest', name: 'Bountiful Harvest', icon: '🌾', family_w: 10, scope: 'all', tiers: [
-      { w: 60, text: 'A bountiful harvest — everyone gains 40 sun', fx: { kind: 'gold', amount: 40 } },
-      { w: 40, text: 'A record harvest — everyone gains 80 sun', fx: { kind: 'gold', amount: 80 } }
+      { w: 78, text: 'A bountiful harvest — everyone gains 40 sun', fx: { kind: 'gold', amount: 40 } },
+      { w: 19, text: 'A record harvest — everyone gains 80 sun', fx: { kind: 'gold', amount: 80 } },
+      { w: 3, text: 'A legendary harvest — everyone gains 160 sun', fx: { kind: 'gold', amount: 160 } }
     ] },
     { id: 'care', name: 'Care Packages', icon: '📦', family_w: 9, scope: 'all', tiers: [
-      { w: 75, text: 'Care packages drop — everyone gets 1 random item', fx: { kind: 'item', count: 1 } },
-      { w: 25, text: 'An airdrop — everyone gets 2 random items', fx: { kind: 'item', count: 2 } }
+      { w: 73, text: 'Care packages drop — everyone gets 1 random item', fx: { kind: 'item', count: 1 } },
+      { w: 24, text: 'An airdrop — everyone gets 2 random items', fx: { kind: 'item', count: 2 } },
+      { w: 3, text: 'A massive airdrop — everyone gets 3 random items', fx: { kind: 'item', count: 3 } }
     ] },
     { id: 'chest', name: 'Community Chest', icon: '🧰', family_w: 7, scope: 'all', tiers: [
-      { w: 70, text: 'A community chest — everyone earns 10% interest', fx: { kind: 'interest', rate: 0.1 } },
-      { w: 30, text: 'A bumper chest — everyone earns 20% interest', fx: { kind: 'interest', rate: 0.2 } }
+      { w: 67, text: 'A community chest — everyone earns 10% interest', fx: { kind: 'interest', rate: 0.1 } },
+      { w: 28, text: 'A bumper chest — everyone earns 20% interest', fx: { kind: 'interest', rate: 0.2 } },
+      { w: 5, text: 'A treasure vault — everyone earns 30% interest', fx: { kind: 'interest', rate: 0.3 } }
     ] },
     { id: 'draw', name: 'Lucky Draw', icon: '🎟️', family_w: 6, scope: 'all', tiers: [
       { w: 75, text: 'A lucky draw — everyone gains 1 reroll', fx: { kind: 'reroll', amount: 1 } },
@@ -391,8 +411,9 @@
     ] },
     // ----- C. buffs (all) -----
     { id: 'secondwind', name: 'Second Wind', icon: '💗', family_w: 8, scope: 'all', tiers: [
-      { w: 60, text: 'A second wind — everyone heals 40 HP', fx: { kind: 'heal', amount: 40 } },
-      { w: 40, text: 'A second wind — everyone heals 80 HP', fx: { kind: 'heal', amount: 80 } }
+      { w: 58, text: 'A second wind — everyone heals 40 HP', fx: { kind: 'heal', amount: 40 } },
+      { w: 38, text: 'A strong second wind — everyone heals 80 HP', fx: { kind: 'heal', amount: 80 } },
+      { w: 4, text: 'A miraculous second wind — everyone heals 160 HP', fx: { kind: 'heal', amount: 160 } }
     ] },
     { id: 'rally', name: 'Rallying Cry', icon: '📣', family_w: 7, scope: 'all', tiers: [
       { w: 70, text: 'A rallying cry — everyone gets +2 tiles on their next move', fx: { kind: 'status', effect: 'extramove', turns: 1, power: 2 } },
@@ -432,8 +453,8 @@
       { w: 30, text: 'A hard freeze — everyone is slowed for 2 turns', fx: { kind: 'status', effect: 'slow', turns: 2, power: 2 } }
     ] },
     { id: 'sporestorm', name: 'Spore Storm', icon: '☠️', family_w: 6, scope: 'all', tiers: [
-      { w: 70, text: 'A spore storm — everyone is poisoned (10 HP/turn for 2 turns)', fx: { kind: 'status', effect: 'poison', turns: 2, power: 10 } },
-      { w: 30, text: 'A toxic tempest — everyone is poisoned (15 HP/turn for 3 turns)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 15 } }
+      { w: 70, text: 'A spore storm — everyone is poisoned (15 HP/turn for 2 turns)', fx: { kind: 'status', effect: 'poison', turns: 2, power: 15 } },
+      { w: 30, text: 'A toxic tempest — everyone is poisoned (20 HP/turn for 3 turns)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 20 } }
     ] },
     { id: 'wilting', name: 'Wilting Wind', icon: '🥀', family_w: 5, scope: 'all', tiers: [
       { w: 70, text: 'A wilting wind — everyone takes +10 damage per hit (2 turns)', fx: { kind: 'status', effect: 'vulnerable', turns: 2, power: 10 } },
@@ -456,8 +477,9 @@
       { w: 30, text: 'A black wind — hazards strike everyone twice (5 turns)', fx: { kind: 'status', effect: 'unlucky', turns: 5 } }
     ] },
     { id: 'meteor', name: 'Meteor Shower', icon: '☄️', family_w: 4, scope: 'all', tiers: [
-      { w: 70, text: 'A meteor shower — everyone takes 40 damage', fx: { kind: 'damage', amount: 40 } },
-      { w: 30, text: 'A cataclysm — everyone takes 70 damage', fx: { kind: 'damage', amount: 70 } }
+      { w: 68, text: 'A meteor shower — everyone takes 40 damage', fx: { kind: 'damage', amount: 40 } },
+      { w: 28, text: 'A cataclysm — everyone takes 70 damage', fx: { kind: 'damage', amount: 70 } },
+      { w: 4, text: 'An extinction event — everyone takes 120 damage', fx: { kind: 'damage', amount: 120 } }
     ] },
     { id: 'rustwave', name: 'Rust Wave', icon: '⚙️', family_w: 5, scope: 'all', tiers: [
       { w: 70, text: "A rust wave — everyone's random fortress jams for 2 turns", fx: { kind: 'disable', turns: 2 } },
@@ -489,8 +511,9 @@
     ] },
     // ----- F. catch-up for the trailing racer (lowest) -----
     { id: 'underdog', name: 'Underdog Grant', icon: '🎗️', family_w: 6, scope: 'lowest', tiers: [
-      { w: 70, text: 'An underdog grant — the trailing racer gains 80 sun', fx: { kind: 'gold', amount: 80 } },
-      { w: 30, text: 'A big grant — the trailing racer gains 120 sun', fx: { kind: 'gold', amount: 120 } }
+      { w: 67, text: 'An underdog grant — the trailing racer gains 80 sun', fx: { kind: 'gold', amount: 80 } },
+      { w: 28, text: 'A big grant — the trailing racer gains 120 sun', fx: { kind: 'gold', amount: 120 } },
+      { w: 5, text: 'A landslide grant — the trailing racer gains 200 sun', fx: { kind: 'gold', amount: 200 } }
     ] },
     { id: 'comeback', name: 'Comeback Kit', icon: '🎒', family_w: 5, scope: 'lowest', tiers: [
       { w: 75, text: 'A comeback kit — the trailing racer gets 1 item', fx: { kind: 'item', count: 1 } },
@@ -510,8 +533,8 @@
       { w: 30, text: 'A heavy levy — the leader is taxed 100 sun', fx: { kind: 'goldtax', amount: 100 } }
     ] },
     { id: 'bounty', name: 'Bounty on the Leader', icon: '🏹', family_w: 4, scope: 'leader', tiers: [
-      { w: 70, text: 'A bounty on the leader — they take 60 damage', fx: { kind: 'damage', amount: 60 } },
-      { w: 30, text: 'A big bounty on the leader — they take 90 damage', fx: { kind: 'damage', amount: 90 } }
+      { w: 90, text: 'A bounty on the leader — they take 60 damage', fx: { kind: 'damage', amount: 60 } },
+      { w: 10, text: 'A big bounty on the leader — they take 120 damage', fx: { kind: 'damage', amount: 120 } }
     ] },
     { id: 'headwind', name: 'Headwind', icon: '🌬️', family_w: 4, scope: 'leader', tiers: [
       { w: 70, text: 'A headwind — the leader is slowed for 1 turn', fx: { kind: 'status', effect: 'slow', turns: 1, power: 2 } },
@@ -522,12 +545,13 @@
     ] },
     // ----- H. one random racer (random1) -----
     { id: 'wildfortune', name: 'Wild Fortune', icon: '🎰', family_w: 4, scope: 'random1', tiers: [
-      { w: 70, text: 'Wild fortune — a random racer wins 100 sun', fx: { kind: 'gold', amount: 100 } },
-      { w: 30, text: 'A jackpot — a random racer wins 150 sun', fx: { kind: 'gold', amount: 150 } }
+      { w: 67, text: 'Wild fortune — a random racer wins 100 sun', fx: { kind: 'gold', amount: 100 } },
+      { w: 28, text: 'A jackpot — a random racer wins 150 sun', fx: { kind: 'gold', amount: 150 } },
+      { w: 5, text: 'A mega jackpot — a random racer wins 250 sun', fx: { kind: 'gold', amount: 250 } }
     ] },
-    { id: 'cosmicjoke', name: 'Cosmic Joke', icon: '🃏', family_w: 3, scope: 'random1', tiers: [
-      { w: 70, text: 'A cosmic joke — a random racer is poisoned (10 HP/turn for 3 turns)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 10 } },
-      { w: 30, text: 'A cruel joke — a random racer is poisoned (15 HP/turn for 4 turns)', fx: { kind: 'status', effect: 'poison', turns: 4, power: 15 } }
+    { id: 'cosmicjoke', name: 'Cosmic Joke', icon: '🃏', family_w: 8, scope: 'random1', tiers: [
+      { w: 70, text: 'A cosmic joke — a random racer is poisoned (15 HP/turn for 3 turns)', fx: { kind: 'status', effect: 'poison', turns: 3, power: 15 } },
+      { w: 30, text: 'A cruel joke — a random racer is poisoned (20 HP/turn for 4 turns)', fx: { kind: 'status', effect: 'poison', turns: 4, power: 20 } }
     ] }
   ];
 

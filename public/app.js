@@ -352,12 +352,12 @@
     var fam = props.fam, famPct = props.famPct, good = props.good;
     var open = props.open, onToggle = props.onToggle;
     var tierTot = 0; fam.tiers.forEach(function (t) { tierTot += t.w; });
-    // Round each tier's global odds to one decimal, then show the family total
+    // Round each tier's global odds to two decimals, then show the family total
     // as the SUM of those displayed tiers — so the parts always add to the whole
     // (avoids round(a)+round(b) ≠ round(a+b) looking wrong).
-    var tierPct = fam.tiers.map(function (t) { return Math.round(famPct * (t.w / tierTot) * 1000) / 10; });
+    var tierPct = fam.tiers.map(function (t) { return Math.round(famPct * (t.w / tierTot) * 10000) / 100; });
     var famShown = tierPct.reduce(function (a, b) { return a + b; }, 0);
-    var fmt = function (v) { return (Math.round(v * 10) / 10) + '%'; };
+    var fmt = function (v) { return (Math.round(v * 100) / 100) + '%'; };
     return html`<div class=${'book-fam ' + (good ? 'good' : 'bad')} key=${fam.id}>
       <button class="fam-head" onClick=${onToggle}>
         <span class="fam-caret">${open ? '▾' : '▸'}</span>

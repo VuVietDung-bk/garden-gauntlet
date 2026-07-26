@@ -136,7 +136,7 @@
   // Which fx are HARMFUL (an Aegis Charm blocks these; boons still land).
   function isHarmfulFx(fx) {
     switch (fx.kind) {
-      case 'goldtax': case 'damage': case 'loseitems': case 'disable': case 'knockback': return true;
+      case 'goldtax': case 'goldpct': case 'damage': case 'loseitems': case 'disable': case 'knockback': return true;
       case 'status': return !(D.EFFECTS[fx.effect] && D.EFFECTS[fx.effect].good);
       default: return false; // gold / heal / interest / item / reroll / cleanse / teleport
     }
@@ -186,6 +186,7 @@
     switch (fx.kind) {
       case 'gold': p.gold += fx.amount; log(s, p.name + ' +' + fx.amount + ' sun.', 'gift'); break;
       case 'goldtax': { var t = Math.min(p.gold, fx.amount); p.gold -= t; log(s, p.name + ' loses ' + t + ' sun.', 'debuff'); break; }
+      case 'goldpct': { var gl = Math.floor(p.gold * fx.rate); p.gold -= gl; log(s, p.name + ' loses ' + gl + ' sun to rot.', 'debuff'); break; }
       case 'interest': { var g = Math.floor(p.gold * fx.rate); p.gold += g; log(s, p.name + ' earns ' + g + ' interest.', 'gift'); break; }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + fx.amount); log(s, p.name + ' heals ' + fx.amount + '.', 'gift'); break;
       case 'damage': p.hp -= fx.amount; log(s, p.name + ' takes ' + fx.amount + ' damage.', 'hit'); break;
@@ -651,7 +652,7 @@
   function fxIsGood(fx) {
     switch (fx.kind) {
       case 'gold': case 'heal': case 'interest': case 'item': case 'reroll': case 'cleanse': return true;
-      case 'goldtax': case 'damage': case 'loseitems': case 'disable': return false;
+      case 'goldtax': case 'goldpct': case 'damage': case 'loseitems': case 'disable': return false;
       case 'status': return !!(D.EFFECTS[fx.effect] && D.EFFECTS[fx.effect].good);
       default: return true;
     }
