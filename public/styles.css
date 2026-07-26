@@ -136,7 +136,10 @@ h1, h2, h3 { margin: 0; }
 /* ---------------- game layout ---------------- */
 .game { display: flex; height: 100vh; overflow: hidden; }
 .sidebar { flex: none; background: rgba(255,255,255,.72); backdrop-filter: blur(4px); display: flex; flex-direction: column; }
-.sidebar.left { width: 250px; border-right: 1px solid var(--line); padding: 14px; gap: 12px; }
+.sidebar.left { width: 250px; border-right: 1px solid var(--line); padding: 14px; gap: 12px;
+  overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+/* keep each block its natural height so a full 4-player sidebar scrolls instead of squishing */
+.sidebar.left > * { flex-shrink: 0; }
 .sidebar.right { width: 310px; border-left: 1px solid var(--line); padding: 14px; gap: 12px; }
 .brand { font-weight: 800; font-size: 18px; }
 .goal { font-size: 12px; color: var(--muted); margin-top: auto; }

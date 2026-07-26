@@ -7,7 +7,7 @@
 
   // ===== PLAYER CUSTOMISATION — tweak the whole starting loadout here =====
   var CONFIG = {
-    maxHp: 200,            // starting & maximum HP for every player
+    maxHp: 300,            // starting & maximum HP for every player
     startGold: 50,        // gold each player begins with
     // Baseline sun every player collects at their own upkeep (once per round). Keeps a
     // player who loses their economy early (e.g. a Rocket kills their Sunflower) from
@@ -20,7 +20,7 @@
     plotReach: 3,         // non-road cells within this Chebyshev distance of a road are buildable
     // ----- Shovel: dig up your OWN plants for a partial gold refund -----
     shovelCost: 25,          // one-time price to unlock the shovel
-    shovelUpgradeBase: 25,   // first upgrade price; DOUBLES each level (500,1000,2000,4000,8000)
+    shovelUpgradeBase: 10,   // first upgrade price; DOUBLES each level (500,1000,2000,4000,8000)
     // NOTE: max level (5) and refund-per-level (10%, max 50%) are HARDCODED in engine.js
     // (SHOVEL_MAX_LEVEL / SHOVEL_REFUND_PER_LEVEL) — not per-game configurable.
     // ----- Item Shop: one-time unlock, then buy support items at their listed `cost` -----
@@ -107,7 +107,7 @@
       fx: { kind: 'status', effect: 'root', turns: 1 },
       desc: 'Plus-shaped (the 4 orthogonal cells). Roots anyone who crosses an adjacent cell — they skip their next move.' },
     { id: 'cactus', name: 'Banana Launcher', sprite: '🏹', cost: 400, costPerOwned: 400, category: 'sniper',
-      directional: false, range: 0, global: true, damage: 80, cooldown: 8, recharge: 10, fx: null,
+      directional: false, range: 0, global: true, damage: 120, cooldown: 8, recharge: 10, fx: null,
       desc: 'Target any opponent anywhere. High damage, long cooldown. Each one you own raises the next one\'s price by 400.' },
     { id: 'goopea', name: 'Goo Peashooter', sprite: '🫛', cost: 175, category: 'attack',
       directional: true, range: 3, damage: 10, cooldown: 1, recharge: 4,
@@ -122,9 +122,9 @@
       fx: { kind: 'knockback', amount: 5 },
       desc: 'Faces one cell ahead. Hurls anyone crossing it back 5 tiles. Only 3 uses, then it wilts away.' },
     { id: 'thyme', name: 'Thyme Warp', sprite: '⏳', cost: 150, category: 'reset',
-      directional: false, range: 0, damage: 0, cooldown: 0, recharge: 200, startRecharge: 20,
+      directional: false, range: 0, damage: 0, cooldown: 0, recharge: 200, startRecharge: 50,
       resetAll: true, fx: null,
-      desc: 'Rewinds the whole garden the moment you plant it, then vanishes. EVERY player — you included — is pulled back to their last checkpoint and restored to full HP. One every 200 rounds, and never in the first 20.' }
+      desc: 'Rewinds the whole garden the moment you plant it, then vanishes. EVERY player — you included — is pulled back to their last checkpoint and restored to full HP. One every 200 rounds, and never in the first 50.' }
   ];
 
   // ---- Support items (consumables) ------------------------------------
