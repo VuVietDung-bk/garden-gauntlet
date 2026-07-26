@@ -144,6 +144,8 @@
     if (it.heal) t.push('+' + it.heal + ' HP');
     if (it.minSteps) t.push('move ' + it.minSteps + '–' + it.maxSteps);
     if (it.preRollOnly) t.push('before roll only');
+    if (it.postRollOnly) t.push('after roll only');
+    if (it.id === 'aegis') t.push('stack 2 to block damage');
     t.push(E.isSpammable(it) ? 'spammable' : '1 per turn');
     if (it.shopOnly) t.push('shop only');
     if (it.odds) {
@@ -704,8 +706,8 @@
         ${inc > 0 ? html`<span class="income-badge" title="Sun collected at the start of the next turn — base income plus every income plant">+${inc}</span>` : null}
         ${p.rerolls > 0 ? html`<span class="reroll-badge">🍀 ${p.rerolls}</span>` : null}
       </div>
-      ${(p.effects.length || p.aegisActive) ? html`<div class="effects">
-        ${p.aegisActive ? html`<span class="eff good" title="Aegis — immune to all effects until this player's next move ends">🪬 Aegis</span>` : null}
+      ${(p.effects.length || p.aegisStacks) ? html`<div class="effects">
+        ${p.aegisStacks ? html`<span class="eff good" title=${p.aegisStacks >= 2 ? 'Aegis ×2 — immune to ALL harm, damage included, until this player\'s next move ends' : 'Aegis — wards off effects (not damage) until this player\'s next move ends'}>🪬 Aegis${p.aegisStacks >= 2 ? ' ×2' : ''}</span>` : null}
         ${p.effects.map(function (e, i) {
           var m = D.EFFECTS[e.effect];
           // detour is measured in FORKS (power), everything else in turns
@@ -731,10 +733,8 @@
           ${owned.map(function (it) {
             var n = p.items[it.id] || 0;
             var active = (ui.itemId === it.id);
-            var spammable = E.isSpammable(it, cfg);
-            // blocked if this turn's single unspammable use is spent (spammables never are),
-            // or if it is a pre-roll item and we are past the roll
-            var blocked = (slotSpent && !spammable) || (it.preRollOnly && game.phase !== 'roll');
+            // one gate for all the rules — slot, phase (pre/post-roll), and the Aegis stack
+            var blocked = !E.canUseItem(game, it.id);
             var info = { sprite: it.icon, name: it.name, cost: null, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
             return html`<button key=${it.id} class=${'item-btn' + (active ? ' sel' : '') + (blocked ? ' disabled' : '')}
               onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
@@ -1139,11 +1139,13 @@
     function startSnipe(fid) { setUi({ mode: 'sniper', typeId: null, plotId: null, facing: 'N', sniperFortId: fid, itemId: null }); }
 
     function onUseItem(it) {
-      // spammable items are always usable; unspammable ones only if the slot is unspent
-      if (p.usedItemThisTurn && !E.isSpammable(it, game.config)) return;
-      if (it.preRollOnly && game.phase !== 'roll') {
-        toastKey.current -= 1;
-        setToast({ text: it.name + ' can only be used before you roll.', kind: 'info', key: toastKey.current });
+      // one gate for slot + phase + the Aegis stack; explain the phase reasons, stay quiet
+      // when it is just the spent slot (the greyed button already shows that).
+      if (!E.canUseItem(game, it.id)) {
+        var why = it.preRollOnly && game.phase !== 'roll' ? it.name + ' can only be used before you roll.'
+          : it.postRollOnly && game.phase === 'roll' ? it.name + ' can only be used after you roll.'
+          : null;
+        if (why) { toastKey.current -= 1; setToast({ text: why, kind: 'info', key: toastKey.current }); }
         return;
       }
       if (it.target === 'steps') {                  // Calculated Gamble: name your move

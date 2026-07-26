@@ -141,8 +141,13 @@
       default: return false; // gold / heal / interest / item / reroll / cleanse / teleport
     }
   }
+  // Aegis Charm wards in TWO strengths (see useItem): one charm blocks harmful EFFECTS only
+  // (debuffs, theft, knockback) but NOT direct HP damage; a SECOND charm stacked the same turn
+  // restores full immunity — damage included. `aegisStacks` counts charms active this ward.
+  function aegisWards(p) { return (p.aegisStacks || 0) >= 1; }   // blocks non-damage harm
+  function aegisFull(p) { return (p.aegisStacks || 0) >= 2; }    // a stacked pair also blocks damage
   function applyHit(s, victim, damage, fx, sourceText) {
-    if (victim.aegisActive) { log(s, victim.name + ' is warded and ignores ' + sourceText + '.', 'shield'); return; }
+    if (aegisFull(victim)) { log(s, victim.name + ' is fully warded and ignores ' + sourceText + '.', 'shield'); return; }
     var shield = hasEffect(victim, 'shield');
     if (shield) { removeEffect(victim, 'shield'); log(s, victim.name + '\'s shield blocks ' + sourceText + '.', 'shield'); return; }
     var dmg = damage, vuln = hasEffect(victim, 'vulnerable');
@@ -178,7 +183,9 @@
   }
 
   function applyFx(s, p, fx, sourceText) {
-    if (p.aegisActive && isHarmfulFx(fx)) {
+    // A ward blocks harmful fx — but a single charm lets DIRECT DAMAGE through; only a full
+    // (stacked) ward stops damage too.
+    if (aegisWards(p) && isHarmfulFx(fx) && (aegisFull(p) || fx.kind !== 'damage')) {
       var what = fx.kind === 'status' ? D.EFFECTS[fx.effect].name : fx.kind;
       log(s, p.name + ' is warded — ' + what + ' is blocked.', 'shield');
       return;
@@ -317,7 +324,7 @@
         log(s, src + ' lunges at ' + victim.name + '!', 'hit');
         applyHit(s, victim, victim.hp, def.fx, src); // exactly lethal, but a shield still blocks it
       } else if (def.steal) {
-        if (victim.aegisActive) { log(s, victim.name + ' is warded and loses nothing to ' + src + '.', 'shield'); }
+        if (aegisWards(victim)) { log(s, victim.name + ' is warded and loses nothing to ' + src + '.', 'shield'); }
         else { stealFrom(s, owner, victim, def.steal, src); if (def.fx) applyFx(s, victim, def.fx, src); }
       } else {
         applyHit(s, victim, effDamage(s, f), def.fx, src);
@@ -387,7 +394,7 @@
     s.players.forEach(function (pl) {
       var t = idx[pl.tile];
       if (t && Math.max(Math.abs(t.x - mine.x), Math.abs(t.y - mine.y)) <= r) {
-        if (pl.aegisActive) { log(s, pl.name + ' is warded from the blast.', 'shield'); return; }
+        if (aegisFull(pl)) { log(s, pl.name + ' is fully warded from the blast.', 'shield'); return; }
         pl.hp -= mine.damage; log(s, pl.name + ' is caught in the blast (-' + mine.damage + ').', 'hit'); resetIfDead(s, pl);
       }
     });
@@ -517,7 +524,7 @@
         gold: cfg.startGold, laps: 0, rerolls: cfg.startRerolls || 0, effects: [],
         items: JSON.parse(JSON.stringify(cfg.startItems || {})),
         // startRecharge: plants nobody may open the game with start already on the clock
-        usedItemThisTurn: false, recharge: startingRecharge(), aegisActive: false,
+        usedItemThisTurn: false, recharge: startingRecharge(), aegisStacks: 0,
         shovelOwned: false, shovelLevel: 0, shopOwned: false, shopStock: {},
         cpVisited: {}, lastCheckpoint: map.start
       });
@@ -529,7 +536,7 @@
 
   function runUpkeep(s0) {
     var s = clone(s0), p = cur(s);
-    p.usedItemThisTurn = false;
+    p.usedItemThisTurn = false; p.aegisStacks = 0;   // fresh turn: slot open, any lingering ward cleared
     // Baseline income every round, independent of any fortress — a safety net so a player
     // stripped of their economy can still rebuild. Configurable (0 disables).
     var passive = s.config.passiveIncome || 0;
@@ -555,7 +562,7 @@
       });
     }
     var pois = hasEffect(p, 'poison');
-    if (pois && !p.aegisActive) { p.hp -= pois.power; log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p); }
+    if (pois && !aegisFull(p)) { p.hp -= pois.power; log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p); }
     var rgn = hasEffect(p, 'regen');
     if (rgn && p.hp > 0 && p.hp < p.maxHp) { var h = Math.min(rgn.power, p.maxHp - p.hp); p.hp += h; log(s, p.name + ' regrows ' + h + ' HP.', 'gift'); }
     tickShopStock(s, p); // the player's own shop shelves refill on their own rounds
@@ -584,7 +591,7 @@
     var s = clone(s0), p = cur(s), steps = s.dice;
     var extra = hasEffect(p, 'extramove'); if (extra) steps += extra.power;
     var hst = hasEffect(p, 'haste'); if (hst) steps += hst.power; // lasts several turns, stacks with extramove
-    if (p.aegisActive) { /* warded: immune to movement effects (slow/root) this move */ }
+    if (aegisWards(p)) { /* warded: immune to movement effects (slow/root) this move */ }
     else if (hasEffect(p, 'root')) { steps = 0; log(s, p.name + ' is rooted and cannot move.', 'debuff'); }
     else {
       // slow DIVIDES speed by `power` (default 2), rounded up, min 1 — not a hard cap.
@@ -642,9 +649,9 @@
     if (p.laps >= s.targetLaps) { s.winner = p.id; s.phase = 'gameover'; log(s, '🏆 ' + p.name + ' wins the Garden Gauntlet!', 'lap'); return s; }
     s.phase = 'action';
     // An Aegis Charm protects until the CURRENT player's next move ends — which is this
-    // finishMove. (Used before rolling → this turn's move; used after moving → it survived
-    // to here on the following turn. Either way it fades once a move of theirs completes.)
-    if (p.aegisActive) { p.aegisActive = false; log(s, p.name + '\'s Aegis Charm fades.', 'shield'); }
+    // finishMove. Aegis is used before rolling, so its ward always covers exactly this turn's
+    // move and fades here (a stacked pair fades together).
+    if (p.aegisStacks) { p.aegisStacks = 0; log(s, p.name + '\'s Aegis Charm fades.', 'shield'); }
     return s;
   }
 
@@ -869,16 +876,34 @@
     return (def.cost || 0) < thresh;
   }
 
+  // Can the current player use this item RIGHT NOW? Single source of truth for the phase
+  // gates (preRollOnly / postRollOnly), the one-per-turn unspammable slot, and the special
+  // Aegis rule (a SECOND Aegis may stack even though the slot is spent — but only onto a
+  // first Aegis, never after some other unspammable, and never past two). The UI greys out
+  // items with this; useItem enforces it too so an out-of-turn request is a clean no-op.
+  function canUseItem(s, itemId) {
+    if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return false;
+    var p = cur(s), def = itemDef(itemId);
+    if (!def) return false;
+    if (!p.items[itemId] || p.items[itemId] <= 0) return false;
+    if (def.preRollOnly && s.phase !== 'roll') return false;
+    if (def.postRollOnly && s.phase === 'roll') return false;
+    if (isSpammable(s, def)) return true;
+    if (itemId === 'aegis') {                       // stack a 2nd charm for full immunity
+      if ((p.aegisStacks || 0) >= 2) return false;                       // two is the cap
+      if (p.usedItemThisTurn && (p.aegisStacks || 0) === 0) return false; // slot taken by something else
+      return true;
+    }
+    return !p.usedItemThisTurn;                      // every other unspammable: one per turn
+  }
+
   // Use a support item. target shape depends on the item: {playerId} | {fortressId} | {x,y}
   //   | {effect} (Antidote) | {steps} (Calculated Gamble)
   function useItem(s0, itemId, target) {
     var s = clone(s0), p = cur(s);
-    if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return s0;
-    if (!p.items[itemId] || p.items[itemId] <= 0) return s0;
+    if (!canUseItem(s, itemId)) return s0;
     var def = itemDef(itemId);
     var spammable = isSpammable(s, def);
-    // an unspammable item is barred once this turn's single unspammable use is spent
-    if (!spammable && p.usedItemThisTurn) return s0;
     var ok = true;
     switch (itemId) {
       case 'antidote': {
@@ -919,7 +944,11 @@
         break;
       }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + def.heal); log(s, p.name + ' uses First-Aid Berry (+' + def.heal + ' HP).', 'gift'); break;
-      case 'aegis': p.aegisActive = true; log(s, p.name + ' invokes an Aegis Charm — immune to all effects until their next move ends.', 'shield'); break;
+      case 'aegis':
+        p.aegisStacks = (p.aegisStacks || 0) + 1;
+        if (p.aegisStacks >= 2) log(s, p.name + ' stacks a second Aegis Charm — fully warded against ALL harm, damage included, until their next move ends.', 'shield');
+        else log(s, p.name + ' invokes an Aegis Charm — wards off effects (but not damage) until their next move ends.', 'shield');
+        break;
       case 'swap': {
         var other = target && player(s, target.playerId);
         if (!other || other.id === p.id) { ok = false; break; }
@@ -1024,6 +1053,7 @@
     drawTiered: drawTiered, fxIsGood: fxIsGood, rankPlayers: rankPlayers,
     shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers,
     isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); },
+    canUseItem: canUseItem,
     // seeded RNG — exposed for the online server / replay / deterministic tests
     seedRng: seedRng, rand: rand, randInt: randInt
   };

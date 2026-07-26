@@ -90,7 +90,7 @@
       directional: false, range: 0, damage: 0, cooldown: 0, recharge: 20, protectRadius: 1, shieldHp: 2, shieldAll: true, fx: null,
       desc: 'No attack, but it takes TWO hits before it falls — soaking two Seeker Rockets on its own. Against a Spore Mine one hit shields EVERY plant of yours in its 3×3 at once, itself included, where a Wall-nut saves only one.' },
     { id: 'magshroom', name: 'Magnet-shroom', sprite: '🍄', cost: 175, category: 'leech',
-      directional: false, range: 1, damage: 0, cooldown: 12, recharge: 20, steal: { item: 1 }, fx: null,
+      directional: false, range: 1, damage: 0, cooldown: 8, recharge: 20, steal: { item: 1 }, fx: null,
       desc: 'Steals one random support item (to you) from any player who crosses its 3×3 area.' },
     { id: 'twinsun', name: 'Twin Sunflower', sprite: '🌼', cost: 125, category: 'economy',
       directional: false, range: 0, damage: 0, cooldown: 0, recharge: 5, income: 20, fx: null,
@@ -107,7 +107,7 @@
       fx: { kind: 'status', effect: 'root', turns: 1 },
       desc: 'Plus-shaped (the 4 orthogonal cells). Roots anyone who crosses an adjacent cell — they skip their next move.' },
     { id: 'cactus', name: 'Banana Launcher', sprite: '🏹', cost: 400, costPerOwned: 400, category: 'sniper',
-      directional: false, range: 0, global: true, damage: 120, cooldown: 8, recharge: 10, fx: null,
+      directional: false, range: 0, global: true, damage: 120, cooldown: 6, recharge: 10, fx: null,
       desc: 'Target any opponent anywhere. High damage, long cooldown. Each one you own raises the next one\'s price by 400.' },
     { id: 'goopea', name: 'Goo Peashooter', sprite: '🫛', cost: 175, category: 'attack',
       directional: true, range: 3, damage: 10, cooldown: 1, recharge: 4,
@@ -115,16 +115,16 @@
       desc: 'Straight line like the Peashooter. Poisons anyone who crosses it (10 HP/turn for 3 turns).' },
     { id: 'witch', name: 'Witch Hazel', sprite: '🪄', cost: 100, category: 'attack',
       directional: true, range: 4, damage: 0, cooldown: 4, recharge: 2,
-      fx: { kind: 'status', effect: 'curse', turns: 3 },
-      desc: 'Long straight line. Curses anyone who crosses it for 3 turns — their gifts give half value.' },
+      fx: { kind: 'status', effect: 'unlucky', turns: 3 },
+      desc: 'Long straight line. Makes anyone who crosses it unlucky for 3 turns — their gifts give half value.' },
     { id: 'chard', name: 'Chard Guard', sprite: '🥬', cost: 300, category: 'attack',
       directional: true, range: 1, damage: 0, cooldown: 1, recharge: 20, uses: 3,
       fx: { kind: 'knockback', amount: 5 },
       desc: 'Faces one cell ahead. Hurls anyone crossing it back 5 tiles. Only 3 uses, then it wilts away.' },
     { id: 'thyme', name: 'Thyme Warp', sprite: '⏳', cost: 150, category: 'reset',
-      directional: false, range: 0, damage: 0, cooldown: 0, recharge: 200, startRecharge: 50,
+      directional: false, range: 0, damage: 0, cooldown: 0, recharge: 200, startRecharge: 40,
       resetAll: true, fx: null,
-      desc: 'Rewinds the whole garden the moment you plant it, then vanishes. EVERY player — you included — is pulled back to their last checkpoint and restored to full HP. One every 200 rounds, and never in the first 50.' }
+      desc: 'Rewinds the whole garden the moment you plant it, then vanishes. EVERY player — you included — is pulled back to their last checkpoint and restored to full HP. One every 200 rounds, and never in the first 40.' }
   ];
 
   // ---- Support items (consumables) ------------------------------------
@@ -156,10 +156,16 @@
         { id: 'rocket', w: 4 }, { id: 'gamble', w: 4 }, { id: 'mine', w: 3 }, { id: 'swap', w: 1 }
       ],
       desc: 'A sealed box — open it for one random support item. Sold in the Item Shop only.' },
-    { id: 'aegis', name: 'Aegis Charm', icon: '🪬', target: 'none', cost: 125, stockMax: 2, restockEvery: 4,
-      desc: 'Become immune to ALL effects — damage, debuffs, knockback, theft — from now until the end of your next move. Use it before OR after rolling; it always covers your next move.' },
-    { id: 'swap', name: 'Warp Whistle', icon: '🌀', target: 'player', cost: 500, stockMax: 1, restockEvery: 12,
-      desc: 'Swap board positions with a chosen opponent.' },
+    // Aegis wards only EFFECTS (debuffs, theft, knockback) — NOT damage — and only from before
+    // your roll until your next move ends (`preRollOnly`, enforced in useItem). Stack a SECOND
+    // one the same turn (stockMax 2) to restore full immunity, damage included — the engine's
+    // aegisStacks handles the two strengths.
+    { id: 'aegis', name: 'Aegis Charm', icon: '🪬', target: 'none', cost: 125, stockMax: 2, restockEvery: 4, preRollOnly: true,
+      desc: 'Ward off EFFECTS — debuffs, theft, knockback — until the end of your next move, but NOT damage. Use it BEFORE you roll. Stack a SECOND Aegis the same turn to block damage too, as it once did.' },
+    // Warp Whistle can no longer be played before the roll to set up a guaranteed finish —
+    // `postRollOnly` bars it during the roll phase (enforced in useItem).
+    { id: 'swap', name: 'Warp Whistle', icon: '🌀', target: 'player', cost: 500, stockMax: 1, restockEvery: 12, postRollOnly: true,
+      desc: 'Swap board positions with a chosen opponent. Usable only AFTER you roll.' },
     { id: 'mine', name: 'Spore Mine', icon: '💣', target: 'cell', fuse: 2, radius: 1, damage: 60, cost: 300, stockMax: 1, restockEvery: 8,
       desc: 'Arm a mine on a cell. After 2 of your turns (2 rounds) it detonates in a 3×3 area — damaging every player and destroying every fortress caught in it.' },
     { id: 'rocket', name: 'Seeker Rocket', icon: '🚀', target: 'fortress', cost: 200, stockMax: 1, restockEvery: 5,

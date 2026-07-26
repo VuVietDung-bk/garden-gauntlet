@@ -253,11 +253,13 @@
   }
   function decidePreroll(s, p, lvl) {
     if (lvl === 'hard' && !p.usedItemThisTurn) {
-      // Warp a rival who is 1-6 from home BEFORE rolling: after the swap we sit that close,
-      // and the upcoming roll can carry us across the line — the best shot at finishing now.
-      if (held(p, 'swap') > 0) {
-        var mark = warpMark(s, p, WARP_PRE_MIN, WARP_PRE_MAX);
-        if (mark) return { type: 'useItem', itemId: 'swap', target: { playerId: mark.id } };
+      // Aegis is now a BEFORE-roll charm, so it is spent here: raise it when we are about to
+      // run through a rival's guns or are already low. (It wards effects, not damage — still
+      // the ground a race is lost on: slow/root/knockback.)
+      if (held(p, 'aegis') > 0 && !p.aegisStacks) {
+        var danger = enemyDanger(s, p), byIdA = tileById(s), threat = 0;
+        lookahead(s, byIdA, p.tile, 7).forEach(function (id) { threat += (danger[id] || 0); });
+        if (threat > 0 || p.hp <= p.maxHp * 0.55) return { type: 'useItem', itemId: 'aegis', target: null };
       }
       // Otherwise, name a roll if a specific face clearly beats leaving it to chance.
       if (held(p, 'gamble') > 0) {
@@ -510,13 +512,7 @@
       var cure = worstEffect(p);
       if (cure) return { type: 'useItem', itemId: 'antidote', target: { effect: cure.effect } };
     }
-    // An Aegis makes the whole next move consequence-free, so spend one whenever we are
-    // about to run through a rival's guns — that is exactly the ground a race is lost on.
-    if (canUnspam('aegis') && held(p, 'aegis') && !p.aegisActive) {
-      var danger = enemyDanger(s, p), byIdA = tileById(s), threat = 0;
-      lookahead(s, byIdA, p.tile, 7).forEach(function (id) { threat += (danger[id] || 0); });
-      if (threat > 0 || p.hp <= p.maxHp * 0.55) return { type: 'useItem', itemId: 'aegis', target: null };
-    }
+    // (Aegis is a before-roll charm now — handled in decidePreroll, not here.)
     if (held(p, 'heal') && p.hp <= p.maxHp * 0.55) return { type: 'useItem', itemId: 'heal', target: null };
     // A sealed Blind Box is 100 sun doing nothing. Opening it can only help, and whatever
     // falls out gets judged by the rules below on a later turn — so never sit on one.
@@ -541,10 +537,8 @@
         }
       }
     }
-    // Warp AFTER our move targets a rival 7-12 from the finish: too far for our roll to have
-    // crossed anyway, so we take our normal move first, then steal their better position and
-    // dump them back at ours. (A rival 1-6 out is handled BEFORE the roll, in decidePreroll,
-    // so this turn's roll can finish from the stolen spot.)
+    // Warp is an AFTER-roll item now, so it always fires here: take our own move first, then
+    // steal the better position of any rival ahead of us and dump them back at ours.
     if (canUnspam('swap') && held(p, 'swap')) {
       var mark = warpMark(s, p, WARP_POST_MIN, WARP_POST_MAX);
       if (mark) return { type: 'useItem', itemId: 'swap', target: { playerId: mark.id } };
@@ -585,12 +579,10 @@
   // hand are sun that should be in the ground, so the shop only earns its 500 once income
   // is large enough that stocking it costs us nothing in plants.
   var SHOP_INCOME_MIN = 250;
-  // Warp windows (a rival AHEAD of us, this many steps from the finish line). Split by timing
-  // to maximise the chance of crossing the finish:
-  //   PRE-roll  1-6  — after the swap we sit 1-6 from home, so THIS turn's roll can cross it.
-  //   POST-roll 7-12 — too far to finish this turn, so take the swap after our own move.
-  var WARP_PRE_MIN = 1, WARP_PRE_MAX = 6;
-  var WARP_POST_MIN = 7, WARP_POST_MAX = 12;
+  // Warp window: a rival AHEAD of us, this many steps from the finish line. Warp is after-roll
+  // only now, so a single window covers any rival within a lap's reach whose spot is worth
+  // stealing once we've taken our own move.
+  var WARP_POST_MIN = 1, WARP_POST_MAX = 12;
   // Gold above which spare sun is a genuine SURPLUS the ground can't absorb — safe to spend
   // on a Blind Box (a fair 100-sun gamble) without starving a build.
   var SURPLUS_SUN = 400;
