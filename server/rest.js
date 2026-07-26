@@ -26,7 +26,8 @@ function mapWire(m) {
 }
 
 function createRest(db) {
-  var secret = db.secret();
+  // NB: read db.secret() per request (not cached) — with the Postgres backend the secret is only
+  // loaded after db.init(), which runs after createRest().
   // Brute-force guard for the auth endpoints (§15.4): N attempts per window, per client IP.
   var authLimiter = ratelimit.slidingWindow({
     limit: Number(process.env.GG_RL_AUTH) || 10,
@@ -49,11 +50,12 @@ function createRest(db) {
   function bearer(req) { var h = req.headers['authorization'] || ''; var m = /^Bearer (.+)$/.exec(h); return m ? m[1] : null; }
   function currentUser(req) {
     var tok = bearer(req);
-    var p = tok && auth.verify(tok, secret);
+    var p = tok && auth.verify(tok, db.secret());
     if (!p || p.typ !== 'access') return Promise.resolve(null);
     return db.findUserById(p.sub);
   }
   function issue(user) {
+    var secret = db.secret();
     return { user: auth.publicUser(user), accessToken: auth.accessToken(user, secret), refreshToken: auth.refreshToken(user, secret) };
   }
 
@@ -94,11 +96,11 @@ function createRest(db) {
       }
       if (url === '/auth/refresh' && method === 'POST') {
         var rb = await readBody(req);
-        var rp = rb && rb.refreshToken && auth.verify(rb.refreshToken, secret);
+        var rp = rb && rb.refreshToken && auth.verify(rb.refreshToken, db.secret());
         if (!rp || rp.typ !== 'refresh') return sendJson(res, 401, { error: 'bad_refresh' });
         var ru = await db.findUserById(rp.sub);
         if (!ru) return sendJson(res, 401, { error: 'bad_refresh' });
-        return sendJson(res, 200, { accessToken: auth.accessToken(ru, secret) });
+        return sendJson(res, 200, { accessToken: auth.accessToken(ru, db.secret()) });
       }
       if (url === '/auth/logout' && method === 'POST') { return sendJson(res, 200, { ok: true }); }
 
@@ -202,7 +204,7 @@ function createRest(db) {
     }
   }
 
-  return { owns: owns, handle: handle, currentUser: currentUser, secret: secret };
+  return { owns: owns, handle: handle, currentUser: currentUser, secret: function () { return db.secret(); } };
 }
 
 module.exports = { createRest: createRest };

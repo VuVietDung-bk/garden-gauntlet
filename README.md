@@ -125,9 +125,9 @@ as before.
 or Online. A dedicated **account page** (chip in the top-right of the menu) lets you edit your
 **display name and avatar** (emoji or an uploaded photo), see your **match history**, and log
 out. Your profile and history are saved server-side; config **presets** can be saved and loaded
-by the host in the lobby. Auth and storage are self-contained (scrypt + signed tokens + a JSON
-file store — no database to install); a Postgres adapter can slot in behind `server/db.js` for
-production. The server also **rate-limits** login/register (per IP) and gameplay intents (per
+by the host in the lobby. Auth and storage are self-contained (scrypt + signed tokens); the store runs on a **JSON file** by
+default (no database to install) or on **Postgres** (set `GG_PG_URL` — e.g. a free Supabase/Neon
+DB) so it can be deployed on a free host with no persistent disk. See [DEPLOY.md](DEPLOY.md). The server also **rate-limits** login/register (per IP) and gameplay intents (per
 connection) and caps WebSocket frame size, to blunt brute-force and spam (tunable via the
 `GG_RL_*` / `GG_WS_MAX` env vars).
 

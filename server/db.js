@@ -1,27 +1,94 @@
 /*
- * Persistence layer (ONLINE_PLAN.md §8). Portable-first: a tiny JSON-file store with an ASYNC
- * interface, so a Postgres adapter can drop in later without touching callers. Zero new deps —
- * fits the repo's no-install ethos and runs/tests headless with no external service.
+ * Persistence layer (ONLINE_PLAN.md §8). Two interchangeable backends behind ONE async interface,
+ * so callers (rest.js / rooms.js / auth) never change:
+ *   - file / :memory:  — a tiny JSON-file store (default; zero deps; used by dev + tests).
+ *   - postgres         — the whole store lives as a single JSONB document in one row, so a free
+ *                        hosted DB (Supabase/Neon) gives persistence without a paid disk (§15/2c).
  *
- * The schema mirrors §8.2: users, match_history, config_presets. (custom_maps -> 2c.)
- * Set GG_DB_FILE to choose the file; ':memory:' keeps everything in RAM (tests).
+ * Backend selection (constructor):
+ *   - an explicit `file` arg or GG_DB_FILE (incl. ':memory:') → file/mem (tests always pass this).
+ *   - else GG_PG_URL / DATABASE_URL set → postgres.
+ *   - else → default JSON file at server/.data/db.json.
+ *
+ * The in-memory `this.data` is the runtime source of truth for BOTH backends; writes mutate it and
+ * schedule a flush (sync file write, or a debounced Postgres upsert). Call `await db.init()` once at
+ * boot before serving — for file/mem it resolves immediately; for postgres it connects + loads.
  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 function uuid() { return crypto.randomUUID(); }
+function freshData() { return { secret: null, users: [], matches: [], presets: [], maps: [], matchSeq: 0 }; }
 
-function Db(file) {
-  this.file = file || process.env.GG_DB_FILE || path.join(__dirname, '.data', 'db.json');
-  this.mem = this.file === ':memory:';
-  this.data = { secret: null, users: [], matches: [], presets: [], maps: [], matchSeq: 0 };
-  this._load();
-  if (!this.data.secret) { this.data.secret = crypto.randomBytes(32).toString('hex'); this._flush(); }
+function Db(file, opts) {
+  opts = opts || {};
+  this.data = freshData();
+  this._flushTimer = null; this._flushing = false; this._dirty = false;
+  this._flushDelay = opts.flushDelay || Number(process.env.GG_PG_FLUSH_MS) || 400;
+
+  var explicitFile = file || process.env.GG_DB_FILE;
+  var pgUrl = opts.pgUrl || process.env.GG_PG_URL || process.env.DATABASE_URL || null;
+  if (explicitFile) {
+    this.mode = explicitFile === ':memory:' ? 'mem' : 'file';
+    this.file = explicitFile;
+  } else if (pgUrl || opts.pgClient) {
+    this.mode = 'pg';
+    this.pgUrl = pgUrl;
+    this._pgClient = opts.pgClient || null;   // injectable (tests use a fake client)
+  } else {
+    this.mode = 'file';
+    this.file = path.join(__dirname, '.data', 'db.json');
+  }
+  this.mem = this.mode === 'mem';
+
+  if (this.mode !== 'pg') {
+    this._load();
+    if (!this.data.secret) { this.data.secret = crypto.randomBytes(32).toString('hex'); this._flush(); }
+  }
 }
 
+// Async boot. Resolve immediately for file/mem (already loaded); for postgres connect, ensure the
+// table + row exist, and load the document into memory.
+Db.prototype.init = function () {
+  var self = this;
+  if (this.mode !== 'pg') return Promise.resolve();
+  return this._pgConnect()
+    .then(function () { return self._pgQuery('CREATE TABLE IF NOT EXISTS gg_store (id int PRIMARY KEY, doc jsonb NOT NULL)', []); })
+    .then(function () { return self._pgQuery('SELECT doc FROM gg_store WHERE id = 1', []); })
+    .then(function (res) {
+      var rows = (res && res.rows) || res || [];
+      if (rows[0] && rows[0].doc) {
+        var doc = rows[0].doc;
+        if (typeof doc === 'string') doc = JSON.parse(doc);
+        self.data = Object.assign(freshData(), doc);
+      }
+      if (!self.data.secret) self.data.secret = crypto.randomBytes(32).toString('hex');
+      return self._pgFlushNow();     // ensure row + secret persisted
+    });
+};
+
+Db.prototype._pgConnect = function () {
+  if (this._pgClient) return Promise.resolve();           // injected (tests)
+  var pg = require('pg');                                   // only required when actually using postgres
+  var ssl = process.env.GG_PG_SSL === 'false' ? false : { rejectUnauthorized: false };
+  this._pool = new pg.Pool({ connectionString: this.pgUrl, ssl: ssl, max: 4 });
+  this._pgClient = this._pool;                              // Pool exposes .query
+  return Promise.resolve();
+};
+Db.prototype._pgQuery = function (sql, params) { return this._pgClient.query(sql, params || []); };
+
+// Upsert the whole document now. Coalesces overlapping writes so we never lose the latest data.
+Db.prototype._pgFlushNow = function () {
+  var self = this;
+  this._flushing = true; this._dirty = false;
+  return this._pgQuery('INSERT INTO gg_store (id, doc) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET doc = $1', [JSON.stringify(this.data)])
+    .then(function () { self._flushing = false; if (self._dirty) return self._pgFlushNow(); })
+    .catch(function () { self._flushing = false; /* best effort; data stays in memory */ });
+};
+
 Db.prototype._load = function () {
-  if (this.mem) return;
+  if (this.mode !== 'file') return;
   try {
     if (fs.existsSync(this.file)) {
       var raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -31,13 +98,20 @@ Db.prototype._load = function () {
 };
 
 Db.prototype._flush = function () {
-  if (this.mem) return;
-  try {
+  if (this.mode === 'mem') return;
+  if (this.mode === 'pg') {                                 // debounced upsert of the whole doc
+    if (this._flushing) { this._dirty = true; return; }
+    if (this._flushTimer) return;
+    var self = this;
+    this._flushTimer = setTimeout(function () { self._flushTimer = null; self._pgFlushNow(); }, this._flushDelay);
+    return;
+  }
+  try {                                                     // file: atomic-ish whole-file write
     var dir = path.dirname(this.file);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     var tmp = this.file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(this.data));
-    fs.renameSync(tmp, this.file);        // atomic-ish replace
+    fs.renameSync(tmp, this.file);
   } catch (e) { /* best effort */ }
 };
 
