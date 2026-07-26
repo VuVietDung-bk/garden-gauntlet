@@ -131,7 +131,7 @@ Db.prototype.findUserById = function (id) {
 Db.prototype.createUser = function (u) {
   var user = {
     id: uuid(), email: String(u.email).toLowerCase(), passHash: u.passHash, salt: u.salt,
-    displayName: u.displayName, avatar: u.avatar || null,
+    displayName: u.displayName, avatar: (typeof u.avatar === 'string' ? u.avatar.slice(0, 200000) : null),
     createdAt: Date.now(), lastLogin: Date.now()
   };
   this.data.users.push(user); this._flush();

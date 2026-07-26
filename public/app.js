@@ -1503,6 +1503,20 @@
     </div>`;
   }
 
+  // Online, the game STATE carries small (emoji) avatars to keep per-step frames light; swap in each
+  // seat's real avatar (emoji OR an uploaded image) from the room snapshot for display. Returns the
+  // same game object when nothing changes, so Game's effects don't see a new reference each render.
+  function hydrateAvatars(game, room) {
+    if (!game || !room || !room.seats) return game;
+    var byPlayer = {};
+    room.seats.forEach(function (s) { if (s.playerId != null && s.avatar) byPlayer[s.playerId] = s.avatar; });
+    var changed = game.players.some(function (pl) { return byPlayer[pl.id] && byPlayer[pl.id] !== pl.avatar; });
+    if (!changed) return game;
+    return Object.assign({}, game, { players: game.players.map(function (pl) {
+      return (byPlayer[pl.id] && byPlayer[pl.id] !== pl.avatar) ? Object.assign({}, pl, { avatar: byPlayer[pl.id] }) : pl;
+    }) });
+  }
+
   // Room code + one-click copy (uses the async clipboard API, with a textarea fallback).
   function CopyCode(props) {
     var _c = useState(false); var copied = _c[0], setCopied = _c[1];
@@ -1719,7 +1733,7 @@
     if (room && room.status !== 'lobby' && game) {
       var mySeat = room.seats[room.youSlot];
       var youPlayerId = mySeat ? mySeat.playerId : null;
-      return html`<${Game} net=${netRef.current} game=${game} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
+      return html`<${Game} net=${netRef.current} game=${hydrateAvatars(game, room)} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
     }
     if (room && room.status === 'lobby') {
       return html`<${Lobby} room=${room} net=${netRef.current} conn=${conn} error=${err} onLeave=${leaveToMenu} />`;
@@ -2045,7 +2059,7 @@
     function stop() { if (netRef.current) netRef.current.unspectate(); watchRef.current = { watching: false, code: '' }; props.onQuit(); }
 
     if (watching && room && room.status !== 'lobby' && game) {
-      return html`<${Game} net=${netRef.current} game=${game} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
+      return html`<${Game} net=${netRef.current} game=${hydrateAvatars(game, room)} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
     }
     var connecting = conn !== 'online';
     return html`<div class="setup online-setup">

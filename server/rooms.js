@@ -19,6 +19,8 @@ var MAX_SEATS = 4;
 // Room-code alphabet: base32 without look-alikes (no 0/O/1/I) — easy to read out loud.
 var CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 var CODE_LEN = 5;
+var AVATAR_MAX = 200000;                                  // fits a 64px JPEG data-URL
+function isImgAvatar(a) { return typeof a === 'string' && a.indexOf('data:') === 0; }
 
 function RoomManager(deps) {
   this.D = deps.D;
@@ -193,8 +195,10 @@ RoomManager.prototype.identify = function (seat, ws, msg) {
   seat.userId = ws.userId || null;
   if (msg.name) seat.name = String(msg.name).slice(0, 24);
   else if (ws.userName) seat.name = String(ws.userName).slice(0, 24);
-  if (msg.avatar) seat.avatar = String(msg.avatar).slice(0, 8);
-  else if (ws.userAvatar) seat.avatar = String(ws.userAvatar).slice(0, 8);
+  // Avatar may be an emoji OR an uploaded image data-URL — keep the WHOLE value (don't truncate to
+  // a few chars, which broke image avatars); the seat carries it for display (roomView is infrequent).
+  if (msg.avatar) seat.avatar = String(msg.avatar).slice(0, AVATAR_MAX);
+  else if (ws.userAvatar) seat.avatar = String(ws.userAvatar).slice(0, AVATAR_MAX);
 };
 
 RoomManager.prototype.joinRoom = function (ws, msg) {
@@ -268,7 +272,7 @@ RoomManager.prototype.lobbySet = function (ws, msg) {
   if (!mine) { protocol.error(ws, 'no_seat', 'you have no seat here'); return true; }
   if (typeof s.color === 'string') mine.color = s.color.slice(0, 16);
   if (typeof s.accent === 'string') mine.accent = s.accent.slice(0, 16);
-  if (typeof s.avatar === 'string') mine.avatar = s.avatar.slice(0, 8);
+  if (typeof s.avatar === 'string') mine.avatar = s.avatar.slice(0, AVATAR_MAX);
   if (typeof s.name === 'string') mine.name = s.name.slice(0, 24);
   if (typeof s.ready === 'boolean') mine.ready = s.ready;
   this.touch(room);
@@ -406,9 +410,13 @@ RoomManager.prototype.start = function (ws, msg) {
   if (!humansReady) { protocol.error(ws, 'not_ready', 'all human players must be ready'); return true; }
 
   // Build engine playerConfigs from active seats, in slot order; remember slot<->playerId.
+  // Keep the in-STATE avatar small (emoji): an image data-URL would bloat every broadcast frame.
+  // The full image lives on the seat and the client hydrates it from roomView for display (§8).
+  var D = this.D;
   var playerConfigs = active.map(function (s, i) {
     s.playerId = i;
-    return { name: s.name, color: s.color, accent: s.accent, avatar: s.avatar,
+    var stateAvatar = isImgAvatar(s.avatar) ? ((D.PLAYERS[s.slot] || D.PLAYERS[0]).avatar) : s.avatar;
+    return { name: s.name, color: s.color, accent: s.accent, avatar: stateAvatar,
       kind: s.kind === 'ai' ? 'ai' : 'human', aiLevel: s.aiLevel };
   });
   room.seats.forEach(function (s) { if (s.kind === 'open') s.playerId = null; });
