@@ -351,8 +351,14 @@
 
   function resetIfDead(s, p) {
     if (p.hp > 0) return false;
+    // Each wipe permanently raises this player's MAX HP by deathHpBonus (config, default 50).
+    // A player who keeps dying at a gauntlet grows tougher until they can push through, so the
+    // race can't stall forever on someone stuck in a death loop.
+    var bonus = (s.config && typeof s.config.deathHpBonus === 'number') ? s.config.deathHpBonus : 50;
+    if (bonus > 0) p.maxHp += bonus;
     p.hp = p.maxHp; p.effects = []; p.tile = p.lastCheckpoint || s.map.start;
-    log(s, p.name + ' was wiped out and falls back to a checkpoint.', 'reset');
+    log(s, p.name + ' was wiped out and falls back to a checkpoint' +
+      (bonus > 0 ? ' — max HP grows to ' + p.maxHp + '.' : '.'), 'reset');
     return true;
   }
 

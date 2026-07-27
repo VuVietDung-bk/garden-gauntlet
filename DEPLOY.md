@@ -23,7 +23,8 @@ accounts / maps / match history. So it must run on a host that keeps a **long-li
 **Storage: two options.** The server picks its backend from env (`server/db.js`):
 - **Hosted Postgres (recommended for free tiers)** — set `GG_PG_URL`. Works on hosts with **no
   persistent disk** (e.g. Render's free tier). Use a free DB like **Supabase** or **Neon**. The
-  whole store is kept as a single JSONB row, so there's nothing to migrate.
+  store is kept as two JSONB rows (`id=1` metadata, `id=2` large blobs), created automatically —
+  no SQL or migration to run.
 - **Local JSON file + a disk** — leave `GG_PG_URL` unset and mount a volume, pointing `GG_DB_FILE`
   at it. Simplest if your host gives a free/cheap volume (Fly.io), but needs a persistent disk.
 
@@ -42,6 +43,9 @@ Good hosts: **Render** (free web service + Supabase/Neon), **Fly.io** (volume or
 | `GG_STEP_MS` | (default 300) | ms between token-walk steps (animation pace). |
 | `GG_AI_MS` | (default 500) | ms between AI actions. |
 | `GG_REAP_MS` | (default 120000) | grace period a playing room survives with nobody connected. |
+| `GG_ROOM_PERSIST_MS` | (default 3000) | debounce before snapshotting live rooms for restart-resume. |
+| `GG_RESTORE_GRACE_MS` | (default 600000) | how long a room restored after a restart waits for players to return. |
+| `GG_MATCH_MAX` | (default 1000) | max match-history records kept (oldest pruned). |
 | `GG_RL_AUTH`, `GG_RL_AUTH_MS` | defaults 10 / 60000 | login/register rate limit (per IP). |
 | `GG_RL_WS`, `GG_RL_WS_MS` | defaults 20 / 10000 | intent rate limit (per connection). |
 | `GG_WS_MAX` | default 262144 | max WebSocket frame bytes. |
@@ -163,18 +167,22 @@ fly scale count 1
   the store + `GG_SECRET` are wired correctly). If you’re logged out or the account is gone: with
   Postgres, `GG_PG_URL`/`GG_SECRET` aren’t set right (or the log says `db: file`); with a disk, it
   isn’t mounted at `GG_DB_FILE`.
-- (Postgres) In the Supabase/Neon table editor you’ll see a `gg_store` table with one row — the
-  whole game store as a JSON document.
+- (Postgres) In the Supabase/Neon table editor you’ll see a `gg_store` table with two rows — the
+  game store split into `id=1` (metadata) and `id=2` (large blobs: avatars, map JSON).
 
 ## Known limitations (current MVP)
 
-- **In-progress rooms reset on restart/redeploy** (rooms live in RAM; persisting them across
-  restarts is the deferred 2c-C item). Accounts/maps/history/presets persist on the disk.
-- **Single instance only.** Rooms live in RAM and the store is a single-writer document (one JSONB
-  row on Postgres, or one file), so a second replica would split state. Keep replicas = 1. Scaling
-  out later means an external room store + a normalized Postgres schema (planned in `ONLINE_PLAN.md`).
-- The single-document store (file or one JSONB row) is fine for small/medium usage — the whole store
-  is loaded in memory and rewritten on change. For heavy traffic, move to normalized Postgres tables
+- **In-progress rooms now survive a restart/redeploy** (C1): the server snapshots live rooms to the
+  store (a third JSONB row / `db.rooms.json`) and restores them on boot. A restarted game waits
+  `GG_RESTORE_GRACE_MS` (default 10 min) for its players to reconnect before it's reaped; players
+  return by re-entering the room code (`join_room` reclaims their seat by account). Snapshots are
+  debounced (`GG_ROOM_PERSIST_MS`, default 3 s), so up to a few seconds of progress can be lost.
+- **Single instance only.** Rooms live in RAM (snapshotted, not shared live) and the store is a
+  single-writer document (three JSONB rows on Postgres, or three files), so a second replica would
+  split state. Keep replicas = 1. Scaling out later means an external/shared room store + a
+  normalized Postgres schema (planned in `DB_PLAN.md`).
+- The document store is fine for small/medium usage — the whole store is loaded in memory; writes
+  flush only the changed segment (metadata vs. blobs). For heavy traffic, move to normalized tables
   behind the same `server/db.js` interface.
 
 ## Local / self-host

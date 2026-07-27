@@ -13,6 +13,10 @@
     // player who loses their economy early (e.g. a Rocket kills their Sunflower) from
     // being stuck with no way to earn. Set to 0 to disable.
     passiveIncome: 5,
+    // Every time a player is wiped out and respawns at a checkpoint, their MAX HP grows by this
+    // much (0 disables). Keeps a player who keeps dying at a gauntlet from stalling the race
+    // forever — they get tougher each death until they can break through.
+    deathHpBonus: 25,
     startRerolls: 1,      // free dice rerolls in hand at the start
     startItems: { antidote: 1, heal: 1 }, // support items every player starts with, e.g. { heal: 1, antidote: 1 }
     defaultTargetLaps: 2, // laps needed to win (also selectable on the setup screen)

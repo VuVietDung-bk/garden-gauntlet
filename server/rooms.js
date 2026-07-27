@@ -35,6 +35,12 @@ function RoomManager(deps) {
   // Grace period a PLAYING room survives with zero connections, so a lone player can reload and
   // rejoin (§7). After it lapses with nobody back, the room is reaped.
   this.reapMs = deps.reapMs || Number(process.env.GG_REAP_MS) || 120000;
+  // C1 (persist rooms): how often the live-room snapshot is pushed to the db (debounced — a game
+  // in progress snapshots at most this often), and how long a room restored after a restart waits
+  // for its players to reconnect before being reaped.
+  this.persistMs = deps.persistMs || Number(process.env.GG_ROOM_PERSIST_MS) || 3000;
+  this.restoreGraceMs = deps.restoreGraceMs || Number(process.env.GG_RESTORE_GRACE_MS) || 600000;
+  this._persistTimer = null;
 }
 
 var AI_MAX_ACTIONS = 20;           // safety cap per AI turn (mirrors the client)
@@ -123,7 +129,7 @@ RoomManager.prototype.broadcast = function (room, t, payload) {
   if (room.spectators) room.spectators.forEach(function (ws) { protocol.send(ws, t, payload); });  // §15.2
 };
 
-RoomManager.prototype.touch = function (room) { room.lastActivity = Date.now(); };
+RoomManager.prototype.touch = function (room) { room.lastActivity = Date.now(); this.schedulePersist(); };
 
 RoomManager.prototype.attach = function (ws, room, slot) {
   ws.roomCode = room.code;
@@ -208,6 +214,16 @@ RoomManager.prototype.joinRoom = function (ws, msg) {
   var code = (msg.code || '').toUpperCase();
   var room = this.rooms[code];
   if (!room) { protocol.error(ws, 'no_such_room', 'no room with code ' + code); return true; }
+
+  // Returning player: if a seat in this room already belongs to this ACCOUNT, reclaim it — a
+  // "rejoin by code" that works in the lobby OR mid-game. This is what lets someone who left (or
+  // whose old socket is still lingering as a ghost) get back into their own seat instead of
+  // hitting "room full" / "game already started". Only logged-in users have a stable identity.
+  if (ws.userId) {
+    for (var j = 0; j < room.seats.length; j++) {
+      if (room.seats[j].userId && room.seats[j].userId === ws.userId) return this.reclaimSeat(ws, room, room.seats[j], msg);
+    }
+  }
   if (room.status !== 'lobby') { protocol.error(ws, 'not_joinable', 'game already started'); return true; }
 
   var seat = null;
@@ -220,6 +236,28 @@ RoomManager.prototype.joinRoom = function (ws, msg) {
   this.touch(room);
 
   this.broadcastRoom(room);
+  return true;
+};
+
+// Take (back) over a seat that already belongs to this account — used by join-by-code when the
+// caller owns a seat here. Evicts any stale socket parked on the seat, reattaches, restores the
+// host if it had vanished, and (mid-game) re-syncs the client with the current state.
+RoomManager.prototype.reclaimSeat = function (ws, room, seat, msg) {
+  if (seat.connId !== null && seat.connId !== ws.connId) {   // drop a lingering/old connection
+    var old = room.conns.get(seat.connId);
+    if (old) { old.roomCode = null; old.slot = null; }
+    room.conns.delete(seat.connId);
+  }
+  seat.kind = 'human';
+  seat.connId = ws.connId;
+  if (!seat.resumeToken) seat.resumeToken = genToken();
+  this.identify(seat, ws, msg);                              // refresh name/avatar/userId
+  this.attach(ws, room, seat.slot);
+  if (room.hostConnId === null) room.hostConnId = ws.connId; // nobody hosting -> you host
+  this.touch(room);
+  this.broadcastRoom(room);
+  if (room.status === 'playing' && room.game) protocol.send(ws, 'state', { game: room.game, seq: room.seq });
+  this.drive(room);                                          // AI was covering your seat? it stops now
   return true;
 };
 
@@ -627,12 +665,12 @@ RoomManager.prototype.detach = function (ws, room) {
   if (room.status === 'playing') this.drive(room);   // disconnected on your turn? AI takes over
 };
 
-RoomManager.prototype.scheduleReap = function (room) {
+RoomManager.prototype.scheduleReap = function (room, ms) {
   if (room.reapTimer) return;
   var self = this;
   room.reapTimer = setTimeout(function () {
     if (room.conns.size === 0) self.destroyRoom(room);
-  }, this.reapMs);
+  }, ms || this.reapMs);
 };
 
 // Tear a room down: clear timers, evict any spectators (their room is gone), and drop it.
@@ -645,12 +683,98 @@ RoomManager.prototype.destroyRoom = function (room) {
     room.spectators.clear();
   }
   delete this.rooms[room.code];
+  this.schedulePersist();                        // persist the removal so it doesn't come back on restart
 };
 
 RoomManager.prototype.onClose = function (ws) {
   if (ws.spectateCode) { this.stopSpectating(ws); return; }   // viewers hold no seat
   var room = this.roomOf(ws);
   if (room) this.detach(ws, room);
+};
+
+// ---- C1: persist live rooms so an in-progress game survives a server restart/redeploy ---------
+// Serialize a room to a plain, storable shape: drop live sockets/timers, null out the host (a
+// per-socket id), and keep only what rebuilds it — seats (with resumeToken + userId so players
+// rejoin), the game state, seed and action log. Account avatars are NOT stored (re-derived from
+// the db on restore, to keep the frequently-written snapshot small); guest avatars are kept.
+function serializeRoom(D, room) {
+  var out = {
+    code: room.code, status: room.status, mapId: room.mapId,
+    targetLaps: room.targetLaps, config: room.config || {},
+    aiTakeover: room.aiTakeover !== false, allowSpectators: room.allowSpectators !== false,
+    seats: room.seats.map(function (s) {
+      var seat = { slot: s.slot, kind: s.kind, name: s.name, color: s.color, accent: s.accent,
+        ready: !!s.ready, userId: s.userId || null, aiLevel: s.aiLevel,
+        playerId: (s.playerId == null ? null : s.playerId), resumeToken: s.resumeToken || null };
+      if (!s.userId) seat.avatar = s.avatar;   // guests: keep; accounts: re-derived on restore
+      return seat;
+    }),
+    game: room.game || null, seed: (room.seed == null ? null : room.seed),
+    actionLog: room.actionLog || [], seq: room.seq || 0,
+    createdAt: room.createdAt, lastActivity: room.lastActivity
+  };
+  // a custom/upload map lives only in RAM (D.MAPS) — carry its definition so a restored LOBBY
+  // can still start on it (a PLAYING game already embeds its map inside the state).
+  if (room.mapId && (room.mapId.indexOf('custom:') === 0 || room.mapId.indexOf('upload:') === 0) && D.MAPS[room.mapId]) out.mapDef = D.MAPS[room.mapId];
+  return out;
+}
+
+// Debounced: snapshot every non-ended room and hand it to the db. Games in progress snapshot at
+// most every persistMs (the db flush is debounced again on top), so this is cheap.
+RoomManager.prototype.schedulePersist = function () {
+  if (!this.db || !this.db.saveRooms || this._persistTimer) return;
+  var self = this;
+  this._persistTimer = setTimeout(function () { self._persistTimer = null; self.persistNow(); }, this.persistMs);
+  if (this._persistTimer.unref) this._persistTimer.unref();   // never keep the process alive just to snapshot
+};
+RoomManager.prototype.persistNow = function () {
+  if (!this.db || !this.db.saveRooms) return;
+  var self = this, arr = [];
+  Object.keys(this.rooms).forEach(function (code) {
+    var room = self.rooms[code];
+    if (room && room.status !== 'ended') arr.push(serializeRoom(self.D, room));
+  });
+  this.db.saveRooms(arr);
+};
+
+// Boot-time restore (index.js calls this after db.init). Rebuild rooms with no connections; seats
+// become disconnected (players rejoin by token or by code), and each room waits restoreGraceMs for
+// someone to return before being reaped. Returns a Promise of how many rooms were restored.
+RoomManager.prototype.restore = function (arr) {
+  if (!Array.isArray(arr) || !arr.length) return Promise.resolve(0);
+  var self = this, chain = Promise.resolve(), n = 0;
+  arr.forEach(function (data) {
+    if (!data || !data.code || data.status === 'ended' || self.rooms[data.code]) return;
+    chain = chain.then(function () { return self._restoreOne(data); }).then(function (ok) { if (ok) n += 1; });
+  });
+  return chain.then(function () { return n; });
+};
+RoomManager.prototype._restoreOne = function (data) {
+  var self = this;
+  if (data.mapDef && data.mapId) this.D.MAPS[data.mapId] = data.mapDef;   // re-register a custom/upload map
+  var room = {
+    code: data.code, hostConnId: null, status: data.status,
+    mapId: data.mapId, targetLaps: data.targetLaps, config: data.config || {},
+    aiTakeover: data.aiTakeover !== false, allowSpectators: data.allowSpectators !== false,
+    seats: (data.seats || []).map(function (s) {
+      return { slot: s.slot, kind: s.kind, name: s.name, color: s.color, accent: s.accent,
+        avatar: s.avatar || null, ready: !!s.ready, connId: null, userId: s.userId || null,
+        aiLevel: s.aiLevel || 'hard', playerId: (s.playerId == null ? null : s.playerId), resumeToken: s.resumeToken || null };
+    }),
+    game: data.game || null, seed: (data.seed == null ? null : data.seed),
+    actionLog: data.actionLog || [], seq: data.seq || 0,
+    conns: new Map(), spectators: new Map(),
+    createdAt: data.createdAt || Date.now(), lastActivity: Date.now()
+  };
+  this.rooms[room.code] = room;
+  // re-derive the avatars we didn't persist (account seats), falling back to the palette default
+  var jobs = room.seats.filter(function (s) { return s.userId && !s.avatar; }).map(function (s) {
+    return self.db.findUserById(s.userId).then(function (u) {
+      s.avatar = (u && u.avatar) ? u.avatar : self.paletteSeat(s.slot).avatar;
+    }).catch(function () { s.avatar = self.paletteSeat(s.slot).avatar; });
+  });
+  this.scheduleReap(room, this.restoreGraceMs);   // nobody's connected yet — give them time to come back
+  return Promise.all(jobs).then(function () { return true; });
 };
 
 module.exports = RoomManager;

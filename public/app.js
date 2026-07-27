@@ -21,6 +21,7 @@
     { key: 'maxHp', label: 'Max HP', min: 1, max: 9999, step: 1 },
     { key: 'startGold', label: 'Starting sun', min: 0, max: 999999, step: 10 },
     { key: 'passiveIncome', label: 'Passive sun / round', min: 0, max: 9999, step: 1 },
+    { key: 'deathHpBonus', label: 'Max HP gain / death', min: 0, max: 9999, step: 10 },
     { key: 'startRerolls', label: 'Starting rerolls', min: 0, max: 99, step: 1 },
     { key: 'shovelCost', label: 'Shovel price', min: 0, max: 999999, step: 50 },
     { key: 'shovelUpgradeBase', label: 'Shovel upgrade base', min: 1, max: 999999, step: 50 },

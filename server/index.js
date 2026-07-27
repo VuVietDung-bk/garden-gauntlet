@@ -108,14 +108,18 @@ const heartbeat = setInterval(() => {
 }, HEARTBEAT_MS);
 wss.on('close', () => clearInterval(heartbeat));
 
-// Load the persistence backend (postgres connects here) before we start accepting requests.
-db.init().then(() => {
-  server.listen(PORT, () => {
-    console.log('Garden Gauntlet online server: http://localhost:' + PORT + '  (ws: /ws, ' + mapCount + ' maps, db: ' + db.mode + ')');
+// Load the persistence backend (postgres connects here), then restore any live rooms saved before
+// the last shutdown (C1), before we start accepting requests.
+db.init()
+  .then(() => rooms.restore(db.loadRooms()))
+  .then((restored) => {
+    server.listen(PORT, () => {
+      console.log('Garden Gauntlet online server: http://localhost:' + PORT + '  (ws: /ws, ' + mapCount + ' maps, db: ' + db.mode +
+        (restored ? ', restored ' + restored + ' room(s)' : '') + ')');
+    });
+  }).catch((e) => {
+    console.error('Database init failed:', e && e.message || e);
+    process.exit(1);
   });
-}).catch((e) => {
-  console.error('Database init failed:', e && e.message || e);
-  process.exit(1);
-});
 
 module.exports = { server: server, wss: wss };
