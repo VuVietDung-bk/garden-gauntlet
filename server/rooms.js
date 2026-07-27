@@ -447,11 +447,18 @@ RoomManager.prototype.start = function (ws, msg) {
   var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
   if (!humansReady) { protocol.error(ws, 'not_ready', 'all human players must be ready'); return true; }
 
-  // Build engine playerConfigs from active seats, in slot order; remember slot<->playerId.
+  // Turn order: seats play in slot order unless randomOrder is on, in which case we shuffle a COPY
+  // and assign playerId from the shuffled position — so seat.playerId still matches engine
+  // player.id (index in playerConfigs) and every seat<->player lookup stays correct.
+  var order = active.slice();
+  if (room.config && room.config.randomOrder && order.length > 1) {
+    for (var k = order.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)); var tmp = order[k]; order[k] = order[r]; order[r] = tmp; }
+  }
+  // Build engine playerConfigs from the (possibly shuffled) seats; remember slot<->playerId.
   // Keep the in-STATE avatar small (emoji): an image data-URL would bloat every broadcast frame.
   // The full image lives on the seat and the client hydrates it from roomView for display (§8).
   var D = this.D;
-  var playerConfigs = active.map(function (s, i) {
+  var playerConfigs = order.map(function (s, i) {
     s.playerId = i;
     var stateAvatar = isImgAvatar(s.avatar) ? ((D.PLAYERS[s.slot] || D.PLAYERS[0]).avatar) : s.avatar;
     return { name: s.name, color: s.color, accent: s.accent, avatar: stateAvatar,

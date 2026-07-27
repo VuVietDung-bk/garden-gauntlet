@@ -34,6 +34,7 @@
     o.startItems = Object.assign({}, D.CONFIG.startItems || {});
     o.tileMix = D.CONFIG.tileMix || 'balanced';
     o.tileWeights = Object.assign({}, D.CONFIG.tileWeights || {});
+    o.randomOrder = !!D.CONFIG.randomOrder;
     return o;
   }
   function loadSettings() {
@@ -246,6 +247,11 @@
             : 'Balanced: each map gets these exact counts, so the mix never skews.'}</div>
         </div>`;
       })()}
+      <label class="cfg-toggle rule-toggle">
+        <input type="checkbox" checked=${!!cfg.randomOrder} disabled=${ro}
+          onChange=${ro ? null : function (e) { setKey('randomOrder', e.target.checked); }} />
+        <span>🎲 Randomize player order when the game starts</span>
+      </label>
       ${ro ? null : html`<button class="btn-ghost small" onClick=${function () { onChange(cfgDefaults()); }}>↺ Reset to defaults</button>`}
     </div>`;
   }
@@ -253,7 +259,8 @@
   // A compact settings summary line (collapsed state / non-host lobby view).
   function cfgSummary(cfg) {
     return cfg.defaultTargetLaps + ' laps · HP ' + cfg.maxHp + ' · sun ' + cfg.startGold +
-      ' (+' + cfg.passiveIncome + '/round) · shovel ' + cfg.shovelCost + ' · tiles ' + cfg.tileMix;
+      ' (+' + cfg.passiveIncome + '/round) · shovel ' + cfg.shovelCost + ' · tiles ' + cfg.tileMix +
+      (cfg.randomOrder ? ' · 🎲 random order' : '');
   }
 
   function Setup(props) {
@@ -930,7 +937,7 @@
         </div>` : null}
         <div class="confirm-actions">
           ${c.choices ? null : html`<button class="btn-primary" onClick=${props.onYes}>${c.yes || 'Confirm'}</button>`}
-          <button class="btn-ghost" onClick=${props.onCancel}>Cancel</button>
+          <button class="btn-ghost" onClick=${props.onCancel}>${c.no || 'Cancel'}</button>
         </div>
       </div>
     </div>`;
@@ -983,6 +990,13 @@
     }
     function confirmYes() { var run = confirm && confirm.run; setConfirm(null); if (run) run(); }
     function confirmNo() { setConfirm(null); }
+    // Leaving a game loses your seat/progress, so ALWAYS confirm — regardless of the per-device
+    // "confirm my actions" preference (setConfirm bypasses askConfirm's pref gate).
+    function askQuit() {
+      setConfirm({ icon: '🚪', yes: props.spectator ? 'Stop watching' : 'Leave', no: 'Stay',
+        text: props.spectator ? 'Stop watching and return to the menu?' : 'Leave the game and return to the menu? You will lose your place in this game.',
+        run: props.onQuit });
+    }
     function confirmPick(key) { var run = confirm && confirm.run; setConfirm(null); if (run) run(key); }
     // A chooser is INPUT, not a confirmation, so it ignores the "skip confirmations"
     // setting — there is no sane default to skip to. AI seats never reach it; they pass
@@ -1366,7 +1380,7 @@
 
           <div class="action-bar">
             ${primaryAction}
-            <button class="btn-ghost small quit" onClick=${props.onQuit}>Quit to menu</button>
+            <button class="btn-ghost small quit" onClick=${askQuit}>${props.spectator ? 'Stop watching' : 'Quit to menu'}</button>
           </div>
         </aside>
 
@@ -1404,6 +1418,7 @@
     var _dn = useState(''); var dn = _dn[0], setDn = _dn[1];
     var _err = useState(null); var err = _err[0], setErr = _err[1];
     var _busy = useState(false); var busy = _busy[0], setBusy = _busy[1];
+    var _show = useState(false); var showPass = _show[0], setShowPass = _show[1];
     function submit() {
       if (busy || !email || !pass) return;
       setBusy(true); setErr(null);
@@ -1426,11 +1441,23 @@
           <button class=${'chip' + (tab === 'login' ? ' sel' : '')} onClick=${function () { setTab('login'); setErr(null); }}>Log in</button>
           <button class=${'chip' + (tab === 'register' ? ' sel' : '')} onClick=${function () { setTab('register'); setErr(null); }}>Create account</button>
         </div>
-        <input class="txt" type="email" placeholder="email" value=${email} onInput=${function (e) { setEmail(e.target.value); }} onKeyDown=${onKey} />
-        <input class="txt" type="password" placeholder="password" value=${pass} onInput=${function (e) { setPass(e.target.value); }} onKeyDown=${onKey} />
-        ${tab === 'register' ? html`<input class="txt" placeholder="display name (optional)" maxLength=${24} value=${dn} onInput=${function (e) { setDn(e.target.value); }} onKeyDown=${onKey} />` : null}
+        <label class="field">
+          <span class="field-label">Email</span>
+          <input class="txt" type="email" autocomplete="email" placeholder="you@example.com" value=${email} onInput=${function (e) { setEmail(e.target.value); }} onKeyDown=${onKey} />
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <span class="field-pass">
+            <input class="txt" type=${showPass ? 'text' : 'password'} autocomplete=${tab === 'register' ? 'new-password' : 'current-password'} placeholder="••••••••" value=${pass} onInput=${function (e) { setPass(e.target.value); }} onKeyDown=${onKey} />
+            <button type="button" class="pass-toggle" onClick=${function () { setShowPass(!showPass); }} title=${showPass ? 'Hide password' : 'Show password'}>${showPass ? '🙈' : '👁'}</button>
+          </span>
+        </label>
+        ${tab === 'register' ? html`<label class="field">
+          <span class="field-label">Display name <span class="field-opt">(optional)</span></span>
+          <input class="txt" placeholder="e.g. Chili" maxLength=${24} value=${dn} onInput=${function (e) { setDn(e.target.value); }} onKeyDown=${onKey} />
+        </label>` : null}
         ${err ? html`<div class="note warn">${err}</div>` : null}
-        <button class="btn-primary big" disabled=${busy || !email || !pass} onClick=${submit}>${tab === 'register' ? 'Create account' : 'Log in'}</button>
+        <button class="btn-primary big" disabled=${busy || !email || !pass} onClick=${submit}>${busy ? 'Please wait…' : (tab === 'register' ? 'Create account' : 'Log in')}</button>
       </div>
     </div>`;
   }
@@ -1497,9 +1524,13 @@
       ${matches.slice(0, 8).map(function (m) {
         var me = (m.players || []).filter(function (p) { return p.userId === props.userId; })[0];
         var won = me && me.result === 'win';
+        // custom/upload maps aren't in the client's built-in D.MAPS, so show a friendly label
+        // instead of the raw "custom:<id>" / "upload:<code>" fallback.
+        var mapName = (D.MAPS[m.mapId] || {}).name ||
+          (/^(custom|upload):/.test(m.mapId || '') ? 'Custom map' : (m.mapId || 'Unknown map'));
         return html`<div key=${m.id} class=${'hist-row' + (won ? ' win' : '')}>
           <span class="hr-res">${won ? '🏆 Win' : '· Loss'}</span>
-          <span class="hr-map">${(D.MAPS[m.mapId] || {}).name || m.mapId}</span>
+          <span class="hr-map">${mapName}</span>
           <span class="hr-meta">${(m.players || []).length}p · ${m.turns} turns</span>
         </div>`;
       })}
@@ -1550,26 +1581,30 @@
     return html`<div class="setup online-setup">
       <h1 class="title">🌱 Garden Gauntlet</h1>
       <p class="subtitle">Online · play with friends over the internet</p>
-      <div class="op-panel playing-as"><span class="acc-avatar small" style=${{ background: '#eaf5df' }}>${avatarInner(me.avatar || '🌱')}</span> Playing as <strong>${pname}</strong></div>
-      ${connecting ? html`<div class="note">${props.conn === 'offline' ? '⚠️ Disconnected from server. Retrying…' : 'Connecting to server…'}</div>` : null}
+      <div class="op-panel playing-as"><span class="acc-avatar small" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span> Playing as <strong>${pname}</strong></div>
+      <div class=${'conn-status ' + (connecting ? (props.conn === 'offline' ? 'off' : 'wait') : 'on')}>
+        <span class="conn-dot"></span>${connecting ? (props.conn === 'offline' ? 'Disconnected — retrying…' : 'Connecting to server…') : 'Connected'}
+      </div>
       ${props.error ? html`<div class="note warn">${props.error}</div>` : null}
       <div class="online-forms">
         <div class="op-panel">
           <h3>Create a room</h3>
+          <p class="op-hint">Pick a map, then share the code that appears.</p>
           <label class="op-label">Map</label>
           <select class="txt" value=${mapId} onChange=${function (e) { setMapId(e.target.value); }}>
             ${D.MAP_LIST.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}</option>`; })}
           </select>
           <label class="op-label">Laps to win: ${laps}</label>
           <input type="range" min=${1} max=${6} value=${laps} onInput=${function (e) { setLaps(Number(e.target.value)); }} />
-          <button class="btn-primary" disabled=${connecting} onClick=${function () { props.onCreate({ name: pname, mapId: mapId, config: { targetLaps: laps } }); }}>Create room</button>
+          <button class="btn-primary big op-action" disabled=${connecting} onClick=${function () { props.onCreate({ name: pname, mapId: mapId, config: { targetLaps: laps } }); }}>Create room</button>
         </div>
         <div class="op-panel">
           <h3>Join a room</h3>
+          <p class="op-hint">Enter the 5-letter code a friend shared.</p>
           <label class="op-label">Room code</label>
           <input class="txt code-input" value=${code} maxLength=${5} placeholder="ABCDE"
             onInput=${function (e) { setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '')); }} />
-          <button class="btn-primary" disabled=${connecting || code.length < 5} onClick=${function () { props.onJoin({ name: pname, code: code }); }}>Join room</button>
+          <button class="btn-primary big op-action" disabled=${connecting || code.length < 5} onClick=${function () { props.onJoin({ name: pname, code: code }); }}>Join room</button>
         </div>
       </div>
       <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
@@ -1631,10 +1666,10 @@
         ${room.seats.map(function (s) {
           var you = s.slot === room.youSlot;
           var host = s.slot === room.hostSlot;
-          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '')} style=${{ '--pc': s.color }}>
+          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '') + (s.kind === 'human' && s.ready ? ' ready' : '')} style=${{ '--pc': s.color }}>
             <span class="ls-av" style=${{ background: s.kind === 'open' ? '#3a4a3f' : s.color }}>${s.kind === 'open' ? '＋' : avatarInner(s.avatar)}</span>
-            <span class="ls-name">${s.kind === 'open' ? html`<em>Open seat</em>` : s.name}${you ? ' (you)' : ''}${host && s.kind !== 'open' ? ' 👑' : ''}</span>
-            <span class="ls-tag">${s.kind === 'ai' ? '🤖 ' + (s.aiLevel === 'hard' ? 'Hard AI' : 'Easy AI') : s.kind === 'human' ? (s.ready ? '✅ Ready' : '… not ready') : ''}</span>
+            <span class="ls-name">${s.kind === 'open' ? html`<em>Open seat</em>` : s.name}${you ? ' (you)' : ''}${host && s.kind !== 'open' ? html`<span class="ls-host" title="Host">👑</span>` : ''}</span>
+            <span class=${'ls-tag' + (s.kind === 'human' ? (s.ready ? ' ok' : ' wait') : '')}>${s.kind === 'ai' ? '🤖 ' + (s.aiLevel === 'hard' ? 'Hard AI' : 'Easy AI') : s.kind === 'human' ? (s.ready ? '✓ Ready' : 'Not ready') : ''}</span>
             ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'hard' } }); }}>+ Hard AI</button>` : null}
             ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'easy' } }); }}>+ Easy AI</button>` : null}
             ${isHost && s.kind === 'ai' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'open' }); }}>Remove</button>` : null}
@@ -2065,17 +2100,20 @@
       return html`<${Game} net=${netRef.current} game=${hydrateAvatars(game, room)} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
     }
     var connecting = conn !== 'online';
-    return html`<div class="setup online-setup">
+    return html`<div class="setup online-setup spectate-setup">
       <h1 class="title">🌱 Garden Gauntlet</h1>
       <p class="subtitle">Spectate · watch a live game with its room code</p>
-      ${connecting ? html`<div class="note">${conn === 'offline' ? '⚠️ Disconnected from server. Retrying…' : 'Connecting to server…'}</div>` : null}
+      <div class=${'conn-status ' + (connecting ? (conn === 'offline' ? 'off' : 'wait') : 'on')}>
+        <span class="conn-dot"></span>${connecting ? (conn === 'offline' ? 'Disconnected — retrying…' : 'Connecting to server…') : 'Connected'}
+      </div>
       ${err ? html`<div class="note warn">${err}</div>` : null}
       <div class="op-panel">
         <h3>Watch a game</h3>
+        <p class="op-hint">Enter the 5-letter code of a game in progress.</p>
         <label class="op-label">Room code</label>
         <input class="txt code-input" value=${code} maxLength=${5} placeholder="ABCDE"
           onInput=${function (e) { setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '')); }} />
-        <button class="btn-primary" disabled=${connecting || code.length < 5} onClick=${watch}>👁 Watch</button>
+        <button class="btn-primary big op-action" disabled=${connecting || code.length < 5} onClick=${watch}>👁 Watch</button>
         ${watching && !err ? html`<div class="note small">Connecting to the game…</div>` : null}
       </div>
       <button class="btn-ghost small" onClick=${props.onQuit}>← Back to menu</button>
@@ -2084,20 +2122,28 @@
 
   function HomeMenu(props) {
     var auth = loadAuth(); var me = (auth && auth.user) || {};
+    var choices = [
+      { mode: 'local', icon: '🛋️', label: 'Local hotseat', blurb: 'Pass one device around the table.', primary: true },
+      { mode: 'online', icon: '🌐', label: 'Online multiplayer', blurb: 'Play from separate devices with a room code.', primary: true },
+      { mode: 'watch', icon: '👁', label: 'Watch a game', blurb: 'Spectate a live game with its code.' },
+      { mode: 'maker', icon: '🛠', label: 'Map maker', blurb: 'Build & share your own boards.' }
+    ];
     return html`<div class="setup home">
       <button class="acc-chip" onClick=${function () { props.onPick('account'); }} title="Your account">
-        <span class="acc-avatar tiny" style=${{ background: '#eaf5df' }}>${avatarInner(me.avatar || '🌱')}</span>
+        <span class="acc-avatar tiny" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span>
         <span>${me.displayName || 'Account'}</span>
       </button>
       <h1 class="title">🌱 Garden Gauntlet</h1>
       <p class="subtitle">Race your sprout through a gauntlet of rival plant-forts.</p>
       <div class="home-choices">
-        <button class="btn-primary big" onClick=${function () { props.onPick('local'); }}>🛋️ Local hotseat</button>
-        <button class="btn-primary big" onClick=${function () { props.onPick('online'); }}>🌐 Online multiplayer</button>
-        <button class="btn-ghost big" onClick=${function () { props.onPick('watch'); }}>👁 Watch a game</button>
-        <button class="btn-ghost big" onClick=${function () { props.onPick('maker'); }}>🛠 Map maker</button>
+        ${choices.map(function (c) {
+          return html`<button key=${c.mode} class=${'home-card' + (c.primary ? ' primary' : '')} onClick=${function () { props.onPick(c.mode); }}>
+            <span class="hc-icon">${c.icon}</span>
+            <span class="hc-label">${c.label}</span>
+            <span class="hc-blurb">${c.blurb}</span>
+          </button>`;
+        })}
       </div>
-      <p class="note small">Local: pass one device around. Online: play from separate devices with a room code. Watch: spectate a live game. Map maker: build & share your own boards.</p>
     </div>`;
   }
 
@@ -2115,7 +2161,16 @@
       window.GGMaps.loadMaps().then(function () { setLoaded(true); })
         .catch(function (e) { setErr(String(e && e.message || e)); });
     }, []);
-    function start(mapId, players, laps, overrides) { var g = E.createGame(mapId, players, laps, overrides); g = E.runUpkeep(g); setGame(g); }
+    function start(mapId, players, laps, overrides) {
+      var ps = players;
+      // Randomize turn order if enabled — each player keeps their name/colour/avatar, only the
+      // order (and thus who goes first) is shuffled. Offline uses Math.random (no replay needs).
+      if (overrides && overrides.randomOrder && players.length > 1) {
+        ps = players.slice();
+        for (var i = ps.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ps[i]; ps[i] = ps[j]; ps[j] = t; }
+      }
+      var g = E.createGame(mapId, ps, laps, overrides); g = E.runUpkeep(g); setGame(g);
+    }
     // Test-play a map from the Map maker: register the built board under a scratch id and drop
     // straight into a local hotseat game with two players (§15.1).
     function testPlayMap(json) {
@@ -2124,12 +2179,13 @@
       start('__draft', players, D.CONFIG.defaultTargetLaps);
       setMode('local');
     }
-    if (err) return html`<div class="setup"><h1 class="title">🌱 Garden Gauntlet</h1>
-      <div class="note warn">Could not load maps: ${err}<br /><br />
+    if (err) return html`<div class="setup boot"><h1 class="title">🌱 Garden Gauntlet</h1>
+      <div class="op-panel"><div class="note warn">Could not load maps: ${err}<br /><br />
       Map data lives in <strong>public/maps/*.json</strong> and is fetched over HTTP —
       start the server with <strong>npm start</strong> and open http://localhost:3000
-      (opening index.html straight from disk blocks the fetch).</div></div>`;
-    if (!loaded) return html`<div class="setup"><h1 class="title">🌱 Garden Gauntlet</h1><p class="subtitle">Loading maps…</p></div>`;
+      (opening index.html straight from disk blocks the fetch).</div></div></div>`;
+    if (!loaded) return html`<div class="setup boot"><h1 class="title">🌱 Garden Gauntlet</h1>
+      <p class="subtitle loading-dots">Loading maps<span>.</span><span>.</span><span>.</span></p></div>`;
 
     // Login is required up front (§8). Everything else is behind it.
     if (!loadAuth()) return html`<${AuthGate} onAuthed=${function () { setAuthTick(authTick + 1); setMode('home'); }} />`;

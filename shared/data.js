@@ -20,6 +20,7 @@
     startRerolls: 1,      // free dice rerolls in hand at the start
     startItems: { antidote: 1, heal: 1 }, // support items every player starts with, e.g. { heal: 1, antidote: 1 }
     defaultTargetLaps: 2, // laps needed to win (also selectable on the setup screen)
+    randomOrder: false,   // shuffle the turn order when the game starts (else seats play in order)
     tileSize: 64,         // px per grid cell in the board UI
     plotReach: 3,         // non-road cells within this Chebyshev distance of a road are buildable
     // ----- Shovel: dig up your OWN plants for a partial gold refund -----
