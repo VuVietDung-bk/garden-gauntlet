@@ -67,6 +67,9 @@
   function player(s, id) { return s.players[id]; }
   // Two players are teammates only in 2v2 (never in race/survival). Used to gate friendly fire.
   function sameTeam(s, a, b) { return s.gameMode === '2v2' && a.team != null && a.team === b.team; }
+  // Two fortress owners are on the SAME SIDE: the same player always, or teammates in 2v2. This
+  // is what buffs (Torchwood) and shields (Wall-nut) key off, so a teammate's plant helps yours.
+  function sameSide(s, a, b) { return a === b || sameTeam(s, s.players[a], s.players[b]); }
   // Central win declaration. In 2v2 the finisher's TEAM wins (winnerTeam drives the overlay);
   // in race/survival winnerTeam stays null. Idempotent — the first winner sticks.
   function declareWinner(s, p) {
@@ -83,8 +86,20 @@
 
   // ---------- effects ----------
   function addEffect(s, p, effect, turns, power) {
+    var def = D.EFFECTS[effect] || {};
     for (var i = 0; i < p.effects.length; i++) {
-      if (p.effects[i].effect === effect) { p.effects[i].turns = Math.max(p.effects[i].turns, turns); p.effects[i].power = power; p.effects[i].appliedTurn = s.turn; return; }
+      if (p.effects[i].effect === effect) {
+        var e = p.effects[i];
+        if (def.stack === 'extend') {
+          // magnitude effect: stacks EXTEND duration (turns add up, no cap) while per-tick power
+          // is kept at the strongest value seen — a stack lasts longer but never weakens.
+          e.turns += turns; e.power = Math.max(e.power || 0, power || 0);
+        } else {
+          // control/binary effect: refresh only (longer of the two durations, latest power).
+          e.turns = Math.max(e.turns, turns); e.power = power;
+        }
+        e.appliedTurn = s.turn; return;
+      }
     }
     p.effects.push({ effect: effect, turns: turns, power: power || 0, appliedTurn: s.turn });
   }
@@ -123,7 +138,7 @@
   function adjacentTorch(s, f) {
     for (var i = 0; i < s.fortresses.length; i++) {
       var o = s.fortresses[i];
-      if (o.owner !== f.owner || o.type !== 'torch' || o.disabledTurns > 0) continue;
+      if (!sameSide(s, o.owner, f.owner) || o.type !== 'torch' || o.disabledTurns > 0) continue;
       if (Math.max(Math.abs(o.x - f.x), Math.abs(o.y - f.y)) <= 1) return true;
     }
     return false;
@@ -236,6 +251,17 @@
   function missingCheckpoints(s, p) {
     if (!s.map.requireCheckpoints) return [];
     return s.map.checkpoints.filter(function (c) { return !p.cpVisited[c]; });
+  }
+  // Does this map gate laps with checkpoints at all? The whole Warp anti-camp system is built
+  // on them, so a map without any can't enforce it.
+  function mapHasCheckpoints(s) { return !!s.map.requireCheckpoints && s.map.checkpoints.length > 0; }
+  // A player has "passed the last checkpoint" once they hold EVERY checkpoint and only the
+  // finish line remains — the final stretch to a lap. Warp (swap) is barred onto such a player
+  // so the pack can't camp Warp, wait for the front-runner to reach the home straight, then
+  // swap onto them and steal the win. Lap-based modes only; a map that doesn't gate laps with
+  // checkpoints has no "last checkpoint" to pass, so the rule doesn't apply there.
+  function pastLastCheckpoint(s, pl) {
+    return s.gameMode !== 'survival' && mapHasCheckpoints(s) && missingCheckpoints(s, pl).length === 0;
   }
   // normal=true means a real dice-driven step. Only normal steps can COMPLETE a lap by
   // crossing START — teleport/warp (normal=false) move you and bank checkpoints but never
@@ -422,7 +448,7 @@
     var best = null, bestCost = Infinity;
     for (var i = 0; i < s.fortresses.length; i++) {
       var w = s.fortresses[i];
-      if (w.id === fort.id || w.owner !== fort.owner) continue;
+      if (w.id === fort.id || !sameSide(s, w.owner, fort.owner)) continue;
       var wd = fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius) continue;
       if (shieldLeftOf(w) - ((spent && spent[w.id]) || 0) <= 0) continue;
@@ -458,7 +484,7 @@
       var wd = fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius || !wd.shieldAll) return;
       if (shieldLeftOf(w) <= 0) return;
-      var saves = inBlast.filter(function (f) { return f.owner === w.owner && shieldCovers(w, f); });
+      var saves = inBlast.filter(function (f) { return sameSide(s, f.owner, w.owner) && shieldCovers(w, f); });
       if (!saves.length) return;                      // nothing of theirs in the blast
       spent[w.id] = 1;
       saves.forEach(function (f) { saved[f.id] = true; });
@@ -958,6 +984,9 @@
     var p = cur(s), def = itemDef(itemId);
     if (!def) return false;
     if (!p.items[itemId] || p.items[itemId] <= 0) return false;
+    // Warp's only guard against finish-camping is the last checkpoint. A map with no
+    // checkpoints has no way to gate it, so Warp is disabled outright there.
+    if (itemId === 'swap' && !mapHasCheckpoints(s)) return false;
     // Fog (nosniper) blinds your targeting: it blocks the Banana Launcher AND the Seeker
     // Rocket, both of which "fire" at a chosen target across the board.
     if (itemId === 'rocket' && hasEffect(p, 'nosniper')) return false;
@@ -1028,6 +1057,8 @@
         var other = target && player(s, target.playerId);
         // No swapping with yourself, a teammate (2v2), or an eliminated player (survival).
         if (!other || other.id === p.id || sameTeam(s, p, other) || (s.gameMode === 'survival' && !other.alive)) { ok = false; break; }
+        // Anti-camp: can't Warp onto someone who has passed the last checkpoint (final stretch).
+        if (pastLastCheckpoint(s, other)) { ok = false; break; }
         var start = s.map.start;
         // Decide, BEFORE swapping, who gets dropped ONTO the start tile and thereby
         // completes a lap. A player earns the lap only if they land on START *and*
@@ -1130,8 +1161,10 @@
     shopStockOf: shopStockOf, shopRestockIn: shopRestockIn,
     shovelUpgradeCost: shovelUpgradeCost, shovelRefundPct: shovelRefundPct,
     SHOVEL_MAX_LEVEL: SHOVEL_MAX_LEVEL, SHOVEL_REFUND_PER_LEVEL: SHOVEL_REFUND_PER_LEVEL,
-    fortDef: fortDef, itemDef: itemDef, previewCoverage: previewCoverage, hasEffect: hasEffect,
+    fortDef: fortDef, itemDef: itemDef, previewCoverage: previewCoverage, hasEffect: hasEffect, addEffect: addEffect,
+    effDamage: effDamage, effRange: effRange,
     fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints,
+    pastLastCheckpoint: pastLastCheckpoint, mapHasCheckpoints: mapHasCheckpoints,
     drawTiered: drawTiered, fxIsGood: fxIsGood, rankPlayers: rankPlayers,
     shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers,
     isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); },

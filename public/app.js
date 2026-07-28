@@ -748,7 +748,8 @@
           // detour is measured in FORKS (power), everything else in turns
           var n = m.forkBased ? (e.power || 1) : e.turns;
           var unit = m.forkBased ? (n === 1 ? 'next fork' : n + ' forks') : (n + (n === 1 ? ' turn' : ' turns'));
-          return html`<span key=${i} class=${'eff ' + (m.good ? 'good' : 'bad')} title=${m.name + ' — ' + m.desc + ' (' + unit + ' left)'}>${m.icon}${n > 1 ? n : ''}</span>`;
+          var stackNote = m.stack === 'extend' ? ' · re-applying stacks its duration' : '';
+          return html`<span key=${i} class=${'eff ' + (m.good ? 'good' : 'bad')} title=${m.name + ' — ' + m.desc + ' (' + unit + ' left)' + stackNote}>${m.icon}${n > 1 ? n : ''}</span>`;
         })}
       </div>` : null}
     </div>`;
@@ -790,7 +791,9 @@
             ${D.SUPPORT_ITEMS.map(function (it) {
               var stock = E.shopStockOf(p, it.id), restockIn = E.shopRestockIn(p, it.id);
               var afford = p.gold >= it.cost, inStock = stock > 0;
-              var blocked = !afford || !inStock;
+              // Warp is unusable on a map with no checkpoints — don't let it be bought there either.
+              var deadHere = it.id === 'swap' && !E.mapHasCheckpoints(game);
+              var blocked = !afford || !inStock || deadHere;
               var info = { sprite: it.icon, name: it.name, cost: it.cost, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
               return html`<button key=${it.id} class=${'shop-item' + (blocked ? ' disabled' : '')} disabled=${blocked}
                 onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
@@ -1236,6 +1239,11 @@
           run: function () { act({ a: 'fireSniper', fortressId: fid, targetPlayerId: pid }, function () { return E.fireSniper(game, fid, pid); }); resetUi(); } });
       } else if (ui.mode === 'item-player') {
         var it = E.itemDef(ui.itemId);
+        if (it.id === 'swap' && E.pastLastCheckpoint(game, target)) {   // anti-camp rule
+          toastKey.current -= 1;
+          setToast({ text: 'Can\'t Warp onto ' + target.name + ' — they\'ve passed the last checkpoint.', kind: 'info', key: toastKey.current });
+          return;
+        }
         askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on ' + target.name + '?',
           run: function () { act({ a: 'useItem', itemId: it.id, target: { playerId: pid } }, function () { return E.useItem(game, it.id, { playerId: pid }); }); resetUi(); } });
       }

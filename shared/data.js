@@ -170,7 +170,7 @@
       desc: 'Ward off EFFECTS — debuffs, theft, knockback — until the end of your next move, but NOT damage. Use it BEFORE you roll. Stack a SECOND Aegis the same turn to block damage too, as it once did.' },
     // Warp Whistle can no longer be played before the roll to set up a guaranteed finish —
     // `postRollOnly` bars it during the roll phase (enforced in useItem).
-    { id: 'swap', name: 'Warp Whistle', icon: '🌀', target: 'player', cost: 500, stockMax: 1, restockEvery: 12, postRollOnly: true,
+    { id: 'swap', name: 'Warp Whistle', icon: '🌀', target: 'player', cost: 500, stockMax: 1, restockEvery: 20, postRollOnly: true,
       desc: 'Swap board positions with a chosen opponent. Usable only AFTER you roll.' },
     { id: 'mine', name: 'Spore Mine', icon: '💣', target: 'cell', fuse: 2, radius: 1, damage: 60, cost: 300, stockMax: 1, restockEvery: 8,
       desc: 'Arm a mine on a cell. After 2 of your turns (2 rounds) it detonates in a 3×3 area — damaging every player and destroying every fortress caught in it.' },
@@ -185,10 +185,14 @@
   ];
 
   var EFFECTS = {
-    slow: { name: 'Slowed', icon: '🐌', good: false, desc: 'Next move is halved (rounded up).' },
+    // `stack: 'extend'` marks a MAGNITUDE effect (one that carries a meaningful `power`): re-applying
+    // it ADDS to its duration instead of just refreshing (per-tick power is unchanged — kept at the
+    // strongest value seen — so stacks last longer but never hit harder, and there is no cap). Binary /
+    // control effects below have no `stack` flag and keep the old refresh (max-turns) behaviour.
+    slow: { name: 'Slowed', icon: '🐌', good: false, stack: 'extend', desc: 'Next move is halved (rounded up).' },
     root: { name: 'Rooted', icon: '🕸️', good: false, desc: 'Skips the next move.' },
-    poison: { name: 'Poisoned', icon: '☠️', good: false, desc: 'Loses HP each upkeep.' },
-    vulnerable: { name: 'Vulnerable', icon: '💔', good: false, desc: 'Takes extra damage.' },
+    poison: { name: 'Poisoned', icon: '☠️', good: false, stack: 'extend', desc: 'Loses HP each upkeep.' },
+    vulnerable: { name: 'Vulnerable', icon: '💔', good: false, stack: 'extend', desc: 'Takes extra damage.' },
     disable: { name: 'Jammed', icon: '🚫', good: false, desc: 'A fortress is offline.' },
     nosniper: { name: 'Fogged', icon: '🌫️', good: false, desc: 'Cannot fire snipers or Seeker Rockets.' },
     // persist + forkBased: measured in FORKS, not turns — `power` is how many forks it still
@@ -196,16 +200,16 @@
     detour: { name: 'Detour', icon: '🔀', good: false, persist: true, forkBased: true, desc: 'Your next fork is chosen for you at random.' },
     buildlock: { name: 'No Build', icon: '⛔', good: false, sameTurn: true, desc: 'Cannot build.' },
     shield: { name: 'Shielded', icon: '🛡️', good: true, desc: 'Blocks the next hit.' },
-    rangeboost: { name: 'Focused', icon: '🎯', good: true, desc: 'Your fortresses gain extra range.' },
+    rangeboost: { name: 'Focused', icon: '🎯', good: true, stack: 'extend', desc: 'Your fortresses gain extra range.' },
     discount: { name: 'Thrifty', icon: '🏷️', good: true, desc: 'Your next build is discounted.' },
-    extramove: { name: 'Sprinting', icon: '💨', good: true, desc: 'Bonus tiles on your next move.' },
+    extramove: { name: 'Sprinting', icon: '💨', good: true, stack: 'extend', desc: 'Bonus tiles on your next move.' },
     // ----- expansion effects (1b) -----
-    regen: { name: 'Regrowth', icon: '💚', good: true, desc: 'Heals HP at the start of each turn.' },
-    haste: { name: 'Hastened', icon: '⚡', good: true, desc: 'Extra tiles on every move.' },
+    regen: { name: 'Regrowth', icon: '💚', good: true, stack: 'extend', desc: 'Heals HP at the start of each turn.' },
+    haste: { name: 'Hastened', icon: '⚡', good: true, stack: 'extend', desc: 'Extra tiles on every move.' },
     lucky: { name: 'Lucky', icon: '🍀', good: true, desc: 'Gift tiles draw twice.' },
     curse: { name: 'Cursed', icon: '👿', good: false, desc: 'Gifts you receive give half value.' },
     // ----- expansion effects (1d) -----
-    strong: { name: 'Strengthened', icon: '💪', good: true, desc: 'All your attacking plants deal extra damage.' },
+    strong: { name: 'Strengthened', icon: '💪', good: true, stack: 'extend', desc: 'All your attacking plants deal extra damage.' },
     unlucky: { name: 'Unlucky', icon: '🐈‍⬛', good: false, desc: 'Hazard tiles draw twice while active.' }
   };
 

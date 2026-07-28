@@ -46,6 +46,23 @@
     var lapLen = lapLength(s);
     return (lapsLeft - 1) * lapLen + (lapLen - (s.distToStart[pl.tile] || 0));
   }
+  // distToStart of the FINAL checkpoint on a lap (the one furthest along, just before the
+  // finish line). 0 when the map has no checkpoints — then "last checkpoint" is the finish.
+  function lastCheckpointDist(s) {
+    var cps = s.map.checkpoints || [], best = 0;
+    for (var i = 0; i < cps.length; i++) { var d = s.distToStart[cps[i]] || 0; if (d > best) best = d; }
+    return best;
+  }
+  // Steps this player still needs to reach the LAST checkpoint (analogue of stepsToFinish,
+  // but measured to the final checkpoint rather than the finish). Used to rank Warp targets.
+  function stepsToLastCheckpoint(s, pl) {
+    var lapsLeft = s.targetLaps - pl.laps;
+    if (lapsLeft <= 0) return 0;
+    var lapLen = lapLength(s), here = s.distToStart[pl.tile] || 0;
+    var rem = lastCheckpointDist(s) - here;
+    if (rem < 0) rem += lapLen;   // already past it this lap -> they reach it again next lap
+    return (lapsLeft - 1) * lapLen + rem;
+  }
 
   function roundsLeft(s) {
     var lapLen = lapLength(s);
@@ -337,7 +354,11 @@
   function held(p, id) { return p.items[id] || 0; }
 
   function randomItemTarget(s, p, it) {
-    if (it.target === 'player') { var f = pick(opponents(s, p)); return f ? { playerId: f.id } : null; }
+    if (it.target === 'player') {
+      // Warp can't land on a player past the last checkpoint — don't offer them as a target.
+      var cands = opponents(s, p).filter(function (o) { return !(it.id === 'swap' && E.pastLastCheckpoint(s, o)); });
+      var f = pick(cands); return f ? { playerId: f.id } : null;
+    }
     if (it.target === 'fortress') {
       var enemy = s.fortresses.filter(function (x) { return isEnemyFort(s, p, x); });
       var t = pick(enemy); return t ? { fortressId: t.id } : null;
@@ -544,7 +565,7 @@
     }
     // Warp is an AFTER-roll item now, so it always fires here: take our own move first, then
     // steal the better position of any rival ahead of us and dump them back at ours.
-    if (canUnspam('swap') && held(p, 'swap')) {
+    if (canUnspam('swap') && held(p, 'swap') && E.canUseItem(s, 'swap')) {   // canUseItem bans Warp on no-checkpoint maps
       var mark = warpMark(s, p, WARP_POST_MIN, WARP_POST_MAX);
       if (mark) return { type: 'useItem', itemId: 'swap', target: { playerId: mark.id } };
     }
@@ -559,14 +580,17 @@
     var lead = leaderAmongRivals(s, p);
     return lead ? progressOf(s, lead) - progressOf(s, p) : -1;
   }
-  // The nearest rival who is AHEAD of us and whose distance-to-finish is in [lo,hi] — the
-  // best Warp target for that window, or null. Swapping steals their run-in and dumps them
-  // back at ours; we only do it against someone actually ahead so we never trade down.
+  // The nearest rival who is AHEAD of us and whose distance to the LAST CHECKPOINT is in
+  // [lo,hi] — the best Warp target for that window, or null. Swapping steals their run-in and
+  // dumps them back at ours; we only do it against someone actually ahead so we never trade
+  // down. Ranking by distance-to-last-checkpoint (not to the finish) matches the anti-camp
+  // rule: post-checkpoint runners can't be warped onto, so we aim at whoever is closing on it.
   function warpMark(s, p, lo, hi) {
     var myProg = progressOf(s, p), mark = null, nearest = Infinity;
     opponents(s, p).forEach(function (o) {
       if (progressOf(s, o) <= myProg) return;
-      var st = stepsToFinish(s, o);
+      if (E.pastLastCheckpoint(s, o)) return;   // rule: no Warp onto a player past the last checkpoint
+      var st = stepsToLastCheckpoint(s, o);
       if (st < lo || st > hi) return;
       if (st < nearest) { nearest = st; mark = o; }
     });
@@ -620,8 +644,8 @@
     // restocks every 8 rounds, and the moment it becomes useful is unpredictable — so buy
     // it the instant we can and hold exactly one, waiting for that moment.
     var warp = itemDefById('swap');
-    if (warp && !held(p, 'swap') && E.shopStockOf(p, 'swap') > 0 && p.gold >= warp.cost) {
-      return { type: 'buyItem', itemId: 'swap' };
+    if (warp && E.mapHasCheckpoints(s) && !held(p, 'swap') && E.shopStockOf(p, 'swap') > 0 && p.gold >= warp.cost) {
+      return { type: 'buyItem', itemId: 'swap' };   // never buy a Warp we could never use (no checkpoints)
     }
 
     // On-demand NEEDED items (mine on a cluster, rocket on a target, a staple) always come
@@ -720,11 +744,11 @@
     return Math.max(0.05, v);
   }
 
-  // Is (x,y) inside the buff radius of one of our own live Torchwoods? Mirrors the
-  // engine's adjacentTorch(): same owner, Chebyshev <= 1, not jammed.
+  // Is (x,y) inside the buff radius of a live Torchwood on OUR SIDE? Mirrors the engine's
+  // adjacentTorch()/sameSide(): our own or a 2v2 teammate's torch, Chebyshev <= 1, not jammed.
   function torchAdjacent(s, p, x, y) {
     return s.fortresses.some(function (o) {
-      return o.owner === p.id && o.type === 'torch' && o.disabledTurns <= 0 &&
+      return !isEnemyFort(s, p, o) && o.type === 'torch' && o.disabledTurns <= 0 &&
         Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) <= 1;
     });
   }
@@ -737,7 +761,7 @@
   function friendlyGunsAdjacent(s, p, x, y) {
     var n = 0;
     s.fortresses.forEach(function (f) {
-      if (f.owner !== p.id) return;
+      if (isEnemyFort(s, p, f)) return;               // our own + 2v2 teammates' guns cluster together
       var fd = E.fortDef(f.type);
       if (fd.category !== 'attack' || !fd.damage) return;
       if (Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= 1) n++;
@@ -747,11 +771,11 @@
   function torchGain(s, p, plot) {
     var gain = 0;
     s.fortresses.forEach(function (f) {
-      if (f.owner !== p.id) return;
+      if (isEnemyFort(s, p, f)) return;               // a torch buffs our whole side (2v2 teammates too)
       var fd = E.fortDef(f.type);
       if (fd.category !== 'attack' || !fd.damage) return;
       if (Math.max(Math.abs(f.x - plot.x), Math.abs(f.y - plot.y)) > 1) return;
-      if (torchAdjacent(s, p, f.x, f.y)) return;      // already doubled by another torch
+      if (torchAdjacent(s, p, f.x, f.y)) return;      // already doubled by another torch on our side
       gain += fd.damage;
     });
     return gain;
@@ -774,11 +798,11 @@
     return dmg;
   }
 
-  // Does one of our own nuts already stand guard over this plant — and does it still have a
-  // hit left in it? A spent nut is decoration.
+  // Does a nut on our SIDE already stand guard over this plant (our own, or a 2v2 teammate's)
+  // — and does it still have a hit left in it? A spent nut is decoration.
   function wallnutCovers(s, p, f) {
     return s.fortresses.some(function (w) {
-      if (w.owner !== p.id || w.id === f.id) return false;
+      if (isEnemyFort(s, p, w) || w.id === f.id) return false;
       var wd = E.fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius) return false;
       if (E.shieldLeftOf(w) <= 0) return false;
@@ -870,8 +894,11 @@
     // Seeker Rocket or Spore Mine would destroy it, so a 50-sun nut can save a 300+ sun one.
     var wallDefs = options.filter(function (d) { return d.category === 'wall' && d.protectRadius; });
     if (wallDefs.length) {
-      var exposed = mineForts.filter(function (f) {
-        return paidValue(f) >= WALLNUT_PROTECT_MIN && !wallnutCovers(s, p, f);
+      // In 2v2 a nut we build can body-block hits for a TEAMMATE's plant too, so guard the
+      // whole side's exposed, valuable plants — not just our own.
+      var teamForts = s.fortresses.filter(function (f) { return !isEnemyFort(s, p, f); });
+      var exposed = teamForts.filter(function (f) {
+        return E.fortDef(f.type).category !== 'wall' && paidValue(f) >= WALLNUT_PROTECT_MIN && !wallnutCovers(s, p, f);
       });
       if (exposed.length) {
         // Best plot for each nut we can afford: the one standing over the most value. A
@@ -1049,9 +1076,23 @@
   // The foundation is still economy-first (sun funds the board and the items that keep us
   // alive), but the objectives (kill / survive vs lap progress) and the item/build order are
   // different enough to warrant their own decision path. Race + 2v2 never enter here.
-  var SV_ITEM_STOCK = 5;         // Berry + Antidote to stockpile before placing attack plants
+  var SV_ITEM_STOCK = 5;         // Berry + Antidote the shop tops us up to (a healthy reserve)
+  var SV_COMBAT_ITEMS = 3;       // reserve we must be HOLDING to switch from eco to attack plants
+  var SV_INCOME_TARGET = 60;     // income/round past which more sun is worth less than a gun
+  var SV_SHOP_INCOME_MIN = 25;   // survival opens the shop early — Berry/Antidote keep us alive
   var SV_HEAVY_DMG = 60;         // a single move costing this much HP is worth a reroll
   var SV_HP_DRAIN = ['poison', 'vulnerable'];   // debuffs that bleed us — cured on sight
+  // Survival attacker priority (best → worst), weighing effect + damage + tier, not raw
+  // fire-rate. Ranking by damage/cooldown alone spammed the cheap effect-less Peashooter and
+  // ignored the Repeater; this fixed order is the intended value in survival. Only these
+  // count as survival attackers (Banana is handled separately; Potato Mine and the leech
+  // plants are not part of the attacker rotation here).
+  var SV_ATTACK_ORDER = ['repeater', 'cattail', 'goopea', 'snow', 'chard', 'pea', 'bramble', 'witch'];
+  // Unbuffed adjacent attack-damage (peak) a Torchwood must double before it earns its price.
+  // A torch adds +100% damage and +1 range to every `attack` plant in its 3×3 — a permanent
+  // multiplier, so one Repeater (40) already justifies it; the 40 floor just avoids torching a
+  // lone cheap Peashooter (20).
+  var SV_TORCH_MIN_GAIN = 40;
 
   function lowestHpFoe(s, p) {
     var foes = opponents(s, p);   // already excludes self, teammates, and the eliminated
@@ -1114,7 +1155,9 @@
   function svShop(s, p) {
     var reserve = 60;
     if (!p.shopOwned) {
-      if (incomeOf(s, p) <= SHOP_INCOME_MIN) return null;
+      // Survival opens the shop EARLY — Berry/Antidote are the difference between living and
+      // being eliminated, so it isn't gated behind the race's steep income bar.
+      if (incomeOf(s, p) < SV_SHOP_INCOME_MIN) return null;
       return (p.gold >= s.config.shopUnlockCost + reserve) ? { type: 'buyShop' } : null;
     }
     // Priority: stockpile Berry + Antidote to SV_ITEM_STOCK on every restock — surviving is
@@ -1148,22 +1191,29 @@
     var open = freePlots(s); if (!open.length) return null;
     var options = affordableTypes(s, p); if (!options.length) return null;  // already excludes Thyme + Chomper
     var mineForts = s.fortresses.filter(function (f) { return f.owner === p.id; });
-
-    // 1. ECONOMY FIRST — sun is the strongest thing in the game. Build the best income plant
-    //    whenever one is off cooldown and affordable; guns wait for the sun to recharge.
+    var income = incomeOf(s, p);
     var ecoOptions = options.filter(function (d) { return d.income; });
-    if (ecoOptions.length) {
-      var eco = ecoOptions.sort(function (a, b) { return b.income - a.income; })[0];
+    var bestEco = ecoOptions.sort(function (a, b) { return b.income - a.income; })[0] || null;
+    var econEstablished = income >= SV_INCOME_TARGET;
+    // We only need to be HOLDING a working reserve (not an untouched 5+5, which we'd never
+    // keep since Berry/Antidote get spent) — the shop keeps topping it back up to SV_ITEM_STOCK.
+    var combatReady = p.shopOwned && held(p, 'heal') >= SV_COMBAT_ITEMS && held(p, 'antidote') >= SV_COMBAT_ITEMS;
+
+    // 1. EARLY ECONOMY — until the economy is established, sun comes first (it funds the shop,
+    //    the items and the guns). Once income clears SV_INCOME_TARGET, another Sunflower is
+    //    worth less than a gun, so we stop leading with eco.
+    if (!econEstablished && bestEco) {
       var espot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
-      if (espot) return { type: 'build', plotId: espot.id, typeId: eco.id, facing: 'N' };
+      if (espot) return { type: 'build', plotId: espot.id, typeId: bestEco.id, facing: 'N' };
     }
 
-    // 2. Protect the economy: the instant a foe is holding a Mine or Rocket, wall the most
-    //    valuable income plant we own that has no live minder yet.
+    // 2. Protect the board: only when a foe is actually holding a Mine or Rocket, wall our
+    //    MOST VALUABLE plant (attack or income — whichever is worth the most) if it has no
+    //    minder. Cheap Sunflowers aren't worth a nut (the score nets the nut's own cost).
     var enemyHasBomb = opponents(s, p).some(function (o) { return held(o, 'mine') > 0 || held(o, 'rocket') > 0; });
     if (enemyHasBomb) {
       var wallDefs = options.filter(function (d) { return d.category === 'wall' && d.protectRadius; });
-      var exposed = mineForts.filter(function (f) { return (E.fortDef(f.type).income || 0) > 0 && !wallnutCovers(s, p, f); });
+      var exposed = mineForts.filter(function (f) { return E.fortDef(f.type).category !== 'wall' && !wallnutCovers(s, p, f); });
       if (wallDefs.length && exposed.length) {
         var nutBest = null, nutScore = 0, nutType = null;
         wallDefs.forEach(function (wd) {
@@ -1182,8 +1232,7 @@
       }
     }
 
-    // 3. Keep one Banana Launcher up — always the top-ranked gun (un-dodgeable, hits anyone,
-    //    and svSniper aims it at the weakest foe). Not gated behind the item stockpile.
+    // 3. Keep one Banana Launcher up — the un-dodgeable gun svSniper aims at the weakest foe.
     var globalDef = options.filter(function (d) { return d.global; })[0];
     var haveGlobal = mineForts.some(function (f) { return E.fortDef(f.type).global; });
     if (globalDef && !haveGlobal) {
@@ -1191,36 +1240,76 @@
       if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
     }
 
-    // 4. Other attack plants ONLY after banking 5 Berry + 5 Antidote. Ranked by damage per
-    //    round and sited to cover the lowest-HP foe's path (so the chip lands on the target
-    //    closest to elimination).
-    var stocked = held(p, 'heal') >= SV_ITEM_STOCK && held(p, 'antidote') >= SV_ITEM_STOCK;
-    if (!stocked) return null;                     // still stockpiling — save sun / keep building eco
-    var foe = lowestHpFoe(s, p);
-    if (!foe) return null;
-    var dpr = function (d) { return (d.damage || 0) / (d.cooldown || 1); };
-    var guns = options.filter(function (d) {
-      return !d.global && (d.category === 'attack' || d.category === 'trap' || d.category === 'leech');
-    }).sort(function (a, b) { return dpr(b) - dpr(a); });
-    if (!guns.length) return null;
-    var byId = tileById(s);
-    var foePath = lookahead(s, byId, foe.tile, 10);               // where the weakest foe is headed
-    var pathSet = {}; foePath.forEach(function (id) { pathSet[id] = true; });
-    var candidates = open.filter(function (pl) { return nearRoad(s, byId, pl); });
-    if (!candidates.length) candidates = open;
-    if (candidates.length > 70) candidates = shuffleSample(candidates, 70);
-    for (var gi = 0; gi < guns.length; gi++) {
-      var gun = guns[gi];
-      var facings = gun.directional ? D.FACING_ORDER : ['N'];
-      var spotBest = null, spotScore = 0;
-      candidates.forEach(function (plot) {
-        facings.forEach(function (fc) {
-          var cover = 0;
-          E.previewCoverage(s, plot, gun.id, fc, p.id).forEach(function (id) { if (pathSet[id]) cover += 1; });
-          if (cover > spotScore) { spotScore = cover; spotBest = { plotId: plot.id, typeId: gun.id, facing: fc }; }
+    // 4. Attack plants once we hold a working Berry/Antidote reserve — NOW ahead of more sun.
+    //    Ranked by damage per round, sited to cover the lowest-HP foe's path so the chip lands
+    //    on whoever is closest to elimination. Fall back to general road coverage if the foe's
+    //    path can't be covered from anywhere.
+    if (combatReady) {
+      var foe = lowestHpFoe(s, p);
+
+      // 4a. Torchwood — the cheapest damage multiplier. Once we have an attack cluster, drop a
+      //     torch on the open plot that DOUBLES the most (not-yet-buffed) adjacent attack damage.
+      //     It buffs `attack` plants only (Repeater/Bamboo/Goo/Snow/Pea/Chard), never the Banana
+      //     or traps, and self-limits: a buffed cluster scores 0, and torch's recharge stops spam.
+      if (options.some(function (d) { return d.id === 'torch'; })) {
+        var tBest = null, tGain = 0;
+        open.forEach(function (pl) { var tg = torchGain(s, p, pl); if (tg > tGain) { tGain = tg; tBest = pl; } });
+        if (tBest && tGain >= SV_TORCH_MIN_GAIN) return { type: 'build', plotId: tBest.id, typeId: 'torch', facing: 'N' };
+      }
+
+      var svRank = function (d) { return SV_ATTACK_ORDER.indexOf(d.id); };
+      // All ready (off-cooldown) survival attackers, best priority first — regardless of gold.
+      var pool = D.FORTRESSES.filter(function (d) { return svRank(d) >= 0 && E.rechargeLeft(p, d.id) === 0; })
+        .sort(function (a, b) { return svRank(a) - svRank(b); });
+      var income = incomeOf(s, p);
+      // Don't dribble sun on a lesser gun when a HIGHER-priority one is a round or two of income
+      // away — save for it instead (this is what makes the priority show up as actual builds,
+      // e.g. waiting for the Repeater rather than buying two Peashooters).
+      var guns = pool.filter(function (d) { return p.gold >= E.fortressCost(s, p.id, d.id); });
+      if (guns.length) {
+        var topAffRank = svRank(guns[0]);
+        var betterComing = pool.some(function (h) {
+          if (svRank(h) >= topAffRank) return false;                 // only strictly higher priority
+          var need = E.fortressCost(s, p.id, h.id) - p.gold;
+          return need > 0 && need <= income * 2;                     // affordable within ~2 rounds
         });
-      });
-      if (spotBest && spotScore > 0) return { type: 'build', plotId: spotBest.plotId, typeId: spotBest.typeId, facing: spotBest.facing };
+        if (betterComing) return null;                              // hold gold — do NOT spend on eco either
+      }
+      if (guns.length) {
+        var byId = tileById(s);
+        var pathSet = {};
+        if (foe) lookahead(s, byId, foe.tile, 10).forEach(function (id) { pathSet[id] = true; });
+        var candidates = open.filter(function (pl) { return nearRoad(s, byId, pl); });
+        if (!candidates.length) candidates = open;
+        if (candidates.length > 70) candidates = shuffleSample(candidates, 70);
+        var traffic = trafficMap(s);
+        for (var gi = 0; gi < guns.length; gi++) {
+          var gun = guns[gi];
+          var facings = gun.directional ? D.FACING_ORDER : ['N'];
+          var spotBest = null, spotScore = 0;
+          candidates.forEach(function (plot) {
+            facings.forEach(function (fc) {
+              var onPath = 0, road = 0;
+              E.previewCoverage(s, plot, gun.id, fc, p.id).forEach(function (id) {
+                if (pathSet[id]) onPath += 1;
+                road += (traffic[id] || 0);
+              });
+              // Prefer covering the weakest foe's path; general road traffic tiebreaks (and is
+              // the fallback when nothing can cover the foe). A small clustering bonus draws new
+              // guns next to existing ones so a single Torchwood can later double several at once.
+              var score = onPath * 100 + road + friendlyGunsAdjacent(s, p, plot.x, plot.y) * 8;
+              if (score > spotScore) { spotScore = score; spotBest = { plotId: plot.id, typeId: gun.id, facing: fc }; }
+            });
+          });
+          if (spotBest && spotScore > 0) return { type: 'build', plotId: spotBest.plotId, typeId: spotBest.typeId, facing: spotBest.facing };
+        }
+      }
+    }
+
+    // 5. Nothing better to do — keep compounding the economy while the reserve refills.
+    if (bestEco) {
+      var espot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      if (espot2) return { type: 'build', plotId: espot2.id, typeId: bestEco.id, facing: 'N' };
     }
     return null;
   }
@@ -1275,6 +1364,9 @@
   }
 
   var API = { decide: decide, apply: apply };
+  // Test-only hooks: the target-ranking metrics, so their behaviour can be asserted directly.
+  API._test = { stepsToFinish: stepsToFinish, stepsToLastCheckpoint: stepsToLastCheckpoint, lastCheckpointDist: lastCheckpointDist, warpMark: warpMark,
+    torchGain: torchGain, torchAdjacent: torchAdjacent, friendlyGunsAdjacent: friendlyGunsAdjacent, wallnutCovers: wallnutCovers };
   root.GGAI = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof self !== 'undefined' ? self : this);
