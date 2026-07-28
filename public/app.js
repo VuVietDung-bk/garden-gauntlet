@@ -15,6 +15,14 @@
   var AI_MAX_ACTIONS = 20;
   var TS = D.CONFIG.tileSize;
 
+  // The three game modes, as [id, label, one-line blurb]. Shared by the setup panel and the
+  // How-to-Play guide so the Goal/Modes copy never drifts between them.
+  var GAME_MODES = [
+    ['race', '🏁 Race', 'Free-for-all — first to the lap goal wins.'],
+    ['2v2', '🅰🅱 2v2', 'Two teams (seats 1+4 vs 2+3). First team home wins. Needs exactly 4 players.'],
+    ['survival', '💀 Survival', 'No lap goal — lose all HP and you are out. Last one standing wins.']
+  ];
+
   // editable-per-game CONFIG keys (tileSize/plotReach are build/render constants, excluded)
   var CFG_NUM_FIELDS = [
     { key: 'defaultTargetLaps', label: 'Laps to win', min: 1, max: 20, step: 1 },
@@ -58,6 +66,10 @@
   // so online each player picks their own; it lives in localStorage, read by every Game.
   function loadConfirmPref() { try { var v = window.localStorage.getItem('gg_confirm'); return v === null ? true : v === '1'; } catch (e) { return true; } }
   function saveConfirmPref(b) { try { window.localStorage.setItem('gg_confirm', b ? '1' : '0'); } catch (e) {} }
+  // Whether the player has already seen the "How to Play" guide — it auto-opens once on the very
+  // first visit, then only on demand from the ❓ buttons.
+  function loadSeenGuide() { try { return window.localStorage.getItem('gg_seen_guide') === '1'; } catch (e) { return true; } }
+  function saveSeenGuide() { try { window.localStorage.setItem('gg_seen_guide', '1'); } catch (e) {} }
   // Online session (room code + per-seat resume token) so a refresh or a dropped connection
   // can rejoin the same seat mid-game (§7). Cleared when the player deliberately leaves.
   function loadSession() { try { return JSON.parse(window.localStorage.getItem('gg_session') || 'null'); } catch (e) { return null; } }
@@ -189,9 +201,7 @@
     function setTileWeight(k, v) { var w = Object.assign({}, cfg.tileWeights); w[k] = Math.max(0, Math.min(99, v)); onChange(Object.assign({}, cfg, { tileWeights: w })); }
     function setTileMix(m) { onChange(Object.assign({}, cfg, { tileMix: m })); }
     var gameMode = cfg.gameMode || 'race';
-    var MODES = [['race', '🏁 Race', 'Free-for-all — first to the lap goal wins.'],
-      ['2v2', '🅰🅱 2v2', 'Two teams (seats 1+4 vs 2+3). First team home wins. Needs exactly 4 players.'],
-      ['survival', '💀 Survival', 'No lap goal — lose all HP and you are out. Last one standing wins.']];
+    var MODES = GAME_MODES;
     return html`<div class=${'cfg-body' + (ro ? ' read-only' : '')}>
       <div class="cfg-modes">
         <span class="cfg-label">Game mode</span>
@@ -488,6 +498,68 @@
               </div>`;
             })}
           </div>`)}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // A short, static "How to Play" guide for new players. Teaches the objective and the turn
+  // loop; points to the 📖 Almanac (Book) for the full plant/item/tile catalog. Reuses the
+  // Almanac's .overlay/.book shell. Shown once automatically on first visit, then on demand.
+  function HowToPlay(props) {
+    var TURN_STEPS = [
+      ['🎲', 'Roll', 'Roll the die to see how far you move.'],
+      ['👣', 'Move', 'Step that many tiles. At a 🔀 junction you choose which way to go.'],
+      ['✨', 'Land', 'The tile you stop on resolves — a gift, a hazard, a shop, and so on.'],
+      ['🌱', 'Act', 'Then build a plant-fort, fire a sniper, or use & buy support items.'],
+      ['↵', 'End turn', 'Pass to the next player.']
+    ];
+    var TILES = [
+      [KIND_ICON.gift, 'Gift', 'A boon — sun, a buff, or a free item.'],
+      [KIND_ICON.debuff, 'Hazard', 'A setback — a debuff or some damage.'],
+      [KIND_ICON.mixed, 'Mixed', 'A coin-flip: it draws a gift or a hazard.'],
+      [KIND_ICON.shop, 'Shop', 'Grab support items (more per stop once everyone has looped).'],
+      [KIND_ICON.meta, 'Meta', 'Stopping here fires a board-wide event.'],
+      ['🚩', 'Start & checkpoints', 'Touch every checkpoint, then the start line, to bank a lap.']
+    ];
+    return html`<div class="overlay" onClick=${props.onClose}>
+      <div class="book" onClick=${function (e) { e.stopPropagation(); }}>
+        <div class="book-head"><h2>❓ How to Play</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
+        <div class="book-body">
+          <p class="guide-lead">🌱 <strong>Garden Gauntlet</strong> — race your sprout around the board past rival plant-forts. Be the first to finish the required laps — or in Survival, the last one still standing.</p>
+
+          <h3>🔄 Your turn</h3>
+          <ol class="guide-steps">
+            ${TURN_STEPS.map(function (s, i) {
+              return html`<li key=${i}><span class="gs-ico">${s[0]}</span><span class="gs-txt"><strong>${s[1]}.</strong> ${s[2]}</span></li>`;
+            })}
+          </ol>
+
+          <h3>🧭 Tiles</h3>
+          <div class="guide-tiles">
+            ${TILES.map(function (t, i) {
+              return html`<div class="guide-tile" key=${i}><span class="gt-ico">${t[0]}</span><span class="gt-txt"><strong>${t[1]}</strong> — ${t[2]}</span></div>`;
+            })}
+          </div>
+
+          <h3>🌱 Build & fight</h3>
+          <ul class="guide-list">
+            <li>Spend ☀️ <strong>sun</strong> to plant forts on the plots beside the road. <strong>Sunflowers</strong> earn you sun every round — your economy.</li>
+            <li><strong>Attack plants</strong> fire on rivals who cross their range; <strong>nuts</strong> (walls) soak hits to shield neighbours; a <strong>Torchwood</strong> doubles the attack plants next to it.</li>
+            <li>Lose all your <strong>HP</strong> and you fall back to your last checkpoint restored — except in Survival, where it knocks you out for good.</li>
+          </ul>
+
+          <h3>🎒 Items</h3>
+          <p class="guide-p">Support items come from 🛒 shops and 🎁 gifts. You may use one "big" item per turn (cheap ones are unlimited). Warp swaps places with a rival, Berry heals, Antidote cures a debuff, Aegis wards off harm, and more.</p>
+
+          <h3>🏁 Modes</h3>
+          <div class="guide-modes">
+            ${GAME_MODES.map(function (m) {
+              return html`<div class="guide-mode" key=${m[0]}><strong>${m[1]}</strong><span>${m[2]}</span></div>`;
+            })}
+          </div>
+
+          <p class="guide-foot">Tip: open the 📖 <strong>Almanac</strong> any time for every plant, item, tile and effect in detail.</p>
         </div>
       </div>
     </div>`;
@@ -992,6 +1064,7 @@
     var _face = useState(1); var face = _face[0], setFace = _face[1];
     var _toast = useState(null); var toast = _toast[0], setToast = _toast[1];
     var _book = useState(false); var book = _book[0], setBook = _book[1];
+    var _guide = useState(false); var guide = _guide[0], setGuide = _guide[1];
     var _reveal = useState(null); var reveal = _reveal[0], setReveal = _reveal[1];
     var _confirm = useState(null); var confirm = _confirm[0], setConfirm = _confirm[1];
     var _hover = useState(null); var hover = _hover[0], setHover = _hover[1];
@@ -1290,6 +1363,7 @@
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (confirm) { if (e.key === 'Enter') { e.preventDefault(); confirmYes(); } else if (e.key === 'Escape') { e.preventDefault(); confirmNo(); } return; }
         if (book) { if (e.key === 'Escape') setBook(false); return; }
+        if (guide) { if (e.key === 'Escape') setGuide(false); return; }
         if (game.winner !== null) return;
         if (e.key === 'Escape') { if (ui.mode !== 'idle') { e.preventDefault(); resetUi(); } return; }
         if (online && game.current !== youId) return;   // not your turn online — no shortcuts
@@ -1303,7 +1377,7 @@
       }
       window.addEventListener('keydown', onKey);
       return function () { window.removeEventListener('keydown', onKey); };
-    }, [game, ui, confirm, book, rolling, phase]);
+    }, [game, ui, confirm, book, guide, rolling, phase]);
 
     // ---- action-phase tab model (Build / Items / Shovel / Snipe) ----
     var ownedGlobals = game.fortresses.filter(function (f) { return f.owner === game.current && E.fortDef(f.type).global; });
@@ -1359,7 +1433,10 @@
                 targetable=${(ui.mode === 'sniper' || ui.mode === 'item-player') && pl.id !== game.current && !mate && pl.alive !== false} onTarget=${onToken} />`;
             })}
           </div>
-          <button class="btn-ghost small" onClick=${function () { setBook(true); }}>📖 Almanac</button>
+          <div class="sidebar-refs">
+            <button class="btn-ghost small" onClick=${function () { setGuide(true); }}>❓ Guide</button>
+            <button class="btn-ghost small" onClick=${function () { setBook(true); }}>📖 Almanac</button>
+          </div>
           <label class="cfg-toggle mini" title="Only affects your device">
             <input type="checkbox" checked=${confirmActions} onChange=${toggleConfirm} />
             <span>Confirm actions</span>
@@ -1430,6 +1507,7 @@
         ${toast ? html`<div key=${toast.key} class=${'toast lk-' + toast.kind}>${toast.text}</div>` : null}
         ${reveal ? html`<${EventReveal} key=${reveal.key} event=${reveal} players=${game.players} />` : null}
         ${book ? html`<${Book} onClose=${function () { setBook(false); }} />` : null}
+        ${guide ? html`<${HowToPlay} onClose=${function () { setGuide(false); }} />` : null}
 
         ${game.winner !== null ? (function () {
           var champ = game.players[game.winner];
@@ -2191,10 +2269,13 @@
       { mode: 'maker', icon: '🛠', label: 'Map maker', blurb: 'Build & share your own boards.' }
     ];
     return html`<div class="setup home">
-      <button class="acc-chip" onClick=${function () { props.onPick('account'); }} title="Your account">
-        <span class="acc-avatar tiny" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span>
-        <span>${me.displayName || 'Account'}</span>
-      </button>
+      <div class="home-topbar">
+        <button class="acc-chip" onClick=${function () { props.onPick('account'); }} title="Your account">
+          <span class="acc-avatar tiny" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span>
+          <span>${me.displayName || 'Account'}</span>
+        </button>
+        <button class="acc-chip home-help" onClick=${props.onHelp} title="How to play">❓ How to play</button>
+      </div>
       <h1 class="title">🌱 Garden Gauntlet</h1>
       <p class="subtitle">Race your sprout through a gauntlet of rival plant-forts.</p>
       <div class="home-choices">
@@ -2219,10 +2300,17 @@
     var _auth = useState(0); var authTick = _auth[0], setAuthTick = _auth[1];   // bump to re-read login state
     // resume straight into the online flow if a live session token is saved (refresh mid-game)
     var _mode = useState(loadSession() ? 'online' : 'home'); var mode = _mode[0], setMode = _mode[1];   // home | local | online | account
+    var _guide = useState(false); var showGuide = _guide[0], setShowGuide = _guide[1];
     useEffect(function () {
       window.GGMaps.loadMaps().then(function () { setLoaded(true); })
         .catch(function (e) { setErr(String(e && e.message || e)); });
     }, []);
+    // First visit ever: pop the How-to-Play guide once (only after maps load & the player is
+    // logged in, so it doesn't fight the boot/auth screens). Reopenable from the ❓ buttons.
+    useEffect(function () {
+      if (loaded && loadAuth() && !loadSeenGuide()) setShowGuide(true);
+    }, [loaded, authTick]);
+    function closeGuide() { saveSeenGuide(); setShowGuide(false); }
     function start(mapId, players, laps, overrides) {
       var ps = players;
       // Randomize turn order if enabled — each player keeps their name/colour/avatar, only the
@@ -2271,7 +2359,10 @@
       if (!game) return html`<${Setup} onStart=${start} onBack=${function () { setMode('home'); }} />`;
       return html`<${Game} initial=${game} onQuit=${function () { setGame(null); }} />`;
     }
-    return html`<${HomeMenu} onPick=${function (m) { setMode(m); }} />`;
+    return html`<${React.Fragment}>
+      <${HomeMenu} onPick=${function (m) { setMode(m); }} onHelp=${function () { setShowGuide(true); }} />
+      ${showGuide ? html`<${HowToPlay} onClose=${closeGuide} />` : null}
+    <//>`;
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);

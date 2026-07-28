@@ -915,6 +915,32 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .45; curs
   border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; font-weight: 600; color: var(--ink);
   box-shadow: var(--shadow); transition: border-color .15s, transform .08s ease; }
 .acc-chip:hover { border-color: var(--primary); transform: translateY(-1px); }
+.home-topbar { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 8px; }
+.home-topbar .acc-chip { position: static; }
+.home-help { font-weight: 700; }
+
+/* in-game reference buttons (How to play + Almanac) */
+.sidebar-refs { display: flex; gap: 6px; }
+.sidebar-refs .btn-ghost.small { flex: 1; }
+
+/* ---- How to Play guide (reuses the .overlay/.book shell) ---- */
+.guide-lead { font-size: 14px; line-height: 1.5; color: #55604a; margin-bottom: 4px; }
+.guide-steps { list-style: none; display: grid; gap: 8px; margin: 4px 0 0; padding: 0; }
+.guide-steps li { display: flex; align-items: flex-start; gap: 10px; }
+.gs-ico { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.gs-txt { font-size: 13px; line-height: 1.4; color: #55604a; }
+.guide-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.guide-tile { display: flex; align-items: flex-start; gap: 8px; background: #fff; border: 1px solid #e8e2d2; border-radius: 10px; padding: 7px 10px; }
+.gt-ico { font-size: 18px; flex: none; }
+.gt-txt { font-size: 12.5px; line-height: 1.35; color: #55604a; }
+.guide-list, .guide-p { font-size: 13px; line-height: 1.5; color: #55604a; }
+.guide-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.guide-p { margin: 4px 0 0; }
+.guide-modes { display: grid; gap: 6px; }
+.guide-mode { background: #fff; border: 1px solid #e8e2d2; border-left: 4px solid var(--primary); border-radius: 10px; padding: 7px 12px; }
+.guide-mode strong { display: block; font-size: 13.5px; }
+.guide-mode span { font-size: 12.5px; color: #6b7560; }
+.guide-foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #e6e0cf; font-size: 12.5px; color: #6b7560; }
 
 /* ---- mobile: non-gameplay screens (menus/auth/account/online/lobby/spectate/setup) ---- */
 @media (max-width: 560px) {
@@ -922,6 +948,7 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .45; curs
   .title { font-size: 30px; }
   .home { padding-top: 52px; }                 /* room for the account chip above the title */
   .acc-chip { position: static; align-self: flex-end; margin-bottom: -8px; }
+  .home-topbar { position: static; align-self: flex-end; margin-bottom: -8px; flex-wrap: wrap; justify-content: flex-end; }
   .home-choices { grid-template-columns: 1fr; gap: var(--sp-3); }
   .online-forms { flex-direction: column; }
   .online-forms .op-panel { flex-basis: auto; }

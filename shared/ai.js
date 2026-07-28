@@ -380,7 +380,7 @@
   // effects that stop us MOVING come first; then the ones that bleed us; cosmetic ones last.
   // Unlucky sits high: doubling every hazard draw compounds into knockbacks and wipes,
   // which cost far more ground than a single lingering poison.
-  var CURE_PRIORITY = ['root', 'slow', 'unlucky', 'detour', 'poison', 'curse', 'vulnerable', 'nosniper', 'buildlock', 'disable'];
+  var CURE_PRIORITY = ['root', 'slow', 'unlucky', 'poison', 'curse', 'vulnerable', 'nosniper', 'buildlock', 'detour', 'disable'];
   function worstEffect(p) {
     var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
     if (!bad.length) return null;
@@ -725,6 +725,7 @@
   // simply replant it, so Chard Guard's huge knockback is worth its 3 shots.
   var RICH_INCOME = 175;
   var WALLNUT_PROTECT_MIN = 300;   // plants worth at least this get a Wall-nut minder
+  var TORCH_MIN_GAIN = 40;         // peak own-gun damage a Torchwood must double to be worth 175 sun
 
   function racingValue(def, dmgMult, rich) {
     var maxHp = (D.CONFIG && D.CONFIG.maxHp) || MAX_HP;
@@ -1017,9 +1018,11 @@
               score += w * (1 + IMMINENT_WEIGHT * (incoming[id] || 0));
             });
           }
-          // Nudge guns into batteries so a single Torchwood can double several at once.
+          // Nudge guns into batteries so a single Torchwood can double several at once, and
+          // pull them next to a torch we already own so the battery forms AROUND it.
           if (def2.category === 'attack' && def2.damage) {
-            score *= 1 + 0.18 * friendlyGunsAdjacent(s, p, plot.x, plot.y);
+            score *= 1 + 0.18 * friendlyGunsAdjacent(s, p, plot.x, plot.y) +
+              (torchAdjacent(s, p, plot.x, plot.y) ? 0.3 : 0);
           }
           if (score > spotScore) { spotScore = score; spotBest = { plotId: plot.id, typeId: def2.id, facing: fc }; }
         });
@@ -1028,37 +1031,36 @@
       if (spotBest && spotScore > 0.15) { best = spotBest; bestScore = spotScore * racingValue(def2, 1, rich); }
     }
 
-    // A Torchwood doubles the damage of every friendly attacker beside it — the cheapest
-    // damage multiplier in the game. Scoring it purely on plants ALREADY next to it never
-    // fires, because guns get placed on traffic and end up scattered. So plant the torch
-    // FIRST, on busy ground: from then on the 2x bonus above pulls new guns around it and
-    // a battery forms by itself.
+    // A Torchwood doubles the damage of every friendly attacker beside it — but ONLY ours, so
+    // it is only ever worth building next to our OWN gun cluster. torchGain sums the peak
+    // damage of our not-yet-boosted attackers adjacent to a plot (0 on enemy/empty ground), so
+    // scoring on it can never plant a torch amid rival forts. Require a real cluster
+    // (>= TORCH_MIN_GAIN) so we don't burn 175 sun to buff a single cheap gun; the gun nudge
+    // above then grows the battery around it. Competes with the gun/eco pick by score.
     var torchDef = options.filter(function (d) { return d.id === 'torch'; })[0];
-    var haveTorch = s.fortresses.some(function (f) { return f.owner === p.id && f.type === 'torch'; });
-    var myGuns = mineForts.filter(function (f) {
-      var fd = E.fortDef(f.type); return fd.category === 'attack' && fd.damage;
-    }).length;
     if (torchDef) {
-      var tCost = E.fortressCost(s, p.id, 'torch');
-      if (!haveTorch && myGuns >= 2) {
-        // seed one: pick the spot whose neighbourhood sees the most traffic
-        var seedBest = null, seedScore = 0;
-        candidates.forEach(function (plot) {
-          var near = 0;
-          byIdKeys(traffic).forEach(function (id) {
-            var t = byId[id]; if (!t) return;
-            if (Math.max(Math.abs(t.x - plot.x), Math.abs(t.y - plot.y)) <= 2) near += traffic[id];
-          });
-          near += torchGain(s, p, plot) * 0.05;
-          if (near > seedScore) { seedScore = near; seedBest = plot; }
-        });
-        if (seedBest) return { type: 'build', plotId: seedBest.id, typeId: 'torch', facing: 'N' };
-      }
       candidates.forEach(function (plot) {
-        var gain = torchGain(s, p, plot);
-        if (gain <= 0) return;
-        var score = gain / maxHp * 8;   // same damage scale the gun scoring uses
-        if (score > bestScore) { bestScore = score; best = { plotId: plot.id, typeId: 'torch', facing: 'N' }; }
+        if (torchGain(s, p, plot) < TORCH_MIN_GAIN) return;   // must double a real OWN cluster
+        // Value it in the SAME currency as a gun: for every not-yet-boosted attacker beside
+        // this plot, the torch adds another full damage layer over the tiles that gun already
+        // covers, weighted by rival traffic. Summed over the cluster, so doubling three guns
+        // beats building a fourth — while a lone gun on quiet ground stays below the gun pick.
+        var val = 0;
+        s.fortresses.forEach(function (f) {
+          if (isEnemyFort(s, p, f)) return;
+          var fd = E.fortDef(f.type);
+          if (fd.category !== 'attack' || !fd.damage) return;
+          if (Math.max(Math.abs(f.x - plot.x), Math.abs(f.y - plot.y)) > 1) return;
+          if (torchAdjacent(s, p, f.x, f.y)) return;          // already doubled
+          var sp = 0;
+          E.previewCoverage(s, { x: f.x, y: f.y }, fd.id, f.facing, p.id).forEach(function (id) {
+            var t = byId[id]; if (!t) return;
+            var lose = Math.min(2.0, Math.max(0.35, (setback[id] || 1) / 14));
+            sp += (traffic[id] || 0.15) * lose;
+          });
+          val += sp * racingValue(fd, 1, rich) * 0.6;          // doubling ~0.6 of a fresh same gun
+        });
+        if (val > bestScore) { bestScore = val; best = { plotId: plot.id, typeId: 'torch', facing: 'N' }; }
       });
     }
     if (!best || bestScore <= 0) return null;
