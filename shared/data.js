@@ -21,6 +21,7 @@
     startItems: { antidote: 1, heal: 1 }, // support items every player starts with, e.g. { heal: 1, antidote: 1 }
     defaultTargetLaps: 2, // laps needed to win (also selectable on the setup screen)
     randomOrder: false,   // shuffle the turn order when the game starts (else seats play in order)
+    gameMode: 'race',     // 'race' (FFA, first to targetLaps) | '2v2' (teams 1+4 vs 2+3) | 'survival' (last alive wins)
     tileSize: 64,         // px per grid cell in the board UI
     plotReach: 3,         // non-road cells within this Chebyshev distance of a road are buildable
     // ----- Shovel: dig up your OWN plants for a partial gold refund -----
@@ -189,7 +190,7 @@
     poison: { name: 'Poisoned', icon: '☠️', good: false, desc: 'Loses HP each upkeep.' },
     vulnerable: { name: 'Vulnerable', icon: '💔', good: false, desc: 'Takes extra damage.' },
     disable: { name: 'Jammed', icon: '🚫', good: false, desc: 'A fortress is offline.' },
-    nosniper: { name: 'Fogged', icon: '🌫️', good: false, desc: 'Cannot fire snipers.' },
+    nosniper: { name: 'Fogged', icon: '🌫️', good: false, desc: 'Cannot fire snipers or Seeker Rockets.' },
     // persist + forkBased: measured in FORKS, not turns — `power` is how many forks it still
     // forces, so the effect chip shows a fork count, and it never expires by time.
     detour: { name: 'Detour', icon: '🔀', good: false, persist: true, forkBased: true, desc: 'Your next fork is chosen for you at random.' },

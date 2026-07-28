@@ -151,6 +151,8 @@ RoomManager.prototype.handle = function (ws, msg) {
     case 'spectate': return this.spectate(ws, msg);
     case 'unspectate': this.stopSpectating(ws); return true;
     case 'leave': return this.leave(ws);
+    case 'kick': return this.kick(ws, msg);
+    case 'reorder': return this.reorder(ws, msg);
     default: return false;      // not ours — let the caller reply not_implemented
   }
 };
@@ -447,11 +449,16 @@ RoomManager.prototype.start = function (ws, msg) {
   var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
   if (!humansReady) { protocol.error(ws, 'not_ready', 'all human players must be ready'); return true; }
 
+  // 2v2 needs exactly four players (two per team) and plays in fixed slot order — the 1+4 vs
+  // 2+3 pairing IS the fairness mechanism, so a shuffle would break the teams.
+  var mode = (room.config && room.config.gameMode) || 'race';
+  if (mode === '2v2' && active.length !== 4) { protocol.error(ws, 'need_four', '2v2 needs exactly 4 players'); return true; }
+
   // Turn order: seats play in slot order unless randomOrder is on, in which case we shuffle a COPY
   // and assign playerId from the shuffled position — so seat.playerId still matches engine
   // player.id (index in playerConfigs) and every seat<->player lookup stays correct.
   var order = active.slice();
-  if (room.config && room.config.randomOrder && order.length > 1) {
+  if (mode !== '2v2' && room.config && room.config.randomOrder && order.length > 1) {
     for (var k = order.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)); var tmp = order[k]; order[k] = order[r]; order[r] = tmp; }
   }
   // Build engine playerConfigs from the (possibly shuffled) seats; remember slot<->playerId.
@@ -627,6 +634,62 @@ RoomManager.prototype.leave = function (ws) {
   var room = this.roomOf(ws);
   if (!room) return true;
   this.detach(ws, room);
+  return true;
+};
+
+// Host removes a human player from the lobby (only before the game starts). The kicked player's
+// seat is freed exactly as if they had left; their client is told 'kicked' so it returns to the
+// menu. AI seats are removed with lobby_set (Remove), not this.
+RoomManager.prototype.kick = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can remove players'); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'not_in_lobby', 'you can only remove players before the game starts'); return true; }
+  var t = room.seats[msg.targetSlot];
+  if (!t) { protocol.error(ws, 'bad_seat', 'no such seat'); return true; }
+  if (t.kind !== 'human') { protocol.error(ws, 'not_kickable', 'only human players can be removed'); return true; }
+  if (t.connId === ws.connId) { protocol.error(ws, 'cannot_kick_self', 'you cannot remove yourself'); return true; }
+
+  var targetWs = t.connId != null ? room.conns.get(t.connId) : null;
+  if (targetWs) {
+    protocol.error(targetWs, 'kicked', 'the host removed you from the room');
+    this.detach(targetWs, room);      // frees the lobby seat, drops the conn, clears their room, broadcasts
+  } else {                            // no live socket on the seat — just free it in place
+    var pal = this.paletteSeat(t.slot);
+    t.kind = 'open'; t.ready = false; t.userId = null; t.resumeToken = null; t.connId = null;
+    t.name = pal.name; t.color = pal.color; t.accent = pal.accent; t.avatar = pal.avatar;
+    this.touch(room); this.broadcastRoom(room);
+  }
+  return true;
+};
+
+// Host reorders the lobby by swapping the OCCUPANTS of two slots. Turn order (and 2v2 teams)
+// follow slot order, so this lets the host arrange who plays when / who is on which team. The
+// slot's PALETTE (colour/accent) stays with the slot — a player takes on the colour of wherever
+// they land; a human keeps their account name/avatar, a non-human seat re-adopts its slot palette.
+RoomManager.prototype.reorder = function (ws, msg) {
+  var room = this.roomOf(ws);
+  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
+  if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can reorder players'); return true; }
+  if (room.status !== 'lobby') { protocol.error(ws, 'not_in_lobby', 'you can only reorder before the game starts'); return true; }
+  var a = msg.fromSlot, b = msg.toSlot;
+  if (typeof a !== 'number' || typeof b !== 'number' || a === b || !room.seats[a] || !room.seats[b]) {
+    protocol.error(ws, 'bad_seat', 'no such seat'); return true;
+  }
+  var A = room.seats[a], B = room.seats[b];
+  // Move the occupant identity between slots; colour/accent are NOT in this list, so they stay
+  // pinned to the slot. playerId is null in the lobby, so it's a no-op to leave it be.
+  var OCC = ['kind', 'ready', 'connId', 'userId', 'resumeToken', 'aiLevel', 'name', 'avatar'];
+  OCC.forEach(function (k) { var tmp = A[k]; A[k] = B[k]; B[k] = tmp; });
+  // A non-human seat shows its slot's palette name/avatar (the swapped values were the other
+  // slot's palette / a human's account identity — reset them to this slot's palette).
+  var self = this;
+  [A, B].forEach(function (seat) {
+    if (seat.kind !== 'human') { var pal = self.paletteSeat(seat.slot); seat.name = pal.name; seat.avatar = pal.avatar; }
+    if (seat.connId != null) { var c = room.conns.get(seat.connId); if (c) c.slot = seat.slot; }   // keep ws.slot in sync
+  });
+  this.touch(room);
+  this.broadcastRoom(room);
   return true;
 };
 

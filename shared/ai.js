@@ -114,14 +114,19 @@
     s.fortresses.forEach(function (f) { taken[f.plotId] = true; });
     return s.map.plots.filter(function (pl) { return !taken[pl.id]; });
   }
+  // Teammates in 2v2 are never foes; eliminated players (survival) are no longer targets.
+  function sameTeam(s, a, b) { return s.gameMode === '2v2' && a.team != null && a.team === b.team; }
+  function isFoe(s, p, x) { return x.id !== p.id && x.alive !== false && !sameTeam(s, p, x); }
   function opponents(s, p) {
-    return s.players.filter(function (x) { return x.id !== p.id; });
+    return s.players.filter(function (x) { return isFoe(s, p, x); });
   }
   // The current leader among a player's rivals (engine's own standings order).
   function leaderAmongRivals(s, p) {
-    var ranked = E.rankPlayers(s).filter(function (x) { return x.id !== p.id; });
+    var ranked = E.rankPlayers(s).filter(function (x) { return isFoe(s, p, x); });
     return ranked.length ? s.players[ranked[0].id] : null;
   }
+  // Is a fortress an enemy's (not ours, not a teammate's)? Drives threat maps + rocket targets.
+  function isEnemyFort(s, p, f) { return f.owner !== p.id && !sameTeam(s, p, s.players[f.owner]); }
 
   // ---- threat map: how many live enemy guns cover each tile -------------------
   // Built from the SAME coverage routine the engine fires with, by asking for each
@@ -129,7 +134,7 @@
   function enemyDanger(s, p) {
     var danger = {};
     s.fortresses.forEach(function (f) {
-      if (f.owner === p.id) return;
+      if (!isEnemyFort(s, p, f)) return;   // our own and teammates' guns are no threat
       var def = E.fortDef(f.type);
       if (def.global || def.category === 'economy' || def.category === 'buff' ||
           def.category === 'wall' || def.category === 'decoy') return;
@@ -334,7 +339,7 @@
   function randomItemTarget(s, p, it) {
     if (it.target === 'player') { var f = pick(opponents(s, p)); return f ? { playerId: f.id } : null; }
     if (it.target === 'fortress') {
-      var enemy = s.fortresses.filter(function (x) { return x.owner !== p.id; });
+      var enemy = s.fortresses.filter(function (x) { return isEnemyFort(s, p, x); });
       var t = pick(enemy); return t ? { fortressId: t.id } : null;
     }
     if (it.target === 'cell') { var c = pick(s.map.plots); return c ? { x: c.x, y: c.y } : null; }
@@ -460,7 +465,7 @@
     var legal = validMineCells(s);
     var seen = {}, best = null, bestNet = MINE_MIN_VALUE;
     s.fortresses.forEach(function (f) {
-      if (f.owner === p.id) return;
+      if (!isEnemyFort(s, p, f)) return;
       for (var dx = -r; dx <= r; dx++) for (var dy = -r; dy <= r; dy++) {
         var cx = f.x + dx, cy = f.y + dy, key = cx + ',' + cy;
         if (seen[key]) continue;
@@ -525,8 +530,8 @@
       var spot = bestMineSpot(s, p);
       if (spot) return { type: 'useItem', itemId: 'mine', target: { x: spot.x, y: spot.y } };
     }
-    if (canUnspam('rocket') && held(p, 'rocket')) {           // kill the priciest enemy plant
-      var enemyForts = s.fortresses.filter(function (f) { return f.owner !== p.id; });
+    if (canUnspam('rocket') && held(p, 'rocket') && !E.hasEffect(p, 'nosniper')) {  // fog blinds rockets too
+      var enemyForts = s.fortresses.filter(function (f) { return isEnemyFort(s, p, f); });
       if (enemyForts.length) {
         // What the rocket actually removes: a minding nut steps in front, and a tough nut
         // just soaks it. Score the plant we truly destroy, so a Tall-nut'd corner does not
@@ -675,7 +680,7 @@
     if (id === 'rocket') {
       return s.fortresses.some(function (f) {
         // worth a rocket only if the rocket actually gets through — see rocketGain
-        return f.owner !== p.id && rocketGain(s, p, f) >= 200;
+        return isEnemyFort(s, p, f) && rocketGain(s, p, f) >= 200;
       });
     }
     if (id === 'mine') return !!bestMineSpot(s, p);             // only with a cluster to erase
@@ -815,6 +820,8 @@
 
   function affordableTypes(s, p) {
     return D.FORTRESSES.filter(function (def) {
+      // Survival bans Thyme Warp (resetAll) and Chomper (instakill) — never propose them there.
+      if (s.gameMode === 'survival' && (def.resetAll || def.instakill)) return false;
       return E.rechargeLeft(p, def.id) === 0 && p.gold >= E.fortressCost(s, p.id, def.id);
     });
   }
@@ -850,7 +857,7 @@
     // Thyme Warp drags EVERYONE back to their own last checkpoint, so it is worth its 150
     // only when a rival who is ahead of us loses meaningfully more ground than we do — it
     // is a catch-up button, and planting it while leading throws away our own lead.
-    var thymeDef = options.filter(function (d) { return d.resetAll; })[0];
+    var thymeDef = s.gameMode === 'survival' ? null : options.filter(function (d) { return d.resetAll; })[0];
     if (thymeDef && thymeGain(s, p) >= THYME_MIN_GAIN) {
       var tspot = open[0];
       if (tspot) return { type: 'build', plotId: tspot.id, typeId: thymeDef.id, facing: 'N' };
@@ -1037,11 +1044,205 @@
     return a.slice(0, n);
   }
 
+  // ================= SURVIVAL — a separate combat brain (Hard only) =================
+  // Survival inverts the win condition: no lap goal, a wipe is PERMANENT, last alive wins.
+  // The foundation is still economy-first (sun funds the board and the items that keep us
+  // alive), but the objectives (kill / survive vs lap progress) and the item/build order are
+  // different enough to warrant their own decision path. Race + 2v2 never enter here.
+  var SV_ITEM_STOCK = 5;         // Berry + Antidote to stockpile before placing attack plants
+  var SV_HEAVY_DMG = 60;         // a single move costing this much HP is worth a reroll
+  var SV_HP_DRAIN = ['poison', 'vulnerable'];   // debuffs that bleed us — cured on sight
+
+  function lowestHpFoe(s, p) {
+    var foes = opponents(s, p);   // already excludes self, teammates, and the eliminated
+    if (!foes.length) return null;
+    return foes.slice().sort(function (a, b) { return a.hp - b.hp; })[0];
+  }
+
+  // Never roll into death, and avoid heavy chip — a wipe here can't be undone.
+  function svRolled(s, p) {
+    if (s.chosenRoll || p.rerolls <= 0) return { type: 'move' };
+    var sim = clone(s), guard = 0;
+    sim = E.commitMove(sim);
+    while ((sim.phase === 'move' || sim.phase === 'fork') && guard++ < 300) {
+      sim = E.advanceMove(sim, sim.phase === 'fork' ? sim.pending.forkOptions[0] : null);
+    }
+    var after = sim.players[p.id];
+    if (!after) return { type: 'move' };
+    if (after.alive === false || after.hp <= 0) return { type: 'reroll' };   // lethal — never take it
+    if (p.hp - after.hp >= SV_HEAVY_DMG) return { type: 'reroll' };          // heavy chip — avoid
+    return { type: 'move' };
+  }
+
+  // Banana Launcher (the un-dodgeable global gun) finishes the weakest foe first.
+  function svSniper(s, p) {
+    if (E.hasEffect(p, 'nosniper')) return null;
+    var ready = s.fortresses.filter(function (f) {
+      return f.owner === p.id && E.fortDef(f.type).global && f.cooldownLeft === 0 && f.disabledTurns === 0;
+    });
+    if (!ready.length) return null;
+    var foe = lowestHpFoe(s, p);
+    return foe ? { type: 'fireSniper', fortressId: ready[0].id, targetPlayerId: foe.id } : null;
+  }
+
+  function svItem(s, p) {
+    // Antidote clears any HP-draining debuff (Poison / Vulnerable) the instant it lands —
+    // both are cheap staples (spammable), so this never competes for the one-per-turn slot.
+    if (held(p, 'antidote')) {
+      var drain = p.effects.filter(function (e) { return SV_HP_DRAIN.indexOf(e.effect) >= 0; });
+      if (drain.length) {
+        drain.sort(function (a, b) { return SV_HP_DRAIN.indexOf(a.effect) - SV_HP_DRAIN.indexOf(b.effect); });
+        return { type: 'useItem', itemId: 'antidote', target: { effect: drain[0].effect } };
+      }
+    }
+    // Berry the moment a full heal (60) would not be wasted.
+    if (held(p, 'heal') && p.hp <= p.maxHp - 60) return { type: 'useItem', itemId: 'heal', target: null };
+    // Mine and Rocket keep their RACE algorithms — Rocket does no player damage and the Mine
+    // is a plant-killer with a dodgeable fuse, so both stay aimed at plants (unspammable slot).
+    if (!p.usedItemThisTurn) {
+      if (held(p, 'mine')) { var spot = bestMineSpot(s, p); if (spot) return { type: 'useItem', itemId: 'mine', target: { x: spot.x, y: spot.y } }; }
+      if (held(p, 'rocket') && !E.hasEffect(p, 'nosniper')) {   // fog blinds rockets too
+        var ef = s.fortresses.filter(function (f) { return isEnemyFort(s, p, f); });
+        if (ef.length) { ef.sort(function (a, b) { return rocketGain(s, p, b) - rocketGain(s, p, a); });
+          if (rocketGain(s, p, ef[0]) > 0) return { type: 'useItem', itemId: 'rocket', target: { fortressId: ef[0].id } }; }
+      }
+    }
+    if (held(p, 'blindbox')) return { type: 'useItem', itemId: 'blindbox', target: null };
+    return null;
+  }
+
+  function svShop(s, p) {
+    var reserve = 60;
+    if (!p.shopOwned) {
+      if (incomeOf(s, p) <= SHOP_INCOME_MIN) return null;
+      return (p.gold >= s.config.shopUnlockCost + reserve) ? { type: 'buyShop' } : null;
+    }
+    // Priority: stockpile Berry + Antidote to SV_ITEM_STOCK on every restock — surviving is
+    // the whole game, and Warp is NEVER bought in survival.
+    var prio = ['antidote', 'heal'];
+    for (var i = 0; i < prio.length; i++) {
+      var id = prio[i], def = itemDefById(id);
+      if (def && held(p, id) < SV_ITEM_STOCK && E.shopStockOf(p, id) > 0 && p.gold >= def.cost + reserve) {
+        return { type: 'buyItem', itemId: id };
+      }
+    }
+    // Then the on-demand plant-killers (Mine / Rocket), one held at a time — but only once the
+    // survival stockpile is safely underway, so it never steals sun from Berry/Antidote.
+    var stocked = held(p, 'heal') >= SV_ITEM_STOCK && held(p, 'antidote') >= SV_ITEM_STOCK;
+    if (stocked) {
+      var best = null, bestScore = 0;
+      D.SUPPORT_ITEMS.forEach(function (it) {
+        if (['swap', 'antidote', 'heal', 'gamble', 'blindbox'].indexOf(it.id) >= 0) return;  // never warp; staples handled above
+        if (E.shopStockOf(p, it.id) <= 0 || p.gold < it.cost + reserve || held(p, it.id) >= 1) return;
+        if (!needsNow(s, p, it.id, false)) return;
+        var score = (ITEM_VALUE[it.id] || 1) / it.cost * 1000;
+        if (score > bestScore) { bestScore = score; best = it.id; }
+      });
+      if (best) return { type: 'buyItem', itemId: best };
+    }
+    return null;
+  }
+
+  function svBuild(s, p) {
+    if (E.hasEffect(p, 'buildlock')) return null;
+    var open = freePlots(s); if (!open.length) return null;
+    var options = affordableTypes(s, p); if (!options.length) return null;  // already excludes Thyme + Chomper
+    var mineForts = s.fortresses.filter(function (f) { return f.owner === p.id; });
+
+    // 1. ECONOMY FIRST — sun is the strongest thing in the game. Build the best income plant
+    //    whenever one is off cooldown and affordable; guns wait for the sun to recharge.
+    var ecoOptions = options.filter(function (d) { return d.income; });
+    if (ecoOptions.length) {
+      var eco = ecoOptions.sort(function (a, b) { return b.income - a.income; })[0];
+      var espot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      if (espot) return { type: 'build', plotId: espot.id, typeId: eco.id, facing: 'N' };
+    }
+
+    // 2. Protect the economy: the instant a foe is holding a Mine or Rocket, wall the most
+    //    valuable income plant we own that has no live minder yet.
+    var enemyHasBomb = opponents(s, p).some(function (o) { return held(o, 'mine') > 0 || held(o, 'rocket') > 0; });
+    if (enemyHasBomb) {
+      var wallDefs = options.filter(function (d) { return d.category === 'wall' && d.protectRadius; });
+      var exposed = mineForts.filter(function (f) { return (E.fortDef(f.type).income || 0) > 0 && !wallnutCovers(s, p, f); });
+      if (wallDefs.length && exposed.length) {
+        var nutBest = null, nutScore = 0, nutType = null;
+        wallDefs.forEach(function (wd) {
+          open.forEach(function (pl) {
+            var v = 0;
+            exposed.forEach(function (f) {
+              if (Math.max(Math.abs(f.x - pl.x), Math.abs(f.y - pl.y)) <= wd.protectRadius) {
+                if (wd.shieldAll) v += paidValue(f); else if (paidValue(f) > v) v = paidValue(f);
+              }
+            });
+            v -= wd.cost;
+            if (v > nutScore) { nutScore = v; nutBest = pl; nutType = wd.id; }
+          });
+        });
+        if (nutBest) return { type: 'build', plotId: nutBest.id, typeId: nutType, facing: 'N' };
+      }
+    }
+
+    // 3. Keep one Banana Launcher up — always the top-ranked gun (un-dodgeable, hits anyone,
+    //    and svSniper aims it at the weakest foe). Not gated behind the item stockpile.
+    var globalDef = options.filter(function (d) { return d.global; })[0];
+    var haveGlobal = mineForts.some(function (f) { return E.fortDef(f.type).global; });
+    if (globalDef && !haveGlobal) {
+      var gspot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
+    }
+
+    // 4. Other attack plants ONLY after banking 5 Berry + 5 Antidote. Ranked by damage per
+    //    round and sited to cover the lowest-HP foe's path (so the chip lands on the target
+    //    closest to elimination).
+    var stocked = held(p, 'heal') >= SV_ITEM_STOCK && held(p, 'antidote') >= SV_ITEM_STOCK;
+    if (!stocked) return null;                     // still stockpiling — save sun / keep building eco
+    var foe = lowestHpFoe(s, p);
+    if (!foe) return null;
+    var dpr = function (d) { return (d.damage || 0) / (d.cooldown || 1); };
+    var guns = options.filter(function (d) {
+      return !d.global && (d.category === 'attack' || d.category === 'trap' || d.category === 'leech');
+    }).sort(function (a, b) { return dpr(b) - dpr(a); });
+    if (!guns.length) return null;
+    var byId = tileById(s);
+    var foePath = lookahead(s, byId, foe.tile, 10);               // where the weakest foe is headed
+    var pathSet = {}; foePath.forEach(function (id) { pathSet[id] = true; });
+    var candidates = open.filter(function (pl) { return nearRoad(s, byId, pl); });
+    if (!candidates.length) candidates = open;
+    if (candidates.length > 70) candidates = shuffleSample(candidates, 70);
+    for (var gi = 0; gi < guns.length; gi++) {
+      var gun = guns[gi];
+      var facings = gun.directional ? D.FACING_ORDER : ['N'];
+      var spotBest = null, spotScore = 0;
+      candidates.forEach(function (plot) {
+        facings.forEach(function (fc) {
+          var cover = 0;
+          E.previewCoverage(s, plot, gun.id, fc, p.id).forEach(function (id) { if (pathSet[id]) cover += 1; });
+          if (cover > spotScore) { spotScore = cover; spotBest = { plotId: plot.id, typeId: gun.id, facing: fc }; }
+        });
+      });
+      if (spotBest && spotScore > 0) return { type: 'build', plotId: spotBest.plotId, typeId: spotBest.typeId, facing: spotBest.facing };
+    }
+    return null;
+  }
+
+  function decideSurvival(s, p) {
+    if (s.phase === 'roll') return decidePreroll(s, p, 'hard');   // Aegis/Gamble, danger-aware
+    if (s.phase === 'rolled') return svRolled(s, p);              // never roll into death
+    if (s.phase === 'fork') return decideFork(s, p, 'hard');      // steer toward the safest branch
+    if (s.phase !== 'action') return { type: 'endTurn' };         // 'move' self-paces
+    var a = svSniper(s, p); if (a) return a;
+    a = svItem(s, p); if (a) return a;
+    a = svShop(s, p); if (a) return a;
+    a = svBuild(s, p); if (a) return a;
+    return { type: 'endTurn' };
+  }
+
   // ---------------- top level ----------------
   function decide(s) {
     var p = s.players[s.current];
     var lvl = (p.aiLevel === 'hard') ? 'hard' : 'easy';
     if (s.winner !== null || s.phase === 'gameover') return { type: 'endTurn' };
+    if (s.gameMode === 'survival' && lvl === 'hard') return decideSurvival(s, p);
     if (s.phase === 'roll') return decidePreroll(s, p, lvl);
     if (s.phase === 'rolled') return decideRolled(s, p, lvl);
     if (s.phase === 'fork') return decideFork(s, p, lvl);

@@ -71,6 +71,8 @@
   GGNet.prototype.spectate = function (opts) { this.send(Object.assign({ t: 'spectate' }, opts)); };
   GGNet.prototype.unspectate = function () { this.send({ t: 'unspectate' }); };
   GGNet.prototype.leave = function () { this.send({ t: 'leave' }); };
+  GGNet.prototype.kick = function (opts) { this.send(Object.assign({ t: 'kick' }, opts)); };
+  GGNet.prototype.reorder = function (opts) { this.send(Object.assign({ t: 'reorder' }, opts)); };
   GGNet.prototype.close = function () { if (this.ws) { try { this.ws.close(); } catch (e) {} } };
 
   root.GGNet = GGNet;

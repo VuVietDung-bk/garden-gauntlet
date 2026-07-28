@@ -65,6 +65,20 @@
   }
   function cur(s) { return s.players[s.current]; }
   function player(s, id) { return s.players[id]; }
+  // Two players are teammates only in 2v2 (never in race/survival). Used to gate friendly fire.
+  function sameTeam(s, a, b) { return s.gameMode === '2v2' && a.team != null && a.team === b.team; }
+  // Central win declaration. In 2v2 the finisher's TEAM wins (winnerTeam drives the overlay);
+  // in race/survival winnerTeam stays null. Idempotent — the first winner sticks.
+  function declareWinner(s, p) {
+    if (s.winner !== null) return;
+    s.winner = p.id;
+    s.winnerTeam = (s.gameMode === '2v2') ? p.team : null;
+    s.phase = 'gameover';
+  }
+  // Has player p met the lap goal? Survival has no lap goal — you win by outlasting everyone.
+  function checkLapWin(s, p) { return s.gameMode !== 'survival' && p.laps >= s.targetLaps; }
+  // Winner label for logs: the team in 2v2, otherwise the player.
+  function winLogName(s, p) { return (s.gameMode === '2v2' && p.team != null) ? ('Team ' + (p.team === 0 ? 'A' : 'B')) : p.name; }
   function tilesIndex(map) { var idx = {}; map.tiles.forEach(function (t) { idx[t.id] = t; }); return idx; }
 
   // ---------- effects ----------
@@ -257,9 +271,9 @@
   function creditWarpToStart(s, pl) {
     pl.laps += 1; pl.cpVisited = {}; pl.lastCheckpoint = s.map.start;
     log(s, pl.name + ' is warped onto the start line, completing lap ' + pl.laps + '!', 'lap');
-    if (pl.laps >= s.targetLaps && s.winner === null) {
-      s.winner = pl.id; s.phase = 'gameover';
-      log(s, '🏆 ' + pl.name + ' wins the Garden Gauntlet!', 'lap');
+    if (checkLapWin(s, pl) && s.winner === null) {
+      declareWinner(s, pl);
+      log(s, '🏆 ' + winLogName(s, pl) + ' wins the Garden Gauntlet!', 'lap');
     }
   }
   // A forward teleport (gift / meta event) still CROSSES the start line, so it completes a
@@ -314,7 +328,7 @@
     var vt = tilesIndex(s.map)[victim.tile], toRemove = [];
     for (var i = 0; i < s.fortresses.length; i++) {
       var f = s.fortresses[i], def = fortDef(f.type);
-      if (f.owner === victim.id) continue;
+      if (f.owner === victim.id || sameTeam(s, s.players[f.owner], victim)) continue; // never fire on yourself or a teammate
       if (def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.category === 'reset' || def.global) continue;
       if (def.landOnly && !isLanding) continue;
       if (f.cooldownLeft > 0 || f.disabledTurns > 0) continue; // includes the arming period
@@ -351,6 +365,16 @@
 
   function resetIfDead(s, p) {
     if (p.hp > 0) return false;
+    // Survival: losing all HP eliminates you for good — no respawn, no max-HP growth. Your
+    // token stays put and your plants/mines remain on the board as live hazards (owner-keyed
+    // firing never needed you alive). Last survivor wins.
+    if (s.gameMode === 'survival') {
+      if (!p.alive) return true;                 // already out (a later hit in the same event)
+      p.alive = false; p.effects = [];
+      log(s, '💀 ' + p.name + ' is wiped out and eliminated!', 'reset');
+      checkSurvival(s);
+      return true;
+    }
     // Each wipe permanently raises this player's MAX HP by deathHpBonus (config, default 50).
     // A player who keeps dying at a gauntlet grows tougher until they can push through, so the
     // race can't stall forever on someone stuck in a death loop.
@@ -360,6 +384,22 @@
     log(s, p.name + ' was wiped out and falls back to a checkpoint' +
       (bonus > 0 ? ' — max HP grows to ' + p.maxHp + '.' : '.'), 'reset');
     return true;
+  }
+
+  // Survival end-check: when the field is down to one alive player, they win. A blast that
+  // eliminates the last two at once leaves nobody standing — award it to the higher-ranked of
+  // the field (furthest along) so the game still resolves.
+  function checkSurvival(s) {
+    if (s.gameMode !== 'survival' || s.winner !== null) return;
+    var alive = s.players.filter(function (x) { return x.alive; });
+    if (alive.length === 1) {
+      declareWinner(s, alive[0]);
+      log(s, '🏆 ' + alive[0].name + ' is the last one standing — victory!', 'lap');
+    } else if (alive.length === 0) {
+      var top = rankPlayers(s)[0];
+      declareWinner(s, top);
+      log(s, '🏆 ' + top.name + ' outlasts the field — victory!', 'lap');
+    }
   }
 
   // ---------- mines ----------
@@ -397,7 +437,9 @@
     s.boomCount = (s.boomCount || 0) + 1;
     s.lastBoom = { x: mine.x, y: mine.y, r: r, key: s.boomCount };
     log(s, '💥 A Spore Mine detonates!', 'boom');
+    var mineOwner = mine.owner != null ? s.players[mine.owner] : null;
     s.players.forEach(function (pl) {
+      if (mineOwner && sameTeam(s, mineOwner, pl)) return;   // 2v2: your own mine spares your team
       var t = idx[pl.tile];
       if (t && Math.max(Math.abs(t.x - mine.x), Math.abs(t.y - mine.y)) <= r) {
         if (aegisFull(pl)) { log(s, pl.name + ' is fully warded from the blast.', 'shield'); return; }
@@ -513,8 +555,9 @@
       config: cfg,
       targetLaps: targetLaps || cfg.defaultTargetLaps,
       players: [], fortresses: [], mines: [], tileType: {},
+      gameMode: cfg.gameMode || 'race',
       current: 0, turn: 1, phase: 'roll', dice: null, pending: null,
-      log: [], logSeq: 0, winner: null, lastBoom: null, boomCount: 0,
+      log: [], logSeq: 0, winner: null, winnerTeam: null, lastBoom: null, boomCount: 0,
       lastEvent: null, eventSeq: 0, rng: 0
     };
     // Seed the RNG before ANY draw (tile-type assignment below is the first). A `seed` in the
@@ -526,6 +569,9 @@
       s.players.push({
         id: i, name: pc.name, color: pc.color, accent: pc.accent, avatar: pc.avatar,
         kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: pc.aiLevel === 'hard' ? 'hard' : 'easy',
+        // 2v2 pairs turn positions 1+4 vs 2+3, i.e. ids {0,3} = Team A, {1,2} = Team B, so
+        // neither team takes both early turns. team is null outside 2v2. alive drives survival.
+        team: (s.gameMode === '2v2') ? ((i === 0 || i === 3) ? 0 : 1) : null, alive: true,
         tile: map.start, hp: cfg.maxHp, maxHp: cfg.maxHp,
         gold: cfg.startGold, laps: 0, rerolls: cfg.startRerolls || 0, effects: [],
         items: JSON.parse(JSON.stringify(cfg.startItems || {})),
@@ -535,7 +581,10 @@
         cpVisited: {}, lastCheckpoint: map.start
       });
     });
-    log(s, 'Garden Gauntlet begins on ' + map.name + '! First to ' + s.targetLaps + ' laps wins.', 'lap');
+    var goalText = s.gameMode === 'survival' ? 'Last plant standing wins — no respawns!'
+      : (s.gameMode === '2v2' && s.players.length === 4) ? 'Teams: 🅰 ' + s.players[0].name + ' + ' + s.players[3].name + ' vs 🅱 ' + s.players[1].name + ' + ' + s.players[2].name + '. First team to ' + s.targetLaps + ' laps wins.'
+      : 'First to ' + s.targetLaps + ' laps wins.';
+    log(s, 'Garden Gauntlet begins on ' + map.name + '! ' + goalText, 'lap');
     log(s, s.players[0].name + '\'s turn — roll to move.', 'info');
     return s;
   }
@@ -640,7 +689,7 @@
     var isLanding = s.pending.stepsLeft <= 0 || forwardCandidates(s, p).length === 0;
     fireAt(s, p, isLanding);
     if (resetIfDead(s, p)) return finishMove(s);
-    if (p.laps >= s.targetLaps) return finishMove(s);
+    if (checkLapWin(s, p)) return finishMove(s);
     if (s.pending.stepsLeft <= 0) return finishMove(s);
     s.phase = 'move';
     return s;
@@ -648,11 +697,14 @@
 
   function finishMove(s) {
     var p = cur(s); s.pending = null;
-    if (s._moved && p.hp > 0 && s.winner === null && p.laps < s.targetLaps) resolveTileEvent(s, p);
+    if (s._moved && p.hp > 0 && s.winner === null && !checkLapWin(s, p)) resolveTileEvent(s, p);
     // The tile event itself can end the game (a teleport across START, or a meta event that
     // pushes someone over the line) — respect that instead of falling through to 'action'.
     if (s.winner !== null) { s.phase = 'gameover'; return s; }
-    if (p.laps >= s.targetLaps) { s.winner = p.id; s.phase = 'gameover'; log(s, '🏆 ' + p.name + ' wins the Garden Gauntlet!', 'lap'); return s; }
+    if (checkLapWin(s, p)) { declareWinner(s, p); log(s, '🏆 ' + winLogName(s, p) + ' wins the Garden Gauntlet!', 'lap'); return s; }
+    // Survival: a player wiped out during their OWN move is eliminated — there is no action
+    // phase for them, so hand the turn straight to the next survivor.
+    if (s.gameMode === 'survival' && !p.alive) return endTurn(s);
     s.phase = 'action';
     // An Aegis Charm protects until the CURRENT player's next move ends — which is this
     // finishMove. Aegis is used before rolling, so its ward always covers exactly this turn's
@@ -717,7 +769,16 @@
         lines.push({ good: false, text: d.text });
       }
     }
-    if (kind === 'shop') { var it = grantRandomItem(s, p); log(s, '🛒 A wandering merchant supplies you.', 'gift'); lines.push({ good: true, text: 'Merchant: ' + it.icon + ' ' + it.name }); }
+    if (kind === 'shop') {
+      // The merchant hands out 1 item, plus one extra for every lap the WHOLE field has
+      // finished: count = 1 + min(laps) across all players. So once everyone has banked a
+      // lap, the shop starts giving 2, and so on.
+      var minLaps = s.players.reduce(function (m, pl) { return Math.min(m, pl.laps); }, Infinity);
+      if (!isFinite(minLaps)) minLaps = 0;
+      var shopN = 1 + Math.max(0, minLaps);
+      log(s, '🛒 A wandering merchant supplies you' + (shopN > 1 ? ' (' + shopN + ' items)' : '') + '.', 'gift');
+      for (var si = 0; si < shopN; si++) { var it = grantRandomItem(s, p); lines.push({ good: true, text: 'Merchant: ' + it.icon + ' ' + it.name }); }
+    }
     if (kind === 'meta') {
       var fam = pickWeighted(s, D.META_EVENTS, 'family_w');
       var mt = pickWeighted(s, fam.tiers, 'w');
@@ -757,6 +818,10 @@
     var plot = s.map.plots.filter(function (pl) { return pl.id === plotId; })[0];
     var def = fortDef(typeId);
     if (!plot || !def) return s0;
+    // Survival bans (losing all HP is permanent there):
+    //  - Thyme Warp (resetAll) full-heals EVERYONE, undoing eliminations.
+    //  - Chomper (instakill) is a guaranteed elimination regardless of HP — too strong.
+    if (s.gameMode === 'survival' && (def.resetAll || def.instakill)) return s0;
     var cost = fortressCost(s, p.id, typeId);
     if (p.gold < cost) return s0;
     p.gold -= cost;
@@ -869,7 +934,8 @@
     var def = fortDef(f.type);
     if (!def.global || f.cooldownLeft > 0 || f.disabledTurns > 0) return s0;
     var target = player(s, targetPlayerId);
-    if (!target || target.id === p.id) return s0;
+    if (!target || target.id === p.id || sameTeam(s, p, target)) return s0; // no friendly fire in 2v2
+    if (s.gameMode === 'survival' && !target.alive) return s0;              // can't snipe the eliminated
     applyHit(s, target, effDamage(s, f), def.fx, def.name + ' (' + p.name + ')');
     resetIfDead(s, target); f.cooldownLeft = def.cooldown;
     return s;
@@ -892,6 +958,9 @@
     var p = cur(s), def = itemDef(itemId);
     if (!def) return false;
     if (!p.items[itemId] || p.items[itemId] <= 0) return false;
+    // Fog (nosniper) blinds your targeting: it blocks the Banana Launcher AND the Seeker
+    // Rocket, both of which "fire" at a chosen target across the board.
+    if (itemId === 'rocket' && hasEffect(p, 'nosniper')) return false;
     if (def.preRollOnly && s.phase !== 'roll') return false;
     if (def.postRollOnly && s.phase === 'roll') return false;
     if (isSpammable(s, def)) return true;
@@ -957,7 +1026,8 @@
         break;
       case 'swap': {
         var other = target && player(s, target.playerId);
-        if (!other || other.id === p.id) { ok = false; break; }
+        // No swapping with yourself, a teammate (2v2), or an eliminated player (survival).
+        if (!other || other.id === p.id || sameTeam(s, p, other) || (s.gameMode === 'survival' && !other.alive)) { ok = false; break; }
         var start = s.map.start;
         // Decide, BEFORE swapping, who gets dropped ONTO the start tile and thereby
         // completes a lap. A player earns the lap only if they land on START *and*
@@ -987,7 +1057,7 @@
       case 'rocket': {
         var fid = target && target.fortressId;
         var f = fid && s.fortresses.filter(function (x) { return x.id === fid; })[0];
-        if (!f || f.owner === p.id) { ok = false; break; }
+        if (!f || f.owner === p.id || sameTeam(s, p, s.players[f.owner])) { ok = false; break; } // no blowing up a teammate's plant
         // A friendly nut steps in front if one can; otherwise the target eats it itself —
         // which is how a nut aimed at directly survives its first hits.
         var shield = wallnutShield(s, f, {});
@@ -1027,7 +1097,13 @@
       if (d.sameTurn || e.appliedTurn < s.turn) e.turns -= 1;
       return e.turns > 0;
     });
-    s.current = (s.current + 1) % s.players.length;
+    // Advance to the next player, skipping any who have been eliminated (survival). At least
+    // one player is always alive here — the win check fires the moment the field hits one.
+    var n = s.players.length;
+    for (var step = 0; step < n; step++) {
+      s.current = (s.current + 1) % n;
+      if (s.players[s.current].alive) break;
+    }
     s.turn += 1; s.dice = null; s.pending = null; s.chosenRoll = false;
     log(s, cur(s).name + '\'s turn.', 'info');
     return runUpkeep(s);

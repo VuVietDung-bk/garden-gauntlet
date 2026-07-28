@@ -35,6 +35,7 @@
     o.tileMix = D.CONFIG.tileMix || 'balanced';
     o.tileWeights = Object.assign({}, D.CONFIG.tileWeights || {});
     o.randomOrder = !!D.CONFIG.randomOrder;
+    o.gameMode = D.CONFIG.gameMode || 'race';
     return o;
   }
   function loadSettings() {
@@ -187,7 +188,21 @@
     function setItemCount(id, v) { var it = Object.assign({}, cfg.startItems); if (v <= 0) delete it[id]; else it[id] = v; onChange(Object.assign({}, cfg, { startItems: it })); }
     function setTileWeight(k, v) { var w = Object.assign({}, cfg.tileWeights); w[k] = Math.max(0, Math.min(99, v)); onChange(Object.assign({}, cfg, { tileWeights: w })); }
     function setTileMix(m) { onChange(Object.assign({}, cfg, { tileMix: m })); }
+    var gameMode = cfg.gameMode || 'race';
+    var MODES = [['race', '🏁 Race', 'Free-for-all — first to the lap goal wins.'],
+      ['2v2', '🅰🅱 2v2', 'Two teams (seats 1+4 vs 2+3). First team home wins. Needs exactly 4 players.'],
+      ['survival', '💀 Survival', 'No lap goal — lose all HP and you are out. Last one standing wins.']];
     return html`<div class=${'cfg-body' + (ro ? ' read-only' : '')}>
+      <div class="cfg-modes">
+        <span class="cfg-label">Game mode</span>
+        <div class="mode-chips">
+          ${MODES.map(function (m) {
+            return html`<button key=${m[0]} class=${'chip mode-chip' + (gameMode === m[0] ? ' sel' : '')} disabled=${ro}
+              title=${m[2]} onClick=${ro ? null : function () { setKey('gameMode', m[0]); }}>${m[1]}</button>`;
+          })}
+        </div>
+        <div class="note small">${(MODES.filter(function (m) { return m[0] === gameMode; })[0] || MODES[0])[2]}</div>
+      </div>
       <div class="cfg-grid">
         ${CFG_NUM_FIELDS.map(function (f) {
           var val = f.pct ? Math.round((cfg[f.key] || 0) * 100) : cfg[f.key];
@@ -258,7 +273,8 @@
 
   // A compact settings summary line (collapsed state / non-host lobby view).
   function cfgSummary(cfg) {
-    return cfg.defaultTargetLaps + ' laps · HP ' + cfg.maxHp + ' · sun ' + cfg.startGold +
+    var modeLabel = cfg.gameMode === '2v2' ? '🅰🅱 2v2' : cfg.gameMode === 'survival' ? '💀 survival' : '🏁 race';
+    return modeLabel + ' · ' + cfg.defaultTargetLaps + ' laps · HP ' + cfg.maxHp + ' · sun ' + cfg.startGold +
       ' (+' + cfg.passiveIncome + '/round) · shovel ' + cfg.shovelCost + ' · tiles ' + cfg.tileMix +
       (cfg.randomOrder ? ' · 🎲 random order' : '');
   }
@@ -277,6 +293,11 @@
     var _showCfg = useState(false); var showCfg = _showCfg[0], setShowCfg = _showCfg[1];
     var _confirm = useState(loadConfirmPref()); var confirmActions = _confirm[0], setConfirmActions = _confirm[1];
     function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
+    var mode = cfg.gameMode || 'race';
+    var is2v2 = mode === '2v2';
+    // 2v2 always needs exactly four players — lock the count while it's selected.
+    useEffect(function () { if (is2v2 && count !== 4) setCount(4); }, [is2v2]);
+    function teamTag(i) { return (i === 0 || i === 3) ? 'A' : 'B'; }
     function setName(i, v) { var n = names.slice(); n[i] = v; setNames(n); }
     function setAvatar(i, v) { var a = avatars.slice(); a[i] = v; setAvatars(a); }
     function onFile(i, file) { cropImageFile(file, function (url) { setAvatar(i, url); }); }
@@ -310,11 +331,13 @@
         </section>
         <section class="setup-block">
           <h2>Players</h2>
-          <div class="count-row">${[2, 3, 4].map(function (c) { return html`<button key=${c} class=${'chip' + (count === c ? ' sel' : '')} onClick=${function () { setCount(c); }}>${c} players</button>`; })}</div>
+          <div class="count-row">${[2, 3, 4].map(function (c) { return html`<button key=${c} class=${'chip' + (count === c ? ' sel' : '') + (is2v2 ? ' disabled' : '')} disabled=${is2v2} onClick=${function () { if (!is2v2) setCount(c); }}>${c} players</button>`; })}
+            ${is2v2 ? html`<span class="note small">🅰🅱 2v2 locks the game to 4 players — Team A = seats 1 & 4, Team B = seats 2 & 3.</span>` : null}</div>
           <div class="player-setup">
             ${D.PLAYERS.slice(0, count).map(function (p, i) {
               var custom = isImgAvatar(avatars[i]);
-              return html`<div class="player-setup-row" key=${i}>
+              return html`<div class=${'player-setup-row' + (is2v2 ? ' team-' + teamTag(i).toLowerCase() : '')} key=${i}>
+                ${is2v2 ? html`<span class=${'team-tag t-' + teamTag(i).toLowerCase()} title=${'Team ' + teamTag(i)}>${teamTag(i)}</span>` : null}
                 <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(avatars[i])}</span>
                 <input class="name-input" value=${names[i]} maxLength="12" onInput=${function (e) { setName(i, e.target.value); }} />
                 <input type="file" accept="image/*" style=${{ display: 'none' }}
@@ -697,8 +720,10 @@
   //  SIDEBAR PIECES
   // ===================================================================
   function PlayerCard(props) {
-    var p = props.p, target = props.targetable, inc = props.income;
-    return html`<div class=${'pcard' + (props.active ? ' active' : '') + (target ? ' targetable' : '')} style=${{ '--pc': p.color }}
+    var p = props.p, target = props.targetable, inc = props.income, mode = props.mode || 'race';
+    var eliminated = mode === 'survival' && p.alive === false;
+    var teamTag = (mode === '2v2' && p.team != null) ? (p.team === 0 ? 'A' : 'B') : null;
+    return html`<div class=${'pcard' + (props.active ? ' active' : '') + (target ? ' targetable' : '') + (eliminated ? ' eliminated' : '') + (teamTag ? ' team-' + teamTag.toLowerCase() : '')} style=${{ '--pc': p.color }}
         onClick=${target ? function () { props.onTarget(p.id); } : null}>
       <div class="pcard-head">
         <span class="avatar-wrap">
@@ -706,7 +731,9 @@
           ${p.kind === 'ai' ? html`<span class=${'ai-dot ' + (p.aiLevel === 'hard' ? 'hard' : 'easy')} title=${'Computer player — ' + (p.aiLevel === 'hard' ? 'Hard' : 'Easy')}>🤖</span>` : null}
         </span>
         <span class="pname">${p.name}</span>
-        <span class="laps" title=${'Laps completed — first to ' + props.targetLaps + ' wins'}>🏁 ${p.laps}/${props.targetLaps}</span>
+        ${eliminated ? html`<span class="laps out" title="Eliminated — out of the game">💀 out</span>`
+          : mode === 'survival' ? null
+          : html`<span class="laps" title=${'Laps completed — first to ' + props.targetLaps + ' wins'}>🏁 ${p.laps}/${props.targetLaps}</span>`}
       </div>
       <div class="hpbar"><div class="hpfill" style=${{ width: Math.max(0, p.hp / p.maxHp * 100) + '%' }}></div><span class="hptext">${p.hp}/${p.maxHp} HP</span></div>
       <div class="pcard-stats">
@@ -788,7 +815,7 @@
       <h3>Build a fortress <span class="panel-hint">hover for details</span></h3>
       ${buildlocked ? html`<div class="note warn">Frost blocks building this turn.</div>` : null}
       <div class="fort-list">
-        ${D.FORTRESSES.map(function (def) {
+        ${D.FORTRESSES.filter(function (def) { return !(game.gameMode === 'survival' && (def.resetAll || def.instakill)); }).map(function (def) {
           var disc = E.hasEffect(p, 'discount');
           var cost = E.fortressCost(game, p.id, def.id);
           var rl = E.rechargeLeft(p, def.id);
@@ -1317,9 +1344,11 @@
           </div>
           <div class="players">
             ${game.players.map(function (pl) {
-              return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current}
+              var curP = game.players[game.current];
+              var mate = game.gameMode === '2v2' && pl.team != null && pl.team === curP.team;
+              return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current} mode=${game.gameMode}
                 targetLaps=${game.targetLaps} income=${nextIncome(game, pl)}
-                targetable=${(ui.mode === 'sniper' || ui.mode === 'item-player') && pl.id !== game.current} onTarget=${onToken} />`;
+                targetable=${(ui.mode === 'sniper' || ui.mode === 'item-player') && pl.id !== game.current && !mate && pl.alive !== false} onTarget=${onToken} />`;
             })}
           </div>
           <button class="btn-ghost small" onClick=${function () { setBook(true); }}>📖 Almanac</button>
@@ -1327,7 +1356,11 @@
             <input type="checkbox" checked=${confirmActions} onChange=${toggleConfirm} />
             <span>Confirm actions</span>
           </label>
-          <div class="goal">Goal: first to <strong>${game.targetLaps}</strong> laps · ${game.map.name}</div>
+          <div class="goal">${game.gameMode === 'survival'
+            ? html`Goal: <strong>last one standing</strong> · ${game.map.name}`
+            : game.gameMode === '2v2'
+              ? html`Goal: first <strong>team</strong> to <strong>${game.targetLaps}</strong> laps · ${game.map.name}`
+              : html`Goal: first to <strong>${game.targetLaps}</strong> laps · ${game.map.name}`}</div>
         </aside>
 
         <${Board} game=${game} ui=${ui} floaters=${floaters} onPlotClick=${onPlotClick} onForkClick=${onForkClick}
@@ -1390,14 +1423,25 @@
         ${reveal ? html`<${EventReveal} key=${reveal.key} event=${reveal} players=${game.players} />` : null}
         ${book ? html`<${Book} onClose=${function () { setBook(false); }} />` : null}
 
-        ${game.winner !== null ? html`<div class="overlay">
-          <div class="win-card" style=${{ '--pc': game.players[game.winner].color }}>
-            <div class="win-avatar">${avatarInner(game.players[game.winner].avatar)}</div>
-            <h2>${game.players[game.winner].name} wins!</h2>
-            <p>Completed ${game.targetLaps} laps of ${game.map.name}.</p>
+        ${game.winner !== null ? (function () {
+          var champ = game.players[game.winner];
+          var is2v2 = game.gameMode === '2v2' && game.winnerTeam != null;
+          var teamMates = is2v2 ? game.players.filter(function (pl) { return pl.team === game.winnerTeam; }) : [champ];
+          var title = is2v2 ? ('Team ' + (game.winnerTeam === 0 ? 'A' : 'B') + ' wins!')
+            : game.gameMode === 'survival' ? (champ.name + ' survives!')
+            : (champ.name + ' wins!');
+          var sub = is2v2 ? ('First team home on ' + game.map.name + '.')
+            : game.gameMode === 'survival' ? ('Last plant standing on ' + game.map.name + '.')
+            : ('Completed ' + game.targetLaps + ' laps of ' + game.map.name + '.');
+          return html`<div class="overlay">
+          <div class="win-card" style=${{ '--pc': champ.color }}>
+            <div class="win-avatar">${teamMates.map(function (m) { return html`<span key=${m.id} class="win-av-one" style=${{ background: m.color }}>${avatarInner(m.avatar)}</span>`; })}</div>
+            <h2>${title}</h2>
+            <p>${sub}</p>
             <button class="btn-primary big" onClick=${props.onQuit}>Play again</button>
           </div>
-        </div>` : null}
+        </div>`;
+        })() : null}
       </div>`;
   }
 
@@ -1656,7 +1700,9 @@
     var allowSpectators = room.allowSpectators !== false;
     var active = room.seats.filter(function (s) { return s.kind === 'human' || s.kind === 'ai'; });
     var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
-    var canStart = isHost && active.length >= 2 && humansReady;
+    var lobbyMode = (viewCfg && viewCfg.gameMode) || 'race';
+    var teamsOk = lobbyMode !== '2v2' || active.length === 4;
+    var canStart = isHost && active.length >= 2 && humansReady && teamsOk;
     return html`<div class="setup lobby">
       <h1 class="title">🌱 Lobby</h1>
       <div class="room-code">Room code <${CopyCode} code=${room.code} /> <span class="rc-hint">— share it with friends</span></div>
@@ -1666,13 +1712,20 @@
         ${room.seats.map(function (s) {
           var you = s.slot === room.youSlot;
           var host = s.slot === room.hostSlot;
-          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '') + (s.kind === 'human' && s.ready ? ' ready' : '')} style=${{ '--pc': s.color }}>
+          var teamTag = lobbyMode === '2v2' ? ((s.slot === 0 || s.slot === 3) ? 'A' : 'B') : null;
+          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '') + (s.kind === 'human' && s.ready ? ' ready' : '') + (teamTag ? ' team-' + teamTag.toLowerCase() : '')} style=${{ '--pc': s.color }}>
+            ${teamTag ? html`<span class=${'team-tag t-' + teamTag.toLowerCase()} title=${'Team ' + teamTag}>${teamTag}</span>` : null}
             <span class="ls-av" style=${{ background: s.kind === 'open' ? '#3a4a3f' : s.color }}>${s.kind === 'open' ? '＋' : avatarInner(s.avatar)}</span>
             <span class="ls-name">${s.kind === 'open' ? html`<em>Open seat</em>` : s.name}${you ? ' (you)' : ''}${host && s.kind !== 'open' ? html`<span class="ls-host" title="Host">👑</span>` : ''}</span>
             <span class=${'ls-tag' + (s.kind === 'human' ? (s.ready ? ' ok' : ' wait') : '')}>${s.kind === 'ai' ? '🤖 ' + (s.aiLevel === 'hard' ? 'Hard AI' : 'Easy AI') : s.kind === 'human' ? (s.ready ? '✓ Ready' : 'Not ready') : ''}</span>
+            ${isHost && s.kind !== 'open' ? html`<span class="ls-reorder">
+              <button class="btn-ghost small icon" title="Move up (earlier turn)" disabled=${s.slot === 0} onClick=${s.slot === 0 ? null : function () { net.reorder({ fromSlot: s.slot, toSlot: s.slot - 1 }); }}>▲</button>
+              <button class="btn-ghost small icon" title="Move down (later turn)" disabled=${s.slot === room.seats.length - 1} onClick=${s.slot === room.seats.length - 1 ? null : function () { net.reorder({ fromSlot: s.slot, toSlot: s.slot + 1 }); }}>▼</button>
+            </span>` : null}
             ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'hard' } }); }}>+ Hard AI</button>` : null}
             ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'easy' } }); }}>+ Easy AI</button>` : null}
             ${isHost && s.kind === 'ai' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'open' }); }}>Remove</button>` : null}
+            ${isHost && s.kind === 'human' && s.slot !== room.youSlot ? html`<button class="btn-ghost small danger" title=${'Remove ' + s.name} onClick=${function () { if (window.confirm('Remove ' + s.name + ' from the room?')) net.kick({ targetSlot: s.slot }); }}>Kick</button>` : null}
           </div>`;
         })}
       </div>
@@ -1723,6 +1776,7 @@
       <div class="lobby-actions">
         ${mySeat && mySeat.kind === 'human' ? html`<button class=${'btn-primary' + (mySeat.ready ? ' ready-on' : '')} onClick=${function () { net.lobbySet({ slot: { ready: !mySeat.ready } }); }}>${mySeat.ready ? '✅ Ready' : 'Ready up'}</button>` : null}
         ${isHost ? html`<button class="btn-primary big" disabled=${!canStart} onClick=${function () { net.start(); }}>Start game</button>` : html`<span class="note small">Waiting for the host to start…</span>`}
+        ${isHost && lobbyMode === '2v2' && !teamsOk ? html`<span class="note small">🅰🅱 2v2 needs exactly 4 players (Team A = seats 1 & 4, Team B = seats 2 & 3).</span>` : null}
         <button class="btn-ghost small" onClick=${props.onLeave}>Leave</button>
       </div>
     </div>`;
@@ -1754,8 +1808,8 @@
         if (msg.t === 'state' || msg.t === 'step') { setGame(msg.game); return; }
         if (msg.t === 'ended') { return; }              // winner is already in the game state
         if (msg.t === 'error') {
-          setErr(msg.msg || msg.code);
-          if (msg.code === 'cannot_resume' || msg.code === 'no_such_room') { clearSession(); setRoom(null); setGame(null); }
+          setErr(msg.code === 'kicked' ? 'The host removed you from the room.' : (msg.msg || msg.code));
+          if (msg.code === 'cannot_resume' || msg.code === 'no_such_room' || msg.code === 'kicked') { clearSession(); setRoom(null); setGame(null); }
           return;
         }
       });
@@ -2165,7 +2219,7 @@
       var ps = players;
       // Randomize turn order if enabled — each player keeps their name/colour/avatar, only the
       // order (and thus who goes first) is shuffled. Offline uses Math.random (no replay needs).
-      if (overrides && overrides.randomOrder && players.length > 1) {
+      if (overrides && overrides.randomOrder && overrides.gameMode !== '2v2' && players.length > 1) {
         ps = players.slice();
         for (var i = ps.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ps[i]; ps[i] = ps[j]; ps[j] = t; }
       }
