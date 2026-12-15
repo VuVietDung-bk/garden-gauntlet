@@ -43,7 +43,7 @@ function RoomManager(deps) {
   this._persistTimer = null;
 }
 
-var AI_MAX_ACTIONS = 20;           // safety cap per AI turn (mirrors the client)
+var AI_MAX_ACTIONS = 40;           // safety cap per AI turn (mirrors the client)
 
 function genToken() {
   var s = '';

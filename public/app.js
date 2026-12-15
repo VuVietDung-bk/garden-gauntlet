@@ -12,7 +12,7 @@
   // Safety valve against a hang, NOT a rule — it must sit above the longest honest turn or
   // it silently robs the AI of its last builds. A rich late game on the largest map spends
   // 14 (one economy plant, then one of every other type its recharge allows).
-  var AI_MAX_ACTIONS = 20;
+  var AI_MAX_ACTIONS = 40;
   var TS = D.CONFIG.tileSize;
 
   // The three game modes, as [id, label, one-line blurb]. Shared by the setup panel and the

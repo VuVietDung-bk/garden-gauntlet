@@ -607,7 +607,7 @@
   // Sun per round below which the Item Shop is not worth opening at all. Items sitting in
   // hand are sun that should be in the ground, so the shop only earns its 500 once income
   // is large enough that stocking it costs us nothing in plants.
-  var SHOP_INCOME_MIN = 250;
+  var SHOP_INCOME_MIN = 200;
   // Warp window: a rival AHEAD of us, this many steps from the finish line. Warp is after-roll
   // only now, so a single window covers any rival within a lap's reach whose spot is worth
   // stealing once we've taken our own move.
@@ -726,6 +726,17 @@
   var RICH_INCOME = 175;
   var WALLNUT_PROTECT_MIN = 300;   // plants worth at least this get a Wall-nut minder
   var TORCH_MIN_GAIN = 40;         // peak own-gun damage a Torchwood must double to be worth 175 sun
+  var GLOBAL_CAP = 3;              // never keep more than this many Banana Launchers
+  var BANANA_PAYBACK_ROUNDS = 2;   // an EXTRA launcher must earn back its escalating price this fast
+  // Should we add ANOTHER Banana Launcher right now? The 1st is core (built at its own slot); an
+  // extra one only once income can earn back its escalating price (costPerOwned) within
+  // BANANA_PAYBACK_ROUNDS, capped at GLOBAL_CAP. Callers reach this only AFTER economy is handled,
+  // and only when the launcher is already off recharge (affordableTypes), so no sun is reserved.
+  function wantAnotherGlobal(s, p, globalCount, income) {
+    if (globalCount === 0 || globalCount >= GLOBAL_CAP) return false;
+    var nextCost = E.fortressCost(s, p.id, 'cactus');   // base + costPerOwned*owned (the NEXT one)
+    return income * BANANA_PAYBACK_ROUNDS >= nextCost;  // at payback 2: 2nd needs income>=400, 3rd >=600
+  }
 
   function racingValue(def, dmgMult, rich) {
     var maxHp = (D.CONFIG && D.CONFIG.maxHp) || MAX_HP;
@@ -927,11 +938,13 @@
       }
     }
 
-    // Keep one Banana Launcher up: it is the only gun that cannot be dodged, it reaches any
-    // rival anywhere, and it always fires at the leader. (costPerOwned keeps it to one.)
+    // A Banana Launcher — the only gun that cannot be dodged, reaches any rival anywhere, and
+    // always fires at the leader. Buy it only AFTER the Item Shop is open (the shop comes first);
+    // the 1st is core, extras only with surplus income (eco already ran above, so a Sunflower is
+    // preferred over an extra launcher).
     var globalDef = options.filter(function (d) { return d.global; })[0];
-    var haveGlobal = mineForts.some(function (f) { return E.fortDef(f.type).global; });
-    if (globalDef && !haveGlobal) {
+    var globalCount = mineForts.filter(function (f) { return E.fortDef(f.type).global; }).length;
+    if (globalDef && p.shopOwned && (globalCount === 0 || wantAnotherGlobal(s, p, globalCount, incomePerRound))) {
       var gspot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
       if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
     }
@@ -965,7 +978,9 @@
     // Then guns, scored jointly as (how much traffic it covers) × (how badly it hurts a
     // racer). Picking the type first and the spot second under-values wide, cheap guns.
     var guns = options.filter(function (d) {
-      return d.category === 'attack' || d.category === 'trap' || d.category === 'leech' || d.category === 'sniper';
+      // globals (the Banana Launcher) are handled ONLY by the dedicated banana step above, so its
+      // count/shop gate is authoritative — never let the gun scorer build an extra one for free.
+      return (d.category === 'attack' || d.category === 'trap' || d.category === 'leech' || d.category === 'sniper') && !d.global;
     }).sort(function (a, b) { return racingValue(b, 1, rich) - racingValue(a, 1, rich); }).slice(0, 6);
     if (!guns.length) {
       // nothing worth shooting with — keep compounding instead of hoarding sun
@@ -1095,6 +1110,10 @@
   // multiplier, so one Repeater (40) already justifies it; the 40 floor just avoids torching a
   // lone cheap Peashooter (20).
   var SV_TORCH_MIN_GAIN = 40;
+  // Sun to keep free for a gun before topping Berry/Antidote past the survival floor toward the
+  // full stockpile. Without it, sustained late-game damage made the AI spend every spare coin
+  // rebuying its 4th/5th item and never putting an attack plant down.
+  var SV_GUN_RESERVE = 275;
 
   function lowestHpFoe(s, p) {
     var foes = opponents(s, p);   // already excludes self, teammates, and the eliminated
@@ -1162,19 +1181,18 @@
       if (incomeOf(s, p) < SV_SHOP_INCOME_MIN) return null;
       return (p.gold >= s.config.shopUnlockCost + reserve) ? { type: 'buyShop' } : null;
     }
-    // Priority: stockpile Berry + Antidote to SV_ITEM_STOCK on every restock — surviving is
-    // the whole game, and Warp is NEVER bought in survival.
-    var prio = ['antidote', 'heal'];
+    var prio = ['antidote', 'heal'];   // Warp is NEVER bought in survival; these are the staples
+    // 1. Survival FLOOR — hold SV_COMBAT_ITEMS of each Berry/Antidote. Top priority, always:
+    //    this is the reserve that keeps us alive and unlocks attack-plant building.
     for (var i = 0; i < prio.length; i++) {
       var id = prio[i], def = itemDefById(id);
-      if (def && held(p, id) < SV_ITEM_STOCK && E.shopStockOf(p, id) > 0 && p.gold >= def.cost + reserve) {
+      if (def && held(p, id) < SV_COMBAT_ITEMS && E.shopStockOf(p, id) > 0 && p.gold >= def.cost + reserve) {
         return { type: 'buyItem', itemId: id };
       }
     }
-    // Then the on-demand plant-killers (Mine / Rocket), one held at a time — but only once the
-    // survival stockpile is safely underway, so it never steals sun from Berry/Antidote.
-    var stocked = held(p, 'heal') >= SV_ITEM_STOCK && held(p, 'antidote') >= SV_ITEM_STOCK;
-    if (stocked) {
+    var floored = held(p, 'heal') >= SV_COMBAT_ITEMS && held(p, 'antidote') >= SV_COMBAT_ITEMS;
+    // 2. On-demand plant-killers (Mine / Rocket), one held at a time — once the floor is safe.
+    if (floored) {
       var best = null, bestScore = 0;
       D.SUPPORT_ITEMS.forEach(function (it) {
         if (['swap', 'antidote', 'heal', 'gamble', 'blindbox'].indexOf(it.id) >= 0) return;  // never warp; staples handled above
@@ -1184,6 +1202,16 @@
         if (score > bestScore) { bestScore = score; best = it.id; }
       });
       if (best) return { type: 'buyItem', itemId: best };
+    }
+    // 3. LUXURY top-up toward SV_ITEM_STOCK — ONLY with sun to spare (keep SV_GUN_RESERVE free for
+    //    a gun), so restocking the 4th/5th item never starves attack-plant building. svBuild runs
+    //    right after this: below the threshold we let the sun go to a plant instead.
+    for (var k = 0; k < prio.length; k++) {
+      var id2 = prio[k], def2 = itemDefById(id2);
+      if (def2 && held(p, id2) < SV_ITEM_STOCK && E.shopStockOf(p, id2) > 0 &&
+        p.gold >= def2.cost + reserve + SV_GUN_RESERVE) {
+        return { type: 'buyItem', itemId: id2 };
+      }
     }
     return null;
   }
@@ -1197,9 +1225,13 @@
     var ecoOptions = options.filter(function (d) { return d.income; });
     var bestEco = ecoOptions.sort(function (a, b) { return b.income - a.income; })[0] || null;
     var econEstablished = income >= SV_INCOME_TARGET;
-    // We only need to be HOLDING a working reserve (not an untouched 5+5, which we'd never
-    // keep since Berry/Antidote get spent) — the shop keeps topping it back up to SV_ITEM_STOCK.
-    var combatReady = p.shopOwned && held(p, 'heal') >= SV_COMBAT_ITEMS && held(p, 'antidote') >= SV_COMBAT_ITEMS;
+    // Offense unlocks with the survival INFRASTRUCTURE — shop owned + economy established — NOT
+    // with a full 3+3 reserve HELD. Under sustained late-game damage the shop only restocks ~1
+    // item/round, so Berry/Antidote can't be hoarded to 3+3; gating builds on holding them froze
+    // a sun-rich AI (+200/wave) into buying items and never putting a plant down. svShop still
+    // buys the staples FIRST every turn, so survival stays the priority — we just spend the
+    // leftover sun (which the reserve gate used to waste) on attack plants.
+    var combatReady = p.shopOwned && econEstablished;
 
     // 1. EARLY ECONOMY — until the economy is established, sun comes first (it funds the shop,
     //    the items and the guns). Once income clears SV_INCOME_TARGET, another Sunflower is
@@ -1235,9 +1267,10 @@
     }
 
     // 3. Keep one Banana Launcher up — the un-dodgeable gun svSniper aims at the weakest foe.
+    //    Only after the Item Shop is open (survival opens it early); the shop comes first.
     var globalDef = options.filter(function (d) { return d.global; })[0];
     var haveGlobal = mineForts.some(function (f) { return E.fortDef(f.type).global; });
-    if (globalDef && !haveGlobal) {
+    if (globalDef && p.shopOwned && !haveGlobal) {
       var gspot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
       if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
     }
@@ -1312,6 +1345,13 @@
     if (bestEco) {
       var espot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
       if (espot2) return { type: 'build', plotId: espot2.id, typeId: bestEco.id, facing: 'N' };
+    }
+    // 6. Genuine surplus (no Sunflower to build this turn) + rich enough -> add another Banana
+    //    Launcher. Lowest priority, so spam-sun always outranks it; the 1st was built in step 3.
+    var globalCount = mineForts.filter(function (f) { return E.fortDef(f.type).global; }).length;
+    if (globalDef && p.shopOwned && wantAnotherGlobal(s, p, globalCount, income)) {
+      var gspot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      if (gspot2) return { type: 'build', plotId: gspot2.id, typeId: globalDef.id, facing: 'N' };
     }
     return null;
   }
