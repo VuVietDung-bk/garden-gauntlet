@@ -84,6 +84,7 @@ function createRest(db) {
         if (await db.findUserByEmail(b.email)) return sendJson(res, 409, { error: 'email_taken' });
         var hp = auth.hashPassword(b.password);
         var user = await db.createUser({ email: b.email, passHash: hp.hash, salt: hp.salt, displayName: name, avatar: b.avatar || null });
+        if (!user) return sendJson(res, 409, { error: 'email_taken' });
         return sendJson(res, 201, issue(user));
       }
       if (url === '/auth/login' && method === 'POST') {

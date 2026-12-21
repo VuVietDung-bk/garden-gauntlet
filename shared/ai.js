@@ -15,16 +15,17 @@
  *   { type:'fireSniper', fortressId, targetPlayerId }
  *   { type:'buyShop' } | { type:'buyItem', itemId }
  *   { type:'buyShovel' }
+ *   { type:'shovel', fortressId }
  *   { type:'endTurn' }
  *
- * Two levels:
- *   easy — random, wasteful, no threat model.
- *   hard — heuristic scoring. Reads only public state; it never peeks at future dice.
+ * Baby retains the original random policy. Easy grows a small economy and spends
+ * on legal random builds. Medium and Hard retain their independent policies.
  */
 (function (root) {
   'use strict';
   var D = (typeof require !== 'undefined') ? require('./data.js') : root.GGData;
   var E = (typeof require !== 'undefined') ? require('./engine.js') : root.GGEngine;
+  var Hard = (typeof require !== 'undefined') ? require('./ai-hard.js') : null;
 
   // Roughly how many more of OUR turns the race has left, from the leader's progress.
   // Sun is the strongest thing in this game, but only if it has time to pay back — near
@@ -119,8 +120,8 @@
   }
 
   function byIdKeys(o) { return Object.keys(o); }
-  function rnd(n) { return Math.floor(Math.random() * n); }
-  function pick(a) { return a.length ? a[rnd(a.length)] : null; }
+  function rnd(n, random) { return Math.floor(random() * n); }
+  function pick(a, random) { return a.length ? a[rnd(a.length, random)] : null; }
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
 
   function tileById(s) {
@@ -274,7 +275,7 @@
     return (bestScore - sum / cnt >= GAMBLE_MIN_EDGE) ? best : null;
   }
   function decidePreroll(s, p, lvl) {
-    if (lvl === 'hard' && !p.usedItemThisTurn) {
+    if (lvl === 'medium' && !p.usedItemThisTurn) {
       // Aegis is now a BEFORE-roll charm, so it is spent here: raise it when we are about to
       // run through a rival's guns or are already low. (It wards effects, not damage — still
       // the ground a race is lost on: slow/root/knockback.)
@@ -295,7 +296,7 @@
   // ---------------- roll / reroll ----------------
   function decideRolled(s, p, lvl) {
     if (s.chosenRoll) return { type: 'move' };   // we named this face on purpose; keep it
-    if (lvl !== 'hard' || p.rerolls <= 0) return { type: 'move' };
+    if (lvl !== 'medium' || p.rerolls <= 0) return { type: 'move' };
     // Full-fidelity peek: the engine is pure, so play the move out on a copy and see
     // how much it hurts. (The copy consumes its own randomness; the real state is safe.)
     var sim = clone(s), guard = 0, logLen = s.log.length;
@@ -318,10 +319,10 @@
   }
 
   // ---------------- fork ----------------
-  function decideFork(s, p, lvl) {
+  function decideFork(s, p, lvl, random) {
     var opts = (s.pending && s.pending.forkOptions) || [];
     if (!opts.length) return { type: 'endTurn' };
-    if (lvl !== 'hard') return { type: 'fork', tileId: pick(opts) };
+    if (lvl !== 'medium') return { type: 'fork', tileId: pick(opts, random) };
     var byId = tileById(s), danger = enemyDanger(s, p);
     var need = E.missingCheckpoints(s, p);
     var best = opts[0], bestScore = -Infinity;
@@ -338,7 +339,7 @@
   }
 
   // ---------------- snipers ----------------
-  function decideSniper(s, p, lvl) {
+  function decideSniper(s, p, lvl, random) {
     if (E.hasEffect(p, 'nosniper')) return null;
     var ready = s.fortresses.filter(function (f) {
       return f.owner === p.id && E.fortDef(f.type).global && f.cooldownLeft === 0 && f.disabledTurns === 0;
@@ -346,27 +347,27 @@
     if (!ready.length) return null;
     var foes = opponents(s, p);
     if (!foes.length) return null;
-    var target = (lvl === 'hard') ? (leaderAmongRivals(s, p) || foes[0]) : pick(foes);
+    var target = (lvl === 'medium') ? (leaderAmongRivals(s, p) || foes[0]) : pick(foes, random);
     return { type: 'fireSniper', fortressId: ready[0].id, targetPlayerId: target.id };
   }
 
   // ---------------- items ----------------
   function held(p, id) { return p.items[id] || 0; }
 
-  function randomItemTarget(s, p, it) {
+  function randomItemTarget(s, p, it, random) {
     if (it.target === 'player') {
       // Warp can't land on a player past the last checkpoint — don't offer them as a target.
       var cands = opponents(s, p).filter(function (o) { return !(it.id === 'swap' && E.pastLastCheckpoint(s, o)); });
-      var f = pick(cands); return f ? { playerId: f.id } : null;
+      var f = pick(cands, random); return f ? { playerId: f.id } : null;
     }
     if (it.target === 'fortress') {
       var enemy = s.fortresses.filter(function (x) { return isEnemyFort(s, p, x); });
-      var t = pick(enemy); return t ? { fortressId: t.id } : null;
+      var t = pick(enemy, random); return t ? { fortressId: t.id } : null;
     }
-    if (it.target === 'cell') { var c = pick(s.map.plots); return c ? { x: c.x, y: c.y } : null; }
+    if (it.target === 'cell') { var c = pick(s.map.plots, random); return c ? { x: c.x, y: c.y } : null; }
     if (it.target === 'effect') {                               // Antidote cures ONE of them
       var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
-      var e = pick(bad);                                        // easy picks carelessly
+      var e = pick(bad, random);                                        // easy picks carelessly
       return e ? { effect: e.effect } : null;
     }
     if (it.target === 'steps') {                                // Calculated Gamble: any face
@@ -404,11 +405,12 @@
   // saves their whole 3×3 at once), then per-plant nuts, then whatever nobody covered — and
   // a nut only falls when it runs out of hits. A minding nut may sit OUTSIDE the blast and
   // still burn, which is enemy sun removed either way, so it counts.
-  function shieldFor(s, fort, spent) {
+  function shieldFor(s, fort, spent, walls) {
     if (E.fortDef(fort.type).category === 'wall') return null;
     var best = null, bestCost = Infinity;
-    for (var i = 0; i < s.fortresses.length; i++) {
-      var w = s.fortresses[i];
+    var candidates = walls || s.fortresses;
+    for (var i = 0; i < candidates.length; i++) {
+      var w = candidates[i];
       if (w.id === fort.id || w.owner !== fort.owner) continue;
       var wd = E.fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius) continue;
@@ -431,13 +433,13 @@
   }
 
   // Sun destroyed by a blast centred on (cx,cy), split by side.
-  function blastLoss(s, p, cx, cy, r) {
+  function blastLoss(s, p, cx, cy, r, analysis) {
     var inBlast = s.fortresses.filter(function (f) {
       return Math.max(Math.abs(f.x - cx), Math.abs(f.y - cy)) <= r;
     });
     if (!inBlast.length) return null;
     var spent = {}, saved = {}, dead = [];
-    s.fortresses.forEach(function (w) {                          // 1. area nuts
+    (analysis ? analysis.walls : s.fortresses).forEach(function (w) { // 1. area nuts
       var wd = E.fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius || !wd.shieldAll) return;
       if (E.shieldLeftOf(w) <= 0) return;
@@ -448,7 +450,7 @@
     });
     inBlast.forEach(function (f) {                               // 2. per-plant nuts
       if (saved[f.id] || E.fortDef(f.type).category === 'wall') return;
-      var w = shieldFor(s, f, spent);
+      var w = shieldFor(s, f, spent, analysis && (analysis.byOwner[f.owner] || []));
       if (w) spent[w.id] = (spent[w.id] || 0) + 1; else dead.push(f);
     });
     inBlast.forEach(function (f) {                               // 3. uncovered nuts
@@ -456,7 +458,7 @@
       dead.push(f);
     });
     Object.keys(spent).forEach(function (id) {                   // 4. nuts that run out
-      var w = s.fortresses.filter(function (x) { return x.id === id; })[0];
+      var w = analysis ? analysis.byId[id] : s.fortresses.filter(function (x) { return x.id === id; })[0];
       if (w && E.shieldLeftOf(w) - spent[id] <= 0 && dead.indexOf(w) === -1) dead.push(w);
     });
     var enemy = 0, own = 0, kills = 0;
@@ -484,6 +486,16 @@
   function bestMineSpot(s, p) {
     var def = itemDefById('mine'), r = (def && def.radius) || 1;
     var legal = validMineCells(s);
+    // One immutable analysis per mine search. Keep each owner's original nut
+    // order (including equal-cost ties), without scanning every non-wall for
+    // every plant in every candidate blast. Never retain it across decisions.
+    var analysis = { walls: [], byOwner: {}, byId: {} };
+    s.fortresses.forEach(function (f) {
+      if (!analysis.byId[f.id]) analysis.byId[f.id] = f;
+      if (E.fortDef(f.type).category !== 'wall') return;
+      analysis.walls.push(f);
+      (analysis.byOwner[f.owner] || (analysis.byOwner[f.owner] = [])).push(f);
+    });
     var seen = {}, best = null, bestNet = MINE_MIN_VALUE;
     s.fortresses.forEach(function (f) {
       if (!isEnemyFort(s, p, f)) return;
@@ -492,7 +504,7 @@
         if (seen[key]) continue;
         seen[key] = true;
         if (!legal[key]) continue;                       // only where a human could place it
-        var loss = blastLoss(s, p, cx, cy, r);
+        var loss = blastLoss(s, p, cx, cy, r, analysis);
         if (!loss || !loss.kills) continue;
         // Our own plants in the circle are worth MORE to us than the enemy's are to them —
         // they are already built and already aimed — so self-damage is weighted up.
@@ -506,7 +518,7 @@
     return best;
   }
 
-  function decideItem(s, p, lvl) {
+  function decideItem(s, p, lvl, random) {
     // Once this turn's single UNSPAMMABLE use is spent, only spammable items remain — the
     // Calculated Gamble is handled before the roll, never here.
     var slotSpent = p.usedItemThisTurn;
@@ -519,15 +531,15 @@
     });
     if (!owned.length) return null;
 
-    if (lvl !== 'hard') {
-      if (Math.random() > 0.3) return null;                   // often just sits on them
-      var it = pick(owned);
-      var tgt = randomItemTarget(s, p, it);
+    if (lvl !== 'medium') {
+      if (random() > 0.3) return null;                   // often just sits on them
+      var it = pick(owned, random);
+      var tgt = randomItemTarget(s, p, it, random);
       if (it.target !== 'none' && !tgt) return null;
       return { type: 'useItem', itemId: it.id, target: tgt };
     }
 
-    // hard — priority order. A race is lost by SETBACKS, so survival and keeping our own
+    // Medium priority order. A race is lost by SETBACKS, so survival and keeping our own
     // movement come before offense. Spammable items (antidote/heal/blindbox) are always
     // available; the pricier ones are gated behind the one-per-turn slot.
     var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
@@ -572,7 +584,7 @@
     return null;
   }
 
-  // ---------------- shop (hard only) ----------------
+  // ---------------- Medium shop strategy ----------------
   // Total race position: laps first, then how far around the current lap we are.
   function progressOf(s, pl) { return pl.laps * 100000 + (s.distToStart[pl.tile] || 0); }
   // How far the leader is ahead of us (negative = we lead).
@@ -862,20 +874,20 @@
     });
   }
 
-  function decideBuild(s, p, lvl) {
+  function decideBuild(s, p, lvl, random) {
     if (E.hasEffect(p, 'buildlock')) return null;
     var open = freePlots(s);
     if (!open.length) return null;
     var options = affordableTypes(s, p);
     if (!options.length) return null;
 
-    if (lvl !== 'hard') {
-      if (Math.random() > 0.6) return null;                    // wastes turns
-      var def = pick(options), plot = pick(open);
-      return { type: 'build', plotId: plot.id, typeId: def.id, facing: pick(D.FACING_ORDER) };
+    if (lvl !== 'medium') {
+      if (random() > 0.6) return null;                    // wastes turns
+      var def = pick(options, random), plot = pick(open, random);
+      return { type: 'build', plotId: plot.id, typeId: def.id, facing: pick(D.FACING_ORDER, random) };
     }
 
-    // hard — SUN ABOVE EVERYTHING. Income is the strongest thing in this game, so plant
+    // Medium prioritizes income, so plant
     // it every single time we can and never stop; the recharge timer is the only limit.
     // Guns get built with whatever is left while sun is recharging.
     var mineForts = s.fortresses.filter(function (f) { return f.owner === p.id; });
@@ -886,7 +898,7 @@
     });
     if (ecoOptions.length) {
       var eco = ecoOptions.sort(function (a, b) { return b.income - a.income; })[0];
-      var spot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var spot = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (spot) return { type: 'build', plotId: spot.id, typeId: eco.id, facing: 'N' };
     }
 
@@ -945,7 +957,7 @@
     var globalDef = options.filter(function (d) { return d.global; })[0];
     var globalCount = mineForts.filter(function (f) { return E.fortDef(f.type).global; }).length;
     if (globalDef && p.shopOwned && (globalCount === 0 || wantAnotherGlobal(s, p, globalCount, incomePerRound))) {
-      var gspot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var gspot = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
     }
 
@@ -985,7 +997,7 @@
     if (!guns.length) {
       // nothing worth shooting with — keep compounding instead of hoarding sun
       if (ecoOptions.length) {
-        var spot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+        var spot2 = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
         if (spot2) return { type: 'build', plotId: spot2.id, typeId: ecoOptions[0].id, facing: 'N' };
       }
       return null;
@@ -999,7 +1011,7 @@
     // whole (mostly useless) plot field often misses the few spots that matter.
     var candidates = open.filter(function (pl) { return nearRoad(s, byId, pl); });
     if (!candidates.length) candidates = open;
-    if (candidates.length > 70) candidates = shuffleSample(candidates, 70);
+    if (candidates.length > 70) candidates = shuffleSample(candidates, 70, random);
 
     var maxHp = (D.CONFIG && D.CONFIG.maxHp) || MAX_HP;
     // WHICH plant to build is decided by its strength ALONE — range/coverage is
@@ -1082,13 +1094,13 @@
     return { type: 'build', plotId: best.plotId, typeId: best.typeId, facing: best.facing };
   }
 
-  function shuffleSample(arr, n) {
+  function shuffleSample(arr, n, random) {
     var a = arr.slice();
-    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1, random); var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a.slice(0, n);
   }
 
-  // ================= SURVIVAL — a separate combat brain (Hard only) =================
+  // ================= SURVIVAL — a separate combat brain (Medium policy) =================
   // Survival inverts the win condition: no lap goal, a wipe is PERMANENT, last alive wins.
   // The foundation is still economy-first (sun funds the board and the items that keep us
   // alive), but the objectives (kill / survive vs lap progress) and the item/build order are
@@ -1216,7 +1228,7 @@
     return null;
   }
 
-  function svBuild(s, p) {
+  function svBuild(s, p, random) {
     if (E.hasEffect(p, 'buildlock')) return null;
     var open = freePlots(s); if (!open.length) return null;
     var options = affordableTypes(s, p); if (!options.length) return null;  // already excludes Thyme + Chomper
@@ -1237,7 +1249,7 @@
     //    the items and the guns). Once income clears SV_INCOME_TARGET, another Sunflower is
     //    worth less than a gun, so we stop leading with eco.
     if (!econEstablished && bestEco) {
-      var espot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var espot = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (espot) return { type: 'build', plotId: espot.id, typeId: bestEco.id, facing: 'N' };
     }
 
@@ -1271,7 +1283,7 @@
     var globalDef = options.filter(function (d) { return d.global; })[0];
     var haveGlobal = mineForts.some(function (f) { return E.fortDef(f.type).global; });
     if (globalDef && p.shopOwned && !haveGlobal) {
-      var gspot = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var gspot = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (gspot) return { type: 'build', plotId: gspot.id, typeId: globalDef.id, facing: 'N' };
     }
 
@@ -1316,7 +1328,7 @@
         if (foe) lookahead(s, byId, foe.tile, 10).forEach(function (id) { pathSet[id] = true; });
         var candidates = open.filter(function (pl) { return nearRoad(s, byId, pl); });
         if (!candidates.length) candidates = open;
-        if (candidates.length > 70) candidates = shuffleSample(candidates, 70);
+        if (candidates.length > 70) candidates = shuffleSample(candidates, 70, random);
         var traffic = trafficMap(s);
         for (var gi = 0; gi < guns.length; gi++) {
           var gun = guns[gi];
@@ -1343,52 +1355,182 @@
 
     // 5. Nothing better to do — keep compounding the economy while the reserve refills.
     if (bestEco) {
-      var espot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var espot2 = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (espot2) return { type: 'build', plotId: espot2.id, typeId: bestEco.id, facing: 'N' };
     }
     // 6. Genuine surplus (no Sunflower to build this turn) + rich enough -> add another Banana
     //    Launcher. Lowest priority, so spam-sun always outranks it; the 1st was built in step 3.
     var globalCount = mineForts.filter(function (f) { return E.fortDef(f.type).global; }).length;
     if (globalDef && p.shopOwned && wantAnotherGlobal(s, p, globalCount, income)) {
-      var gspot2 = pick(open.length > 40 ? shuffleSample(open, 40) : open);
+      var gspot2 = pick(open.length > 40 ? shuffleSample(open, 40, random) : open, random);
       if (gspot2) return { type: 'build', plotId: gspot2.id, typeId: globalDef.id, facing: 'N' };
     }
     return null;
   }
 
-  function decideSurvival(s, p) {
-    if (s.phase === 'roll') return decidePreroll(s, p, 'hard');   // Aegis/Gamble, danger-aware
+  function decideSurvival(s, p, random) {
+    if (s.phase === 'roll') return decidePreroll(s, p, 'medium');   // Aegis/Gamble, danger-aware
     if (s.phase === 'rolled') return svRolled(s, p);              // never roll into death
-    if (s.phase === 'fork') return decideFork(s, p, 'hard');      // steer toward the safest branch
+    if (s.phase === 'fork') return decideFork(s, p, 'medium', random);      // steer toward the safest branch
     if (s.phase !== 'action') return { type: 'endTurn' };         // 'move' self-paces
     var a = svSniper(s, p); if (a) return a;
     a = svItem(s, p); if (a) return a;
     a = svShop(s, p); if (a) return a;
-    a = svBuild(s, p); if (a) return a;
+    a = svBuild(s, p, random); if (a) return a;
     return { type: 'endTurn' };
   }
 
+  // Easy's small serialized turn record counts attempts, not calls to decide.
+  // Only apply writes it, after the ordinary engine accepted an action.
+  var EASY_PARAMETERS = Object.freeze({ incomeTarget: null, itemChance: 0.35,
+    healMissing: 40, maxBuilds: 20, maxActions: 30, shop: false });
+  var easyGeometry = new WeakMap();
+  function easyDirections(s, plot, range) {
+    var g = easyGeometry.get(s.map);
+    if (!g) { g = { cells: new Set(s.map.tiles.map(function (t) { return t.x + ',' + t.y; })), dirs: new Map() }; easyGeometry.set(s.map, g); }
+    var key = plot.id + ':' + range;
+    if (!g.dirs.has(key)) g.dirs.set(key, D.FACING_ORDER.filter(function (facing) {
+      var v = D.FACINGS[facing];
+      for (var d = 1; d <= range; d++) if (g.cells.has((plot.x + v.dx * d) + ',' + (plot.y + v.dy * d))) return true;
+      return false;
+    }));
+    return g.dirs.get(key);
+  }
+  function easyBuildOptions(s, p) {
+    var open = freePlots(s); if (!open.length) return [];
+    return D.FORTRESSES.filter(function (def) { return !E.plantBuildBlock(s, def.id); }).map(function (def) {
+      var sites = open.map(function (plot) {
+        var fake = { type: def.id, x: plot.x, y: plot.y, owner: p.id };
+        var dirs = def.directional ? easyDirections(s, plot, E.effRange(s, fake)) : ['N'];
+        // Basic function checks, with no ranking or multi-turn formation plan.
+        if (def.category === 'wall' || def.buff) {
+          var useful = s.fortresses.some(function (f) {
+            if (f.owner !== p.id && !sameTeam(s, p, s.players[f.owner])) return false;
+            var other = E.fortDef(f.type);
+            if (def.buff) return other.category === 'attack' && Math.max(Math.abs(f.x-plot.x),Math.abs(f.y-plot.y)) <= 1;
+            return other.category !== 'wall' && other.category !== 'decoy' && E.shieldCovers(fake, f);
+          });
+          if (!useful) return null;
+        } else if (!def.directional && !def.global && (def.category === 'trap' || def.category === 'leech')) {
+          var range = E.effRange(s, fake);
+          if (!s.map.tiles.some(function (t) { return E.coversTile(fake, t.x, t.y, range); })) return null;
+        }
+        return dirs.length ? { plot: plot, dirs: dirs } : null;
+      }).filter(Boolean);
+      return { def: def, sites: sites };
+    }).filter(function (option) { return option.sites.length; });
+  }
+  function easyTarget(s, p, id, random) {
+    if (id === 'gamble') return { steps: 1 + rnd(6, random) };
+    if (id === 'mine') {
+      var cell = pick(Object.keys(validMineCells(s)), random);
+      if (!cell) return undefined;
+      var xy = cell.split(',').map(Number); return { x: xy[0], y: xy[1] };
+    }
+    var def = E.itemDef(id);
+    if (def.target === 'none') return null;
+    var target = randomItemTarget(s, p, def, random);
+    return target || undefined;
+  }
+  function easyItemOptions(s, p, phase) {
+    var view = Object.assign({}, s, { phase: phase });
+    return D.SUPPORT_ITEMS.filter(function (it) {
+      if (it.id === 'heal' || !!it.preRollOnly !== (phase === 'roll') || !E.canUseItem(view, it.id)) return false;
+      if (it.target === 'effect') return p.effects.some(function (e) { return !D.EFFECTS[e.effect].good; });
+      if (it.target === 'player') return opponents(s, p).some(function (o) { return it.id !== 'swap' || !E.pastLastCheckpoint(s, o); });
+      if (it.target === 'fortress') return s.fortresses.some(function (f) { return isEnemyFort(s, p, f); });
+      return it.target !== 'cell' || Object.keys(validMineCells(s)).length > 0;
+    });
+  }
+  function decideEasy(s, p, random, stats) {
+    var previous = p.aiEasy && p.aiEasy.turn === s.turn ? p.aiEasy : null;
+    var memory = previous ? Object.assign({}, previous) : { turn: s.turn, actions: 0, builds: 0, healed: false, tried: false, item: null };
+    if (!previous) {
+      memory.tried = random() >= EASY_PARAMETERS.itemChance;
+      memory.itemPhase = s.phase === 'roll' && easyItemOptions(s, p, 'roll').length && random() < 0.5 ? 'roll' : 'action';
+    }
+    function done(action) {
+      memory.actions++;
+      if (action.type === 'build') memory.builds++;
+      if (action.type === 'useItem') { if (action.itemId === 'heal') memory.healed = true; else memory.tried = true; }
+      if (stats) stats.easy = { parameters: EASY_PARAMETERS, memory: Object.assign({}, memory), income: incomeOf(s, p) };
+      return Object.assign({}, action, { easyMemory: memory });
+    }
+    if (s.phase === 'roll' || s.phase === 'action') {
+      if (memory.actions >= EASY_PARAMETERS.maxActions && s.phase === 'action') return done({ type: 'endTurn' });
+      if (!memory.healed && p.maxHp - p.hp >= EASY_PARAMETERS.healMissing && E.canUseItem(s, 'heal')) return done({ type: 'useItem', itemId: 'heal', target: null });
+      if (!memory.tried) {
+        var def = memory.item ? E.itemDef(memory.item) : null;
+        var phase = def ? (def.preRollOnly ? 'roll' : 'action') : memory.itemPhase || 'action';
+        if (phase === s.phase) {
+          memory.tried = true;
+          if (!def) def = pick(easyItemOptions(s, p, phase), random);
+          if (def && E.canUseItem(s, def.id)) {
+            memory.item = def.id;
+            var target = easyTarget(s, p, def.id, random);
+            if (target !== undefined) return done({ type: 'useItem', itemId: def.id, target: target });
+          }
+        } else if (s.phase === 'action' && phase === 'roll') memory.tried = true;
+      }
+    }
+    if (s.phase === 'roll') return done({ type: 'roll' });
+    if (s.phase === 'rolled') return done({ type: 'move' });
+    if (s.phase === 'fork') {
+      var exits = s.pending && s.pending.forkOptions || [];
+      return done(exits.length ? { type: 'fork', tileId: pick(exits, random) } : { type: 'endTurn' });
+    }
+    if (s.phase !== 'action') return done({ type: 'endTurn' });
+    var shot = decideSniper(s, p, 'baby', random); if (shot) return done(shot);
+    if (memory.builds < EASY_PARAMETERS.maxBuilds) {
+      var options = easyBuildOptions(s, p), eco = options.filter(function (o) { return o.def.income; });
+      // Keep compounding like Medium, without its placement or combat scoring.
+      var farm = eco.sort(function (a, b) { return b.def.income - a.def.income; })[0];
+      var pool = options.filter(function (o) { return !o.def.income; });
+      var choice = farm || pick(pool, random);
+      if (choice) {
+        var site = pick(choice.sites, random);
+        return done({ type: 'build', typeId: choice.def.id, plotId: site.plot.id, facing: pick(site.dirs, random) });
+      }
+    }
+    return done({ type: 'endTurn' });
+  }
+
   // ---------------- top level ----------------
-  function decide(s) {
+  function decide(s, options) {
     var p = s.players[s.current];
-    var lvl = (p.aiLevel === 'hard') ? 'hard' : 'easy';
+    var random = options && options.random || Math.random;
+    var level = D.normalizeAiLevel(options && options.level || p.aiLevel, 'easy');
+    var lvl = level === 'hard' ? 'medium' : level;
     if (s.winner !== null || s.phase === 'gameover') return { type: 'endTurn' };
-    if (s.gameMode === 'survival' && lvl === 'hard') return decideSurvival(s, p);
+    if (level === 'easy') return decideEasy(s, p, random, options && options.stats);
+    if (level === 'hard' && (!options || options.experimentalHard !== false) &&
+        (D.AI_LEVELS.includes('hard') || options && options.experimentalHard === true)) {
+      return (Hard || root.GGHardAI).decide(s, apply, options && options.stats, raceProposal);
+    }
+    if (s.gameMode === 'survival' && lvl === 'medium') return decideSurvival(s, p, random);
     if (s.phase === 'roll') return decidePreroll(s, p, lvl);
     if (s.phase === 'rolled') return decideRolled(s, p, lvl);
-    if (s.phase === 'fork') return decideFork(s, p, lvl);
+    if (s.phase === 'fork') return decideFork(s, p, lvl, random);
     if (s.phase !== 'action') return { type: 'endTurn' };      // 'move' self-paces
 
-    var a = decideSniper(s, p, lvl); if (a) return a;
-    a = decideItem(s, p, lvl); if (a) return a;
-    if (lvl === 'hard') { a = decideShop(s, p); if (a) return a; }
-    a = decideBuild(s, p, lvl); if (a) return a;
+    return decideAction(s, p, lvl, random);
+  }
+
+  function raceProposal(s, random) {
+    return decideAction(s, s.players[s.current], 'medium', random);
+  }
+
+  function decideAction(s, p, lvl, random) {
+    var a = decideSniper(s, p, lvl, random); if (a) return a;
+    a = decideItem(s, p, lvl, random); if (a) return a;
+    if (lvl === 'medium') { a = decideShop(s, p); if (a) return a; }
+    a = decideBuild(s, p, lvl, random); if (a) return a;
     return { type: 'endTurn' };
   }
 
   // Apply an action through the ordinary engine API. Returns the new state (unchanged if
   // the engine rejected it — callers use that to avoid retry loops).
-  function apply(s, act) {
+  function applyEngine(s, act) {
     switch (act.type) {
       case 'roll': return E.rollDice(s);
       case 'reroll': return E.useReroll(s);
@@ -1400,15 +1542,24 @@
       case 'buyShop': return E.buyShop(s);
       case 'buyItem': return E.buyItem(s, act.itemId);
       case 'buyShovel': return E.buyShovel(s);
+      case 'shovel': return E.shovelFortress(s, act.fortressId);
       case 'endTurn': return E.endTurn(s);
       default: return s;
     }
   }
+  function apply(s, act) {
+    var next = applyEngine(s, act);
+    if (!act.easyMemory || next === s) return next;
+    var players = next.players.slice();
+    players[s.current] = Object.assign({}, players[s.current], { aiEasy: Object.assign({}, act.easyMemory) });
+    return Object.assign({}, next, { players: players });
+  }
 
-  var API = { decide: decide, apply: apply };
+  var API = { decide: decide, apply: apply, EASY_PARAMETERS: EASY_PARAMETERS };
   // Test-only hooks: the target-ranking metrics, so their behaviour can be asserted directly.
   API._test = { stepsToFinish: stepsToFinish, stepsToLastCheckpoint: stepsToLastCheckpoint, lastCheckpointDist: lastCheckpointDist, warpMark: warpMark,
-    torchGain: torchGain, torchAdjacent: torchAdjacent, friendlyGunsAdjacent: friendlyGunsAdjacent, wallnutCovers: wallnutCovers };
+    torchGain: torchGain, torchAdjacent: torchAdjacent, friendlyGunsAdjacent: friendlyGunsAdjacent, wallnutCovers: wallnutCovers,
+    easyBuildOptions: easyBuildOptions };
   root.GGAI = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof self !== 'undefined' ? self : this);

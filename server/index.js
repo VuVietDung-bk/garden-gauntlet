@@ -39,6 +39,8 @@ const mapCount = loadMaps(D, M);
 const db = new Db();                         // §8 persistence (portable JSON store)
 const rest = createRest(db);                 // §8/§9 REST endpoints
 const rooms = new RoomManager({ D: D, E: E, AI: AI, db: db });
+// Operators request aggregate diagnostics locally; no public metrics/admin endpoint.
+process.on('SIGUSR2', () => console.log(JSON.stringify(rooms.aiReport())));
 
 const server = http.createServer((req, res) => {
   var url = req.url.split('?')[0];
@@ -94,6 +96,9 @@ function handleWsAuth(ws, msg) {
     if (!u) { ws.userId = null; protocol.error(ws, 'bad_token', 'unknown user'); return; }
     ws.userId = u.id; ws.userName = u.displayName; ws.userAvatar = u.avatar;
     protocol.send(ws, 'authed', { user: auth.publicUser(u) });
+  }).catch((error) => {
+    console.error('WebSocket auth database lookup failed:', error.code || error.name);
+    protocol.error(ws, 'server_error', 'could not verify account');
   });
 }
 
@@ -122,4 +127,4 @@ db.init()
     process.exit(1);
   });
 
-module.exports = { server: server, wss: wss };
+module.exports = { server: server, wss: wss, rooms: rooms };

@@ -129,7 +129,38 @@
       });
   }
 
-  var API = { buildMap: buildMap, loadMaps: loadMaps, expandWaypoints: expandWaypoints };
+  function validateMap(json) {
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return { ok: false, error: 'map must be a JSON object' };
+    if (typeof json.name !== 'string' || !json.name.trim()) return { ok: false, error: 'map needs a name' };
+    function coordinate(cell) { return Array.isArray(cell) && cell.length === 2 && cell.every(Number.isSafeInteger); }
+    if (!coordinate(json.start)) return { ok: false, error: 'start must be an integer [x, y] cell' };
+    if (json.checkpoints != null && (!Array.isArray(json.checkpoints) || !json.checkpoints.every(coordinate))) {
+      return { ok: false, error: 'checkpoints must be integer [x, y] cells' };
+    }
+    if (!Array.isArray(json.paths) || json.paths.length < 1) return { ok: false, error: 'add at least one path' };
+    if (json.paths.length > 200) return { ok: false, error: 'too many paths (max 200)' };
+    var wps = 0;
+    for (var i = 0; i < json.paths.length; i++) {
+      var p = json.paths[i];
+      if (!p || !Array.isArray(p.waypoints) || p.waypoints.length < 2) return { ok: false, error: 'each path needs at least 2 waypoints' };
+      if (!p.waypoints.every(coordinate)) return { ok: false, error: 'waypoints must be integer [x, y] cells' };
+      wps += p.waypoints.length;
+    }
+    if (wps > 4000) return { ok: false, error: 'too many waypoints (max 4000)' };
+    var size = 0;
+    try { size = JSON.stringify(json).length; } catch (e) { return { ok: false, error: 'map is not serializable' }; }
+    if (size > 100000) return { ok: false, error: 'map is too large (max 100KB)' };
+
+    var built;
+    try { built = buildMap(json); }
+    catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+    if (!built.tiles || built.tiles.length < 2) return { ok: false, error: 'map has too few road tiles' };
+    var startTile = built.tiles.filter(function (t) { return t.id === built.start; })[0];
+    if (!startTile || !startTile.out || startTile.out.length < 1) return { ok: false, error: 'the start tile has no outgoing road (make the track a loop)' };
+    return { ok: true, built: built };
+  }
+
+  var API = { buildMap: buildMap, validateMap: validateMap, loadMaps: loadMaps, expandWaypoints: expandWaypoints };
   root.GGMaps = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "style": "Original botanical ink illustrations; no eyes; transparent background",
+  "viewBox": [
+    0,
+    0,
+    96,
+    96
+  ],
+  "sizes": [
+    24,
+    48,
+    128
+  ],
+  "directionalFacing": "E",
+  "assets": [
+    {
+      "kind": "plants",
+      "id": "pea",
+      "name": "Peashooter",
+      "src": "/art/plants/pea.svg",
+      "directional": true,
+      "bytes": 884
+    },
+    {
+      "kind": "plants",
+      "id": "sunbud",
+      "name": "Sunflower",
+      "src": "/art/plants/sunbud.svg",
+      "directional": false,
+      "bytes": 1596
+    },
+    {
+      "kind": "plants",
+      "id": "wallnut",
+      "name": "Wall-nut",
+      "src": "/art/plants/wallnut.svg",
+      "directional": false,
+      "bytes": 575
+    },
+    {
+      "kind": "plants",
+      "id": "potato",
+      "name": "Potato Mine",
+      "src": "/art/plants/potato.svg",
+      "directional": false,
+      "bytes": 564
+    },
+    {
+      "kind": "plants",
+      "id": "snow",
+      "name": "Snow Pea",
+      "src": "/art/plants/snow.svg",
+      "directional": true,
+      "bytes": 1138
+    },
+    {
+      "kind": "plants",
+      "id": "chomper",
+      "name": "Chomper",
+      "src": "/art/plants/chomper.svg",
+      "directional": true,
+      "bytes": 780
+    },
+    {
+      "kind": "plants",
+      "id": "repeater",
+      "name": "Repeater",
+      "src": "/art/plants/repeater.svg",
+      "directional": true,
+      "bytes": 1044
+    },
+    {
+      "kind": "plants",
+      "id": "puff",
+      "name": "Puff-shroom",
+      "src": "/art/plants/puff.svg",
+      "directional": false,
+      "bytes": 630
+    },
+    {
+      "kind": "plants",
+      "id": "torch",
+      "name": "Torchwood",
+      "src": "/art/plants/torch.svg",
+      "directional": false,
+      "bytes": 728
+    },
+    {
+      "kind": "plants",
+      "id": "tallnut",
+      "name": "Tall-nut",
+      "src": "/art/plants/tallnut.svg",
+      "directional": false,
+      "bytes": 550
+    },
+    {
+      "kind": "plants",
+      "id": "magshroom",
+      "name": "Magnet-shroom",
+      "src": "/art/plants/magshroom.svg",
+      "directional": false,
+      "bytes": 783
+    },
+    {
+      "kind": "plants",
+      "id": "twinsun",
+      "name": "Twin Sunflower",
+      "src": "/art/plants/twinsun.svg",
+      "directional": false,
+      "bytes": 2899
+    },
+    {
+      "kind": "plants",
+      "id": "goldmag",
+      "name": "Sun Magnet",
+      "src": "/art/plants/goldmag.svg",
+      "directional": false,
+      "bytes": 838
+    },
+    {
+      "kind": "plants",
+      "id": "cattail",
+      "name": "Bamboo Shoot",
+      "src": "/art/plants/cattail.svg",
+      "directional": true,
+      "bytes": 809
+    },
+    {
+      "kind": "plants",
+      "id": "bramble",
+      "name": "Bramble Trap",
+      "src": "/art/plants/bramble.svg",
+      "directional": false,
+      "bytes": 594
+    },
+    {
+      "kind": "plants",
+      "id": "cactus",
+      "name": "Banana Launcher",
+      "src": "/art/plants/cactus.svg",
+      "directional": false,
+      "bytes": 704
+    },
+    {
+      "kind": "plants",
+      "id": "goopea",
+      "name": "Goo Peashooter",
+      "src": "/art/plants/goopea.svg",
+      "directional": true,
+      "bytes": 1179
+    },
+    {
+      "kind": "plants",
+      "id": "witch",
+      "name": "Witch Hazel",
+      "src": "/art/plants/witch.svg",
+      "directional": true,
+      "bytes": 850
+    },
+    {
+      "kind": "plants",
+      "id": "chard",
+      "name": "Chard Guard",
+      "src": "/art/plants/chard.svg",
+      "directional": true,
+      "bytes": 602
+    },
+    {
+      "kind": "plants",
+      "id": "thyme",
+      "name": "Thyme Warp",
+      "src": "/art/plants/thyme.svg",
+      "directional": false,
+      "bytes": 839
+    },
+    {
+      "kind": "items",
+      "id": "antidote",
+      "name": "Antidote",
+      "src": "/art/items/antidote.svg",
+      "directional": false,
+      "bytes": 594
+    },
+    {
+      "kind": "items",
+      "id": "heal",
+      "name": "First-Aid Berry",
+      "src": "/art/items/heal.svg",
+      "directional": false,
+      "bytes": 659
+    },
+    {
+      "kind": "items",
+      "id": "blindbox",
+      "name": "Blind Box",
+      "src": "/art/items/blindbox.svg",
+      "directional": false,
+      "bytes": 602
+    },
+    {
+      "kind": "items",
+      "id": "aegis",
+      "name": "Aegis Charm",
+      "src": "/art/items/aegis.svg",
+      "directional": false,
+      "bytes": 593
+    },
+    {
+      "kind": "items",
+      "id": "swap",
+      "name": "Warp Whistle",
+      "src": "/art/items/swap.svg",
+      "directional": false,
+      "bytes": 622
+    },
+    {
+      "kind": "items",
+      "id": "mine",
+      "name": "Spore Mine",
+      "src": "/art/items/mine.svg",
+      "directional": false,
+      "bytes": 693
+    },
+    {
+      "kind": "items",
+      "id": "rocket",
+      "name": "Seeker Rocket",
+      "src": "/art/items/rocket.svg",
+      "directional": false,
+      "bytes": 638
+    },
+    {
+      "kind": "items",
+      "id": "gamble",
+      "name": "Calculated Gamble",
+      "src": "/art/items/gamble.svg",
+      "directional": false,
+      "bytes": 750
+    },
+    {
+      "kind": "bots",
+      "id": "sprout",
+      "name": "sprout",
+      "src": "/art/bots/sprout.svg",
+      "directional": false,
+      "bytes": 639
+    },
+    {
+      "kind": "bots",
+      "id": "cap",
+      "name": "cap",
+      "src": "/art/bots/cap.svg",
+      "directional": false,
+      "bytes": 795
+    },
+    {
+      "kind": "bots",
+      "id": "reed",
+      "name": "reed",
+      "src": "/art/bots/reed.svg",
+      "directional": false,
+      "bytes": 672
+    },
+    {
+      "kind": "bots",
+      "id": "thorn",
+      "name": "thorn",
+      "src": "/art/bots/thorn.svg",
+      "directional": false,
+      "bytes": 622
+    },
+    {
+      "kind": "ui",
+      "id": "sun",
+      "name": "sun",
+      "src": "/art/ui/sun.svg",
+      "directional": false,
+      "bytes": 1190
+    },
+    {
+      "kind": "ui",
+      "id": "heart",
+      "name": "heart",
+      "src": "/art/ui/heart.svg",
+      "directional": false,
+      "bytes": 312
+    },
+    {
+      "kind": "ui",
+      "id": "clover",
+      "name": "clover",
+      "src": "/art/ui/clover.svg",
+      "directional": false,
+      "bytes": 429
+    },
+    {
+      "kind": "ui",
+      "id": "shovel",
+      "name": "shovel",
+      "src": "/art/ui/shovel.svg",
+      "directional": false,
+      "bytes": 404
+    },
+    {
+      "kind": "ui",
+      "id": "sniper",
+      "name": "sniper",
+      "src": "/art/ui/sniper.svg",
+      "directional": false,
+      "bytes": 686
+    },
+    {
+      "kind": "ui",
+      "id": "build",
+      "name": "build",
+      "src": "/art/ui/build.svg",
+      "directional": false,
+      "bytes": 369
+    },
+    {
+      "kind": "ui",
+      "id": "bag",
+      "name": "bag",
+      "src": "/art/ui/bag.svg",
+      "directional": false,
+      "bytes": 397
+    },
+    {
+      "kind": "ui",
+      "id": "dice",
+      "name": "dice",
+      "src": "/art/ui/dice.svg",
+      "directional": false,
+      "bytes": 724
+    },
+    {
+      "kind": "ui",
+      "id": "book",
+      "name": "book",
+      "src": "/art/ui/book.svg",
+      "directional": false,
+      "bytes": 403
+    },
+    {
+      "kind": "ui",
+      "id": "help",
+      "name": "help",
+      "src": "/art/ui/help.svg",
+      "directional": false,
+      "bytes": 369
+    },
+    {
+      "kind": "ui",
+      "id": "shield",
+      "name": "shield",
+      "src": "/art/ui/shield.svg",
+      "directional": false,
+      "bytes": 583
+    },
+    {
+      "kind": "ui",
+      "id": "recharge",
+      "name": "recharge",
+      "src": "/art/ui/recharge.svg",
+      "directional": false,
+      "bytes": 356
+    },
+    {
+      "kind": "ui",
+      "id": "direction",
+      "name": "direction",
+      "src": "/art/ui/direction.svg",
+      "directional": false,
+      "bytes": 316
+    },
+    {
+      "kind": "ui",
+      "id": "slow",
+      "name": "slow",
+      "src": "/art/ui/slow.svg",
+      "directional": false,
+      "bytes": 363
+    },
+    {
+      "kind": "ui",
+      "id": "root",
+      "name": "root",
+      "src": "/art/ui/root.svg",
+      "directional": false,
+      "bytes": 365
+    },
+    {
+      "kind": "ui",
+      "id": "poison",
+      "name": "poison",
+      "src": "/art/ui/poison.svg",
+      "directional": false,
+      "bytes": 402
+    },
+    {
+      "kind": "ui",
+      "id": "regen",
+      "name": "regen",
+      "src": "/art/ui/regen.svg",
+      "directional": false,
+      "bytes": 392
+    },
+    {
+      "kind": "ui",
+      "id": "lucky",
+      "name": "lucky",
+      "src": "/art/ui/lucky.svg",
+      "directional": false,
+      "bytes": 427
+    },
+    {
+      "kind": "ui",
+      "id": "haste",
+      "name": "haste",
+      "src": "/art/ui/haste.svg",
+      "directional": false,
+      "bytes": 300
+    },
+    {
+      "kind": "ui",
+      "id": "rangeboost",
+      "name": "rangeboost",
+      "src": "/art/ui/rangeboost.svg",
+      "directional": false,
+      "bytes": 417
+    }
+  ]
+}

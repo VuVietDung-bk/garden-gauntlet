@@ -64,10 +64,14 @@
   // Convenience wrappers matching the server protocol (§5.1).
   GGNet.prototype.createRoom = function (opts) { this.send(Object.assign({ t: 'create_room' }, opts)); };
   GGNet.prototype.joinRoom = function (opts) { this.send(Object.assign({ t: 'join_room' }, opts)); };
-  GGNet.prototype.lobbySet = function (opts) { this.send(Object.assign({ t: 'lobby_set' }, opts)); };
+  GGNet.prototype.lobbySet = function (opts) { this.send(Object.assign({ t: 'lobby_set', aiLevelVersion: root.GGData.AI_LEVEL_VERSION, clientAiLevelVersion: root.GGData.AI_LEVEL_VERSION }, opts)); };
   GGNet.prototype.lobbyConfig = function (opts) { this.send(Object.assign({ t: 'lobby_config' }, opts)); };
   GGNet.prototype.start = function () { this.send({ t: 'start' }); };
-  GGNet.prototype.intent = function (a) { this.send(Object.assign({ t: 'intent' }, a)); };
+  GGNet.prototype.intent = function (a) {
+    if (this.status !== 'open' || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(Object.assign({ t: 'intent' }, a)));
+    return true;
+  };
   GGNet.prototype.spectate = function (opts) { this.send(Object.assign({ t: 'spectate' }, opts)); };
   GGNet.prototype.unspectate = function () { this.send({ t: 'unspectate' }); };
   GGNet.prototype.leave = function () { this.send({ t: 'leave' }); };

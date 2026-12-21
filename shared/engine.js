@@ -5,6 +5,30 @@
 (function (root) {
   'use strict';
   var D = (typeof require !== 'undefined') ? require('./data.js') : root.GGData;
+  var fortressDefinitions = new Map(D.FORTRESSES.map(function (def) { return [def.id, def]; }));
+  var itemDefinitions = new Map(D.SUPPORT_ITEMS.map(function (def) { return [def.id, def]; }));
+  var CURRENT_PLAYER_ONLY = { keepOtherPlayers: true, keepFortressRecords: true };
+  var KEEP_FORTRESS_RECORDS = { keepFortressRecords: true };
+  var KEEP_OTHER_PLAYERS = { keepOtherPlayers: true };
+  var combatObserver;
+
+  // Offline replays can observe a single official action without adding fields
+  // to snapshots or changing the log used by the client.
+  function observeCombat(observer, apply) {
+    var previous = combatObserver;
+    combatObserver = observer;
+    try { return apply(); }
+    finally { combatObserver = previous; }
+  }
+
+  function combatEvent(s, kind, victim, amount, source, fort, from) {
+    combatObserver({
+      kind: kind, turn: s.turn, victim: victim.id, tile: victim.tile,
+      checkpoint: victim.lastCheckpoint || s.map.start, lap: victim.laps, hp: victim.hp,
+      amount: amount, source: source, fortressId: fort && fort.id, plotId: fort && fort.plotId,
+      from: from
+    });
+  }
 
   // Shovel tuning that is fixed by design (NOT per-game configurable):
   var SHOVEL_MAX_LEVEL = 5;          // 5 upgrades
@@ -12,7 +36,8 @@
 
   // Deep-clone only the mutable state; the map graph (map/distToStart/rev) is
   // immutable during play, so we keep it by reference for speed and stable identity.
-  function clone(s) {
+  function clone(s, simulationOptions) {
+    if (s.simulatedKnockouts) return cloneSimulation(s, simulationOptions);
     var map = s.map, dist = s.distToStart, rev = s.rev;
     s.map = null; s.distToStart = null; s.rev = null;
     var c = JSON.parse(JSON.stringify(s));
@@ -20,8 +45,62 @@
     c.map = map; c.distToStart = dist; c.rev = rev;
     return c;
   }
-  function fortDef(id) { for (var i = 0; i < D.FORTRESSES.length; i++) if (D.FORTRESSES[i].id === id) return D.FORTRESSES[i]; return null; }
-  function itemDef(id) { for (var i = 0; i < D.SUPPORT_ITEMS.length; i++) if (D.SUPPORT_ITEMS[i].id === id) return D.SUPPORT_ITEMS[i]; return null; }
+  function cloneSimulation(s, options) {
+    // The planner only runs actions on existing boards. Config, graph, tile
+    // types, and previously revealed events are read-only during those actions.
+    // Actions that only read existing plants can share their records. The array
+    // stays separate so building in one branch cannot occupy its siblings' plots.
+    return Object.assign({}, s, {
+      players: s.players.map(function (player, seat) {
+        if (options?.keepOtherPlayers && seat !== s.current) return player;
+        var stock = {};
+        Object.keys(player.shopStock || {}).forEach(function (id) { stock[id] = Object.assign({}, player.shopStock[id]); });
+        return Object.assign({}, player, {
+          items: Object.assign({}, player.items), recharge: Object.assign({}, player.recharge),
+          cpVisited: Object.assign({}, player.cpVisited), shopStock: stock,
+          effects: player.effects.map(function (effect) { return Object.assign({}, effect); })
+        });
+      }),
+      fortresses: options?.keepFortressRecords ? s.fortresses.slice() :
+        s.fortresses.map(function (fort) { return { ...fort }; }),
+      mines: s.mines.map(function (mine) { return Object.assign({}, mine); }),
+      pending: s.pending && Object.assign({}, s.pending),
+      simulatedKnockouts: Object.assign({}, s.simulatedKnockouts), log: []
+    });
+  }
+  function fortDef(id) { return fortressDefinitions.get(id) || null; }
+  function itemDef(id) { return itemDefinitions.get(id) || null; }
+
+  // Plant count shrinks after shovels, rockets and explosions. A saved sequence keeps
+  // replacement plants distinct even when several builds happen during the same turn.
+  function allocateFortressId(s) {
+    var sequence = Number.isSafeInteger(s.nextFortressId) && s.nextFortressId >= 0 ? s.nextFortressId : 0;
+    s.fortresses.forEach(function (fort) {
+      var match = /^f(\d+)_\d+$/.exec(fort.id);
+      var serial = match && Number(match[1]);
+      if (Number.isSafeInteger(serial)) sequence = Math.max(sequence, serial + 1);
+    });
+    s.nextFortressId = sequence + 1;
+    return 'f' + sequence + '_' + s.turn;
+  }
+
+  // Repair ambiguous legacy snapshots before clients receive their next target list.
+  // Unique old IDs and snapshots without duplicates remain unchanged.
+  function normalizeFortressIds(s0) {
+    var seen = new Set();
+    var ambiguous = s0.fortresses.some(function (fort) {
+      if (seen.has(fort.id)) return true;
+      seen.add(fort.id); return false;
+    });
+    if (!ambiguous) return s0;
+    var s = clone(s0);
+    seen.clear();
+    s.fortresses.forEach(function (fort) {
+      if (seen.has(fort.id)) fort.id = allocateFortressId(s);
+      seen.add(fort.id);
+    });
+    return s;
+  }
 
   // ---------- deterministic RNG (seeded, lives IN state) ----------
   // Every random draw runs through this so a game is fully reproducible from its seed: two
@@ -59,6 +138,7 @@
   // so a long game never grows the state we clone on every action.
   var LOG_CAP = 200;
   function log(s, text, kind) {
+    if (s.simulatedKnockouts) return;
     s.logSeq = (s.logSeq || 0) + 1;
     s.log.push({ text: text, kind: kind || 'info', seq: s.logSeq });
     if (s.log.length > LOG_CAP) s.log.splice(0, s.log.length - LOG_CAP);
@@ -82,7 +162,16 @@
   function checkLapWin(s, p) { return s.gameMode !== 'survival' && p.laps >= s.targetLaps; }
   // Winner label for logs: the team in 2v2, otherwise the player.
   function winLogName(s, p) { return (s.gameMode === '2v2' && p.team != null) ? ('Team ' + (p.team === 0 ? 'A' : 'B')) : p.name; }
-  function tilesIndex(map) { var idx = {}; map.tiles.forEach(function (t) { idx[t.id] = t; }); return idx; }
+  var tileIndexes = new WeakMap();
+  function tilesIndex(map) {
+    var index = tileIndexes.get(map);
+    if (!index) {
+      index = {};
+      map.tiles.forEach(function (tile) { index[tile.id] = tile; });
+      tileIndexes.set(map, index);
+    }
+    return index;
+  }
 
   // ---------- effects ----------
   function addEffect(s, p, effect, turns, power) {
@@ -175,14 +264,18 @@
   // restores full immunity — damage included. `aegisStacks` counts charms active this ward.
   function aegisWards(p) { return (p.aegisStacks || 0) >= 1; }   // blocks non-damage harm
   function aegisFull(p) { return (p.aegisStacks || 0) >= 2; }    // a stacked pair also blocks damage
-  function applyHit(s, victim, damage, fx, sourceText) {
+  function applyHit(s, victim, damage, fx, sourceText, fort) {
     if (aegisFull(victim)) { log(s, victim.name + ' is fully warded and ignores ' + sourceText + '.', 'shield'); return; }
     var shield = hasEffect(victim, 'shield');
     if (shield) { removeEffect(victim, 'shield'); log(s, victim.name + '\'s shield blocks ' + sourceText + '.', 'shield'); return; }
     var dmg = damage, vuln = hasEffect(victim, 'vulnerable');
     if (vuln && dmg > 0) dmg += vuln.power;
-    if (dmg > 0) { victim.hp -= dmg; log(s, sourceText + ' hits ' + victim.name + ' for ' + dmg + '.', 'hit'); }
-    if (fx) applyFx(s, victim, fx, sourceText);
+    if (dmg > 0) {
+      victim.hp -= dmg;
+      if (combatObserver) combatEvent(s, 'damage', victim, dmg, fort.type, fort);
+      log(s, sourceText + ' hits ' + victim.name + ' for ' + dmg + '.', 'hit');
+    }
+    if (fx) applyFx(s, victim, fx, sourceText, fort);
   }
 
   // Random support-item drop (shop tile / "item" gift). Rarity scales with price:
@@ -211,7 +304,7 @@
     }
   }
 
-  function applyFx(s, p, fx, sourceText) {
+  function applyFx(s, p, fx, sourceText, fort) {
     // A ward blocks harmful fx — but a single charm lets DIRECT DAMAGE through; only a full
     // (stacked) ward stops damage too.
     if (aegisWards(p) && isHarmfulFx(fx) && (aegisFull(p) || fx.kind !== 'damage')) {
@@ -225,7 +318,10 @@
       case 'goldpct': { var gl = Math.floor(p.gold * fx.rate); p.gold -= gl; log(s, p.name + ' loses ' + gl + ' sun to rot.', 'debuff'); break; }
       case 'interest': { var g = Math.floor(p.gold * fx.rate); p.gold += g; log(s, p.name + ' earns ' + g + ' interest.', 'gift'); break; }
       case 'heal': p.hp = Math.min(p.maxHp, p.hp + fx.amount); log(s, p.name + ' heals ' + fx.amount + '.', 'gift'); break;
-      case 'damage': p.hp -= fx.amount; log(s, p.name + ' takes ' + fx.amount + ' damage.', 'hit'); break;
+      case 'damage':
+        p.hp -= fx.amount;
+        if (combatObserver) combatEvent(s, 'damage', p, fx.amount, sourceText);
+        log(s, p.name + ' takes ' + fx.amount + ' damage.', 'hit'); break;
       case 'item': { var ni = fx.count || 1; for (var gii = 0; gii < ni; gii++) grantRandomItem(s, p); break; }
       case 'loseitems': loseRandomItems(s, p, fx.amount); break;
       case 'reroll': p.rerolls += (fx.amount || 1); log(s, p.name + ' gains ' + (fx.amount || 1) + ' reroll' + ((fx.amount || 1) > 1 ? 's' : '') + '.', 'gift'); break;
@@ -239,7 +335,11 @@
         break;
       }
       case 'teleport': walkForward(s, p, fx.amount); log(s, p.name + ' warps ' + fx.amount + ' forward.', 'gift'); break;
-      case 'knockback': walkBackward(s, p, fx.amount); log(s, p.name + ' is knocked back ' + fx.amount + '.', 'debuff'); break;
+      case 'knockback': {
+        var from = p.tile, steps = walkBackward(s, p, fx.amount);
+        if (combatObserver) combatEvent(s, 'knockback', p, steps, fort ? fort.type : sourceText, fort, from);
+        log(s, p.name + ' is knocked back ' + fx.amount + '.', 'debuff'); break;
+      }
       case 'disable': { var owned = s.fortresses.filter(function (f) { return f.owner === p.id; }); if (owned.length) { var f = owned[randInt(s, owned.length)]; f.disabledTurns = Math.max(f.disabledTurns, fx.turns); log(s, p.name + '\'s ' + fortDef(f.type).name + ' is jammed.', 'debuff'); } break; }
       case 'status': addEffect(s, p, fx.effect, fx.turns, fx.power); log(s, p.name + ': ' + D.EFFECTS[fx.effect].name + '.', D.EFFECTS[fx.effect].good ? 'gift' : 'debuff'); break;
       default: break;
@@ -326,6 +426,7 @@
       if (best === null) { if (!preds.length) break; best = preds[0]; }
       p.tile = best;
     }
+    return i;
   }
 
   // ---------- combat ----------
@@ -353,21 +454,24 @@
   function fireAt(s, victim, isLanding) {
     var vt = tilesIndex(s.map)[victim.tile], toRemove = [];
     for (var i = 0; i < s.fortresses.length; i++) {
-      var f = s.fortresses[i], def = fortDef(f.type);
+      var f = s.fortresses[i];
       if (f.owner === victim.id || sameTeam(s, s.players[f.owner], victim)) continue; // never fire on yourself or a teammate
+      var def = fortDef(f.type);
       if (def.category === 'economy' || def.category === 'buff' || def.category === 'wall' || def.category === 'decoy' || def.category === 'reset' || def.global) continue;
       if (def.landOnly && !isLanding) continue;
       if (f.cooldownLeft > 0 || f.disabledTurns > 0) continue; // includes the arming period
+      // A straight shot cannot reach off-axis tiles, even with a range boost.
+      if (def.directional && vt.x !== f.x && vt.y !== f.y) continue;
       if (!coversTile(f, vt.x, vt.y, effRange(s, f))) continue;
       var owner = s.players[f.owner], src = def.name + ' (' + owner.name + ')';
       if (def.instakill) {
         log(s, src + ' lunges at ' + victim.name + '!', 'hit');
-        applyHit(s, victim, victim.hp, def.fx, src); // exactly lethal, but a shield still blocks it
+        applyHit(s, victim, victim.hp, def.fx, src, f); // exactly lethal, but a shield still blocks it
       } else if (def.steal) {
         if (aegisWards(victim)) { log(s, victim.name + ' is warded and loses nothing to ' + src + '.', 'shield'); }
-        else { stealFrom(s, owner, victim, def.steal, src); if (def.fx) applyFx(s, victim, def.fx, src); }
+        else { stealFrom(s, owner, victim, def.steal, src); if (def.fx) applyFx(s, victim, def.fx, src, f); }
       } else {
-        applyHit(s, victim, effDamage(s, f), def.fx, src);
+        applyHit(s, victim, effDamage(s, f), def.fx, src, f);
       }
       f.cooldownLeft = def.cooldown;
       if (def.uses) { f.usesLeft -= 1; if (f.usesLeft <= 0) toRemove.push(f.id); }
@@ -391,6 +495,10 @@
 
   function resetIfDead(s, p) {
     if (p.hp > 0) return false;
+    if (combatObserver && p.alive) combatEvent(s, 'wipe', p);
+    if (s.simulatedKnockouts && p.alive) {
+      s.simulatedKnockouts[p.id] = (s.simulatedKnockouts[p.id] || 0) + 1;
+    }
     // Survival: losing all HP eliminates you for good — no respawn, no max-HP growth. Your
     // token stays put and your plants/mines remain on the board as live hazards (owner-keyed
     // firing never needed you alive). Last survivor wins.
@@ -458,6 +566,20 @@
     return best;
   }
 
+  function rocketImpact(s, fort) {
+    return wallnutShield(s, fort, null) || fort;
+  }
+
+  function previewRocketHit(s, struck) {
+    var left = shieldLeftOf(struck) - 1;
+    var fortresses = left > 0
+      ? s.fortresses.map(function (f) {
+        return f.id === struck.id ? Object.assign({}, f, { shieldLeft: left }) : f;
+      })
+      : s.fortresses.filter(function (f) { return f.id !== struck.id; });
+    return Object.assign({}, s, { fortresses: fortresses });
+  }
+
   function detonate(s, mine) {
     var r = mine.radius || 1, idx = tilesIndex(s.map);
     s.boomCount = (s.boomCount || 0) + 1;
@@ -469,9 +591,15 @@
       var t = idx[pl.tile];
       if (t && Math.max(Math.abs(t.x - mine.x), Math.abs(t.y - mine.y)) <= r) {
         if (aegisFull(pl)) { log(s, pl.name + ' is fully warded from the blast.', 'shield'); return; }
-        pl.hp -= mine.damage; log(s, pl.name + ' is caught in the blast (-' + mine.damage + ').', 'hit'); resetIfDead(s, pl);
+        pl.hp -= mine.damage;
+        if (combatObserver) combatEvent(s, 'damage', pl, mine.damage, 'mine');
+        log(s, pl.name + ' is caught in the blast (-' + mine.damage + ').', 'hit'); resetIfDead(s, pl);
       }
     });
+    detonateFortresses(s, mine, r);
+  }
+
+  function detonateFortresses(s, mine, r) {
     // Fortress destruction, resolved in three passes: AREA nuts (Tall-nut) first, since one
     // hit of theirs saves their whole 3×3 at once; then per-plant nuts (Wall-nut) for what
     // is left; then whatever nobody covered. Nuts pay their hits at the end and only fall
@@ -521,6 +649,29 @@
       }
     });
     s.fortresses = s.fortresses.filter(function (f) { return toRemove.indexOf(f.id) === -1; });
+  }
+
+  // The fuse gives players time to move. Preview only the plants in the blast
+  // on the current board, using the same shield rules as the resolution.
+  function previewMineImpact(s, mine) {
+    var r = mine.radius || 1;
+    var nearby = s.fortresses.filter(function (f) {
+      var def = fortDef(f.type);
+      // An area shield can protect plants while standing outside the blast.
+      return Math.max(Math.abs(f.x - mine.x), Math.abs(f.y - mine.y)) <= r + (def.protectRadius || 0);
+    });
+    var preview = Object.assign({}, s, {
+      fortresses: nearby.map(function (f) { return Object.assign({}, f); }),
+      simulatedKnockouts: {}
+    });
+    detonateFortresses(preview, mine, r);
+    var remaining = new Map(preview.fortresses.map(function (f) { return [f.id, f]; }));
+    return {
+      removed: nearby.filter(function (f) { return !remaining.has(f.id); }),
+      shieldSpent: nearby.filter(function (f) {
+        return remaining.has(f.id) && shieldLeftOf(remaining.get(f.id)) < shieldLeftOf(f);
+      })
+    };
   }
   // Mines count down per ROUND: a mine ticks only on ITS OWNER's turn (like fortress
   // cooldowns), so fuse is measured in the owner's own turns, not in raw turns.
@@ -578,9 +729,9 @@
     var cfg = Object.assign({}, D.CONFIG, overrides || {});
     var s = {
       mapId: mapId, map: map, distToStart: bfsFromStart(map), rev: reverseAdj(map),
-      config: cfg,
+      config: cfg, aiLevelVersion: D.AI_LEVEL_VERSION,
       targetLaps: targetLaps || cfg.defaultTargetLaps,
-      players: [], fortresses: [], mines: [], tileType: {},
+      players: [], fortresses: [], nextFortressId: 0, mines: [], tileType: {},
       gameMode: cfg.gameMode || 'race',
       current: 0, turn: 1, phase: 'roll', dice: null, pending: null,
       log: [], logSeq: 0, winner: null, winnerTeam: null, lastBoom: null, boomCount: 0,
@@ -594,7 +745,7 @@
     playerConfigs.forEach(function (pc, i) {
       s.players.push({
         id: i, name: pc.name, color: pc.color, accent: pc.accent, avatar: pc.avatar,
-        kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: pc.aiLevel === 'hard' ? 'hard' : 'easy',
+        kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: D.normalizeAiLevel(pc.aiLevel, 'easy'),
         // 2v2 pairs turn positions 1+4 vs 2+3, i.e. ids {0,3} = Team A, {1,2} = Team B, so
         // neither team takes both early turns. team is null outside 2v2. alive drives survival.
         team: (s.gameMode === '2v2') ? ((i === 0 || i === 3) ? 0 : 1) : null, alive: true,
@@ -643,7 +794,11 @@
       });
     }
     var pois = hasEffect(p, 'poison');
-    if (pois && !aegisFull(p)) { p.hp -= pois.power; log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p); }
+    if (pois && !aegisFull(p)) {
+      p.hp -= pois.power;
+      if (combatObserver) combatEvent(s, 'damage', p, pois.power, 'poison');
+      log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p);
+    }
     var rgn = hasEffect(p, 'regen');
     if (rgn && p.hp > 0 && p.hp < p.maxHp) { var h = Math.min(rgn.power, p.maxHp - p.hp); p.hp += h; log(s, p.name + ' regrows ' + h + ' HP.', 'gift'); }
     tickShopStock(s, p); // the player's own shop shelves refill on their own rounds
@@ -653,7 +808,7 @@
   }
 
   function rollDice(s0, forced) {
-    var s = clone(s0);
+    var s = clone(s0, CURRENT_PLAYER_ONLY);
     s.dice = forced || (1 + randInt(s, 6));
     s.chosenRoll = false;   // an actual throw, not a Calculated Gamble
     log(s, cur(s).name + ' rolls a ' + s.dice + '.', 'roll');
@@ -661,7 +816,7 @@
     return s;
   }
   function useReroll(s0) {
-    var s = clone(s0), p = cur(s);
+    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s);
     if (p.rerolls <= 0 || s.phase !== 'rolled') return s0;
     if (s.chosenRoll) return s0;   // a Calculated Gamble was deliberately named, not rolled
     p.rerolls -= 1; s.dice = 1 + randInt(s, 6);
@@ -669,7 +824,7 @@
     return s;
   }
   function commitMove(s0) {
-    var s = clone(s0), p = cur(s), steps = s.dice;
+    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s), steps = s.dice;
     var extra = hasEffect(p, 'extramove'); if (extra) steps += extra.power;
     var hst = hasEffect(p, 'haste'); if (hst) steps += hst.power; // lasts several turns, stacks with extramove
     if (aegisWards(p)) { /* warded: immune to movement effects (slow/root) this move */ }
@@ -836,20 +991,23 @@
     return r;
   }
 
+  function plantBuildBlock(s, typeId) {
+    var p = cur(s), def = fortDef(typeId);
+    if (!def) return 'unknown';
+    if (s.gameMode === 'survival' && (def.resetAll || def.instakill)) return 'survival';
+    if (hasEffect(p, 'buildlock')) return 'frost';
+    if (rechargeLeft(p, typeId) > 0) return 'recharge';
+    return p.gold < fortressCost(s, p.id, typeId) ? 'sun' : null;
+  }
+
   function buildFortress(s0, plotId, typeId, facing) {
-    var s = clone(s0), p = cur(s);
-    if (hasEffect(p, 'buildlock')) return s0;
-    if (rechargeLeft(p, typeId) > 0) return s0;
-    if (s.fortresses.some(function (f) { return f.plotId === plotId; })) return s0;
-    var plot = s.map.plots.filter(function (pl) { return pl.id === plotId; })[0];
+    if (plantBuildBlock(s0, typeId)) return s0;
+    if (s0.fortresses.some(function (f) { return f.plotId === plotId; })) return s0;
+    var plot = s0.map.plots.find(function (pl) { return pl.id === plotId; });
+    if (!plot) return s0;
     var def = fortDef(typeId);
-    if (!plot || !def) return s0;
-    // Survival bans (losing all HP is permanent there):
-    //  - Thyme Warp (resetAll) full-heals EVERYONE, undoing eliminations.
-    //  - Chomper (instakill) is a guaranteed elimination regardless of HP — too strong.
-    if (s.gameMode === 'survival' && (def.resetAll || def.instakill)) return s0;
+    var s = clone(s0, def.resetAll ? KEEP_FORTRESS_RECORDS : CURRENT_PLAYER_ONLY), p = cur(s);
     var cost = fortressCost(s, p.id, typeId);
-    if (p.gold < cost) return s0;
     p.gold -= cost;
     if (hasEffect(p, 'discount')) removeEffect(p, 'discount');
     if (def.recharge) p.recharge[typeId] = def.recharge;
@@ -861,7 +1019,7 @@
       return s;
     }
     // arm (Potato Mine) reuses cooldownLeft: it can't fire until it counts down to 0.
-    s.fortresses.push({ id: 'f' + s.fortresses.length + '_' + s.turn, owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: def.arm || 0, disabledTurns: 0, usesLeft: def.uses || 0, lifeLeft: def.lifespan || 0, shieldLeft: def.protectRadius ? (def.shieldHp || 1) : 0, paidCost: cost });
+    s.fortresses.push({ id: allocateFortressId(s), owner: p.id, plotId: plotId, x: plot.x, y: plot.y, type: typeId, facing: facing || 'N', cooldownLeft: def.arm || 0, disabledTurns: 0, usesLeft: def.uses || 0, lifeLeft: def.lifespan || 0, shieldLeft: def.protectRadius ? (def.shieldHp || 1) : 0, paidCost: cost });
     log(s, p.name + ' plants a ' + def.name + (def.directional ? ' facing ' + D.FACINGS[facing || 'N'].label : '') + ' for ' + cost + ' sun' + (def.arm ? ' — arming for ' + def.arm + ' rounds' : '') + '.', 'build');
     return s;
   }
@@ -928,7 +1086,7 @@
   }
 
   function buyShop(s0) {
-    var s = clone(s0), p = cur(s);
+    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s);
     if (p.shopOwned || p.gold < s.config.shopUnlockCost) return s0;
     p.gold -= s.config.shopUnlockCost; p.shopOwned = true;
     // shelves start FULL
@@ -937,13 +1095,17 @@
     log(s, p.name + ' unlocks the 🛍️ Item Shop for ' + s.config.shopUnlockCost + ' sun.', 'build');
     return s;
   }
+  function itemBuyBlock(s, itemId) {
+    var p = cur(s), def = itemDef(itemId);
+    if (!p.shopOwned) return 'shop_locked';
+    if (!def || def.cost === undefined) return 'unknown';
+    if (!(shopStockOf(p, itemId) > 0)) return 'stock';
+    return p.gold < def.cost ? 'sun' : null;
+  }
+
   function buyItem(s0, itemId) {
-    var s = clone(s0), p = cur(s);
-    if (!p.shopOwned) return s0;
-    var def = itemDef(itemId);
-    if (!def || def.cost === undefined || p.gold < def.cost) return s0;
-    var st = p.shopStock && p.shopStock[itemId];
-    if (!st || st.n <= 0) return s0; // out of stock — wait for a restock
+    if (itemBuyBlock(s0, itemId)) return s0;
+    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s), def = itemDef(itemId), st = p.shopStock[itemId];
     if (st.n >= def.stockMax) st.cd = def.restockEvery; // leaving a full shelf starts the timer
     st.n -= 1;
     p.gold -= def.cost;
@@ -962,7 +1124,7 @@
     var target = player(s, targetPlayerId);
     if (!target || target.id === p.id || sameTeam(s, p, target)) return s0; // no friendly fire in 2v2
     if (s.gameMode === 'survival' && !target.alive) return s0;              // can't snipe the eliminated
-    applyHit(s, target, effDamage(s, f), def.fx, def.name + ' (' + p.name + ')');
+    applyHit(s, target, effDamage(s, f), def.fx, def.name + ' (' + p.name + ')', f);
     resetIfDead(s, target); f.cooldownLeft = def.cooldown;
     return s;
   }
@@ -979,33 +1141,45 @@
   // Aegis rule (a SECOND Aegis may stack even though the slot is spent — but only onto a
   // first Aegis, never after some other unspammable, and never past two). The UI greys out
   // items with this; useItem enforces it too so an out-of-turn request is a clean no-op.
-  function canUseItem(s, itemId) {
-    if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return false;
+  function itemUseBlock(s, itemId) {
+    if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return 'phase';
     var p = cur(s), def = itemDef(itemId);
-    if (!def) return false;
-    if (!p.items[itemId] || p.items[itemId] <= 0) return false;
-    // Warp's only guard against finish-camping is the last checkpoint. A map with no
-    // checkpoints has no way to gate it, so Warp is disabled outright there.
-    if (itemId === 'swap' && !mapHasCheckpoints(s)) return false;
-    // Fog (nosniper) blinds your targeting: it blocks the Banana Launcher AND the Seeker
-    // Rocket, both of which "fire" at a chosen target across the board.
-    if (itemId === 'rocket' && hasEffect(p, 'nosniper')) return false;
-    if (def.preRollOnly && s.phase !== 'roll') return false;
-    if (def.postRollOnly && s.phase === 'roll') return false;
-    if (isSpammable(s, def)) return true;
-    if (itemId === 'aegis') {                       // stack a 2nd charm for full immunity
-      if ((p.aegisStacks || 0) >= 2) return false;                       // two is the cap
-      if (p.usedItemThisTurn && (p.aegisStacks || 0) === 0) return false; // slot taken by something else
-      return true;
+    if (!def) return 'unknown';
+    if (!p.items[itemId] || p.items[itemId] <= 0) return 'not_owned';
+    if (itemId === 'swap' && !mapHasCheckpoints(s)) return 'checkpoints';
+    if (itemId === 'rocket' && hasEffect(p, 'nosniper')) return 'fog';
+    if (def.preRollOnly && s.phase !== 'roll') return 'before_roll';
+    if (def.postRollOnly && s.phase === 'roll') return 'after_roll';
+    if (isSpammable(s, def)) return null;
+    if (itemId === 'aegis') {
+      if ((p.aegisStacks || 0) >= 2) return 'aegis_full';
+      if (p.aegisStacks > 0) return null;
     }
-    return !p.usedItemThisTurn;                      // every other unspammable: one per turn
+    return p.usedItemThisTurn ? 'item_spent' : null;
   }
+
+  function canUseItem(s, itemId) { return itemUseBlock(s, itemId) === null; }
 
   // Use a support item. target shape depends on the item: {playerId} | {fortressId} | {x,y}
   //   | {effect} (Antidote) | {steps} (Calculated Gamble)
   function useItem(s0, itemId, target) {
-    var s = clone(s0), p = cur(s);
-    if (!canUseItem(s, itemId)) return s0;
+    return applyItem(s0, itemId, target);
+  }
+
+  // Offline planning can enumerate a public outcome without changing the live draw.
+  function previewBlindBox(s0, prizeId) {
+    if (!s0.simulatedKnockouts || !itemDef('blindbox').odds.some(function (entry) { return entry.id === prizeId && entry.w > 0; })) return s0;
+    return applyItem(s0, 'blindbox', null, prizeId);
+  }
+
+  function applyItem(s0, itemId, target, prizeId) {
+    if (!canUseItem(s0, itemId)) return s0;
+    var cloneOptions;
+    if (itemId === 'antidote' || itemId === 'blindbox' || itemId === 'gamble' ||
+        itemId === 'heal' || itemId === 'aegis' || itemId === 'mine') cloneOptions = CURRENT_PLAYER_ONLY;
+    else if (itemId === 'swap') cloneOptions = KEEP_FORTRESS_RECORDS;
+    else if (itemId === 'rocket') cloneOptions = KEEP_OTHER_PLAYERS;
+    var s = clone(s0, cloneOptions), p = cur(s);
     var def = itemDef(itemId);
     var spammable = isSpammable(s, def);
     var ok = true;
@@ -1030,8 +1204,8 @@
         if (!tot) { ok = false; break; }
         var roll = rand(s) * tot, won = odds[odds.length - 1];
         for (k = 0; k < odds.length; k++) { roll -= odds[k].w; if (roll <= 0) { won = odds[k]; break; } }
-        var prize = itemDef(won.id);
-        p.items[won.id] = (p.items[won.id] || 0) + 1;
+        var prize = itemDef(prizeId || won.id);
+        p.items[prize.id] = (p.items[prize.id] || 0) + 1;
         log(s, p.name + ' opens a 🎲 Blind Box — ' + prize.icon + ' ' + prize.name + '!', 'gift');
         break;
       }
@@ -1091,8 +1265,8 @@
         if (!f || f.owner === p.id || sameTeam(s, p, s.players[f.owner])) { ok = false; break; } // no blowing up a teammate's plant
         // A friendly nut steps in front if one can; otherwise the target eats it itself —
         // which is how a nut aimed at directly survives its first hits.
-        var shield = wallnutShield(s, f, {});
-        var struck = shield || f, left = shieldLeftOf(struck) - 1;
+        var struck = rocketImpact(s, f), shield = struck !== f ? struck : null;
+        var left = shieldLeftOf(struck) - 1;
         if (left > 0) {
           struck.shieldLeft = left;
           log(s, s.players[struck.owner].name + '\'s ' + fortDef(struck.type).name + ' holds against ' + p.name +
@@ -1162,16 +1336,21 @@
     shovelUpgradeCost: shovelUpgradeCost, shovelRefundPct: shovelRefundPct,
     SHOVEL_MAX_LEVEL: SHOVEL_MAX_LEVEL, SHOVEL_REFUND_PER_LEVEL: SHOVEL_REFUND_PER_LEVEL,
     fortDef: fortDef, itemDef: itemDef, previewCoverage: previewCoverage, hasEffect: hasEffect, addEffect: addEffect,
-    effDamage: effDamage, effRange: effRange,
+    effDamage: effDamage, effRange: effRange, coversTile: coversTile,
     fortressCost: fortressCost, rechargeLeft: rechargeLeft, missingCheckpoints: missingCheckpoints,
     pastLastCheckpoint: pastLastCheckpoint, mapHasCheckpoints: mapHasCheckpoints,
     drawTiered: drawTiered, fxIsGood: fxIsGood, rankPlayers: rankPlayers,
-    shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers,
+    shieldLeftOf: shieldLeftOf, shieldCovers: shieldCovers, rocketImpact: rocketImpact,
+    normalizeFortressIds: normalizeFortressIds,
+    previewRocketHit: previewRocketHit, previewBlindBox: previewBlindBox,
+    previewMineImpact: previewMineImpact,
     isSpammable: function (def, cfg) { return isSpammable({ config: cfg || D.CONFIG }, def); },
-    canUseItem: canUseItem,
+    canUseItem: canUseItem, plantBuildBlock: plantBuildBlock, itemBuyBlock: itemBuyBlock, itemUseBlock: itemUseBlock,
     // seeded RNG — exposed for the online server / replay / deterministic tests
     seedRng: seedRng, rand: rand, randInt: randInt
   };
   root.GGEngine = ENGINE;
-  if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Object.assign({}, ENGINE, { observeCombat: observeCombat });
+  }
 })(typeof self !== 'undefined' ? self : this);

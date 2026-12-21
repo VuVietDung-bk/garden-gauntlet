@@ -9,12 +9,14 @@
  * Run: node server/test/movement.js   (from repo root, after `npm run sync`)
  */
 const WebSocket = require('ws');
+const RoomManager = require('../rooms.js');
 
 function assert(c, m) { if (!c) { console.error('FAIL: ' + m); process.exit(1); } }
 
 process.env.PORT = '0';
 process.env.GG_STEP_MS = process.env.GG_STEP_MS || '25';   // visible but quick
 process.env.GG_RL_WS = process.env.GG_RL_WS || '100000';   // don't rate-limit the test's intent burst
+RoomManager.prototype.newSeed = () => 2;                 // Twin Groves reaches a fork and a rooted turn
 const app = require('../index.js');
 const srv = app.server;
 
@@ -55,12 +57,11 @@ function ready() { return new Promise((r) => { if (srv.listening) r(); else srv.
   let g = (await a.next('state')).game;
   let lastSeq = 0;
 
-  // Drive player A's first move, then let the server walk it. Play a few turns so we exercise
-  // both a fork-free move (steps === dice) and, if the map throws one, a fork pause.
-  let sawStepRun = false, sawBusy = false, sawFork = false, forkResumed = false;
+  // The seeded turns cover an ordinary walk, a fork pause, and a rooted walk.
+  let sawStepRun = false, sawBusy = false, sawFork = false, forkResumed = false, sawRooted = false;
   const clients = [a, b];
 
-  for (let turn = 0; turn < 12 && g.winner === null; turn++) {
+  for (let turn = 0; turn < 18 && g.winner === null; turn++) {
     // roll
     const cur = clients[g.current];
     cur.send({ t: 'intent', a: 'roll' });
@@ -70,16 +71,18 @@ function ready() { return new Promise((r) => { if (srv.listening) r(); else srv.
 
     // move — and IMMEDIATELY probe that the board is 'busy' while it walks
     cur.send({ t: 'intent', a: 'move' });
-    cur.send({ t: 'intent', a: 'roll' });                // should bounce: board in motion
+    cur.send({ t: 'intent', a: 'roll' });                // should bounce even if a rooted walk ends immediately
     const moveState = await a.next((m) => m.t === 'state' && m.seq > lastSeq, 4000);
     assert(moveState.game.phase === 'move' || moveState.game.phase === 'action',
       'move accepted (phase ' + moveState.game.phase + ')');
     lastSeq = moveState.seq; g = moveState.game;
     // effective steps after slow/root/haste/extramove — this is what the server will walk
     const expected = g.pending ? g.pending.stepsLeft : 0;
-    const busy = await cur.next('error', 4000);
-    assert(busy.code === 'busy', 'a second intent while walking is busy (got ' + busy.code + ')');
-    sawBusy = true;
+    const repeat = await cur.next('error', 4000);
+    const expectedError = g.phase === 'move' ? 'busy' : 'rejected';
+    assert(repeat.code === expectedError, 'a stale roll reports ' + expectedError + ' (got ' + repeat.code + ')');
+    if (expectedError === 'busy') sawBusy = true;
+    if (expected === 0 && expectedError === 'rejected') sawRooted = true;
 
     // collect the server-driven step frames (we send NOTHING)
     let steps = 0, hitFork = false;
@@ -123,8 +126,9 @@ function ready() { return new Promise((r) => { if (srv.listening) r(); else srv.
 
   assert(sawStepRun, 'the server emitted step frames on its own');
   assert(sawBusy, 'the busy guard fired during a walk');
-  console.log('summary: server-driven stepping OK, busy guard OK' + (sawFork ? ', fork pause+resume OK' : ' (no fork hit in 12 turns)'));
-  if (sawFork) assert(forkResumed, 'a fork was resumed by an advance choice');
+  assert(sawFork && forkResumed, 'a fork was resumed by an advance choice');
+  assert(sawRooted, 'a zero-step walk rejected the stale roll');
+  console.log('summary: server-driven stepping, busy guard, fork pause+resume, and rooted walk OK');
 
   console.log('MOVEMENT PUMP OK');
   console.log('ALL PASS');

@@ -21,10 +21,9 @@ accounts / maps / match history. So it must run on a host that keeps a **long-li
 | Node **18+** | pinned in `package.json` `engines` |
 
 **Storage: two options.** The server picks its backend from env (`server/db.js`):
-- **Hosted Postgres (recommended for free tiers)** — set `GG_PG_URL`. Works on hosts with **no
-  persistent disk** (e.g. Render's free tier). Use a free DB like **Supabase** or **Neon**. The
-  store is kept as two JSONB rows (`id=1` metadata, `id=2` large blobs), created automatically —
-  no SQL or migration to run.
+- **Hosted Postgres (recommended for free tiers)** — set `GG_PG_URL`. The app creates relational
+  tables in `gg_private` on a fresh database. For an existing `public.gg_store`, follow the
+  [cutover steps](#upgrade-an-existing-postgres-store).
 - **Local JSON file + a disk** — leave `GG_PG_URL` unset and mount a volume, pointing `GG_DB_FILE`
   at it. Simplest if your host gives a free/cheap volume (Fly.io), but needs a persistent disk.
 
@@ -38,6 +37,7 @@ Good hosts: **Render** (free web service + Supabase/Neon), **Fly.io** (volume or
 | `PORT` | (set by host) | Port to listen on. The server already reads it. |
 | `GG_SECRET` | a long random string | Signs auth tokens. **Set this** so logins survive redeploys and the secret never lives on disk. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `GG_PG_URL` | *(Postgres option)* connection string | Use a hosted Postgres (Supabase/Neon). When set (and `GG_DB_FILE` is not), the server stores everything in Postgres — no disk needed. `DATABASE_URL` also works. |
+| `GG_MIGRATE_LEGACY` | Unset for normal operation | Set to `true` for the one-time import of `public.gg_store`, after stopping the legacy writer. |
 | `GG_DB_FILE` | *(disk option)* `/data/db.json` | Path to the JSON store — point it at a mounted disk. Leave unset when using `GG_PG_URL`. |
 | `GG_PG_SSL` | `true` (default) | SSL for Postgres. Keep default for Supabase/Neon; set `false` only for a local non-TLS DB. |
 | `GG_STEP_MS` | (default 300) | ms between token-walk steps (animation pace). |
@@ -60,7 +60,52 @@ Good hosts: **Render** (free web service + Supabase/Neon), **Fly.io** (volume or
    npm start          # runs prestart sync, then node server/index.js on :3000
    # open http://localhost:3000 — register, create a room, play a turn
    ```
-4. (Optional) run the headless tests: `node server/test/*.js` and the browser tests under the scratchpad.
+4. Run the headless scripts individually with `for test in server/test/*.js; do node "$test" || break; done`. The Postgres migration test requires `GG_TEST_PG_URL` pointing to a disposable PostgreSQL instance where it can create and drop its own test databases. Use `GG_PG_SSL=false` for a non-TLS local instance. If testing Supabase ACLs, seed the disposable cluster with the roles `anon`, `authenticated` and `service_role`.
+
+## Upgrade an existing Postgres store
+
+1. **Apply the RLS fix first.** Run [001-lock-down-legacy.sql](server/migrations/001-lock-down-legacy.sql)
+   in the Supabase SQL Editor or as the table owner. It enables RLS and revokes object and column
+   grants from `PUBLIC`, `anon`, `authenticated` and `service_role` where present. The Node app
+   connects directly as the database owner in the standard setup and can keep using the legacy table.
+   On installations with a different runtime role, verify direct reads and writes with that role
+   before the cutover. [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api)
+2. **Quiesce the old instance.** Pause incoming traffic, allow the most recent room snapshot and
+   legacy flush to finish, then stop the old Node process before the new process starts. Take
+   a database backup covering `public.gg_store` and verify it is restorable. Protect the backup like
+   the original database. Record table counts, the highest match ID and sample account and room IDs.
+   Keep the existing effective `GG_SECRET` for a normal cutover. If it was unset, the importer copies
+   the stored signing secret. Review access logs for the exposure window before deciding whether to
+   rotate secrets or require password resets.
+3. **Start the new backend.** Use the owner connection in `GG_PG_URL`, with permission to create a
+   schema and move the legacy table. Set `GG_MIGRATE_LEGACY=true` for that deploy, then start the
+   service. Boot runs the SQL import in one transaction. It reads both the original inline format and
+   the split JSONB format, and moves the intact source table to `gg_private.gg_store_legacy`.
+   Leave `gg_private` outside the Supabase Data API's exposed schemas. After a successful start,
+   remove `GG_MIGRATE_LEGACY` from the service configuration.
+4. **Verify before reopening traffic.** Confirm `db: pg` and `/health`, sign in with an existing
+   account, open an old map and preset, compare match history and highest ID, and rejoin a test copy
+   of a restored room. Compare counts with the pre-cutover counts. Check the catalog with the
+   query below, confirm old paths are inaccessible via the Supabase Data API, then rerun Security
+   Advisor. Keep the protected backup and legacy archive through the verification period.
+
+```sql
+SELECT to_regclass('public.gg_store') AS public_legacy,
+       to_regclass('gg_private.gg_store_legacy') AS archived_legacy;
+
+SELECT c.relname, c.relrowsecurity AS rls_enabled
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'gg_private' AND c.relkind = 'r'
+ORDER BY c.relname;
+```
+
+A failed import rolls back its schema, data and table move. The separate RLS fix stays committed.
+Resolve the validation or permission error and retry. If rollback is needed after a successful
+cutover and before accepting new writes, restore the verified pre-cutover backup with the old build
+and the RLS fix in place. Once new writes exist, capture them before any restoration and reconcile
+against the old format or fix forward. Booting the old build against the migrated database would
+create a separate empty legacy store.
 
 ---
 
@@ -74,7 +119,7 @@ Good hosts: **Render** (free web service + Supabase/Neon), **Fly.io** (volume or
    `postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`
    Replace `[YOUR-PASSWORD]` with your DB password. (If the password has special characters,
    URL-encode them.) Use the **Session** pooler (port 5432), which supports everything this app does.
-   > No SQL to run — the app creates its own `gg_store` table on first boot.
+   > Fresh databases initialize on first boot. Existing installations follow the upgrade procedure above.
 
 **Step 2 — Deploy the server (Render):**
 1. Push the repo to GitHub.
@@ -167,23 +212,19 @@ fly scale count 1
   the store + `GG_SECRET` are wired correctly). If you’re logged out or the account is gone: with
   Postgres, `GG_PG_URL`/`GG_SECRET` aren’t set right (or the log says `db: file`); with a disk, it
   isn’t mounted at `GG_DB_FILE`.
-- (Postgres) In the Supabase/Neon table editor you’ll see a `gg_store` table with two rows — the
-  game store split into `id=1` (metadata) and `id=2` (large blobs: avatars, map JSON).
+- (Postgres) Verify `gg_private` contains `users`, `presets`, `maps`, `matches`, `match_players`,
+  `live_rooms`, `settings` and `schema_migrations`.
 
 ## Known limitations (current MVP)
 
-- **In-progress rooms now survive a restart/redeploy** (C1): the server snapshots live rooms to the
-  store (a third JSONB row / `db.rooms.json`) and restores them on boot. A restarted game waits
+- **In-progress rooms now survive a restart/redeploy** (C1): the server snapshots live rooms to
+  `gg_private.live_rooms` or `db.rooms.json` and restores them on boot. A restarted game waits
   `GG_RESTORE_GRACE_MS` (default 10 min) for its players to reconnect before it's reaped; players
   return by re-entering the room code (`join_room` reclaims their seat by account). Snapshots are
   debounced (`GG_ROOM_PERSIST_MS`, default 3 s), so up to a few seconds of progress can be lost.
-- **Single instance only.** Rooms live in RAM (snapshotted, not shared live) and the store is a
-  single-writer document (three JSONB rows on Postgres, or three files), so a second replica would
-  split state. Keep replicas = 1. Scaling out later means an external/shared room store + a
-  normalized Postgres schema (planned in `DB_PLAN.md`).
-- The document store is fine for small/medium usage — the whole store is loaded in memory; writes
-  flush only the changed segment (metadata vs. blobs). For heavy traffic, move to normalized tables
-  behind the same `server/db.js` interface.
+- **Single instance only.** Active WebSocket rooms are owned by one Node process and restored from
+  snapshots on restart. Keep replicas = 1. Postgres stores account, map, preset and match records
+  independently. The file backend loads its three documents into memory.
 
 ## Local / self-host
 

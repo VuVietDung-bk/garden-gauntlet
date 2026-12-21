@@ -1,19 +1,18 @@
 /*
  * Intent → engine routing (ONLINE_PLAN.md §5.4). One switch, mirroring ai.js AI.apply, so the
- * engine stays the single place every rule (cost, recharge, cooldown, stock, targeting, turn
- * phase) is enforced. The engine's contract does the validation for us: an illegal action
- * returns the SAME state object (===), which the caller turns into an {t:'error'} reply and
- * does not broadcast. The server owns the RNG (seeded in state), so results are authoritative.
+ * engine owns the rules for effects, costs, targets and RNG. Check the protocol's movement
+ * phases here before calling engine routines that also serve simulations and local play.
+ * Returning the same state rejects a request without broadcasting or advancing the RNG.
  */
 const E = require('../shared/engine.js');
 
 // Map a client intent to an engine call. Unknown/'===' means "rejected".
 function applyIntent(g, i) {
   switch (i.a) {
-    case 'roll': return E.rollDice(g);
+    case 'roll': return g.phase === 'roll' ? E.rollDice(g) : g;
     case 'reroll': return E.useReroll(g);
-    case 'move': return E.commitMove(g);
-    case 'advance': return E.advanceMove(g, i.tile != null ? i.tile : null);
+    case 'move': return g.phase === 'rolled' ? E.commitMove(g) : g;
+    case 'advance': return g.phase === 'fork' && g.pending?.forkOptions?.includes(i.tile) ? E.advanceMove(g, i.tile) : g;
     case 'build': return E.buildFortress(g, i.plotId, i.typeId, i.facing);
     case 'useItem': return E.useItem(g, i.itemId, i.target);
     case 'fireSniper': return E.fireSniper(g, i.fortressId, i.targetPlayerId);

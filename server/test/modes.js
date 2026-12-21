@@ -11,6 +11,7 @@ function assert(c, m) { if (!c) { console.error('FAIL: ' + m); process.exit(1); 
 
 process.env.PORT = '0';
 process.env.GG_DB_FILE = ':memory:';
+const D = require('../../shared/data');
 process.env.GG_STEP_MS = '2'; process.env.GG_AI_MS = '2';
 process.env.GG_RL_WS = '100000'; process.env.GG_RL_AUTH = '100000';
 const srv = require('../index.js').server;
@@ -37,7 +38,8 @@ async function tryStart(config, aiCount) {
   h.send({ t: 'create_room', name: 'Chili' }); let room = await h.next('room'); const code = room.code;
   h.send({ t: 'lobby_config', config: config }); await h.next('room');
   for (let i = 1; i <= aiCount; i++) {
-    h.send({ t: 'lobby_set', targetSlot: i, seatKind: 'ai', slot: { aiLevel: 'easy' } });
+    const aiLevel = i % 2 ? 'easy' : 'medium';
+    h.send({ t: 'lobby_set', targetSlot: i, seatKind: 'ai', aiLevelVersion: D.AI_LEVEL_VERSION, clientAiLevelVersion: D.AI_LEVEL_VERSION, slot: { aiLevel } });
     await h.next((m) => m.t === 'room' && m.seats[i].kind === 'ai');
   }
   h.send({ t: 'lobby_set', slot: { ready: true } }); await h.next((m) => m.t === 'room' && m.seats[0].ready);
@@ -66,6 +68,7 @@ async function tryStart(config, aiCount) {
   assert(P[1].team === 1 && P[2].team === 1, '2v2 teams: ids 1 & 2 are Team B');
   // fixed slot order: host (Chili) is player 0
   assert(P[0].name === 'Chili', '2v2 plays in fixed slot order (host is player 0)');
+  assert(P[1].aiLevel === 'easy' && P[2].aiLevel === 'medium' && P[3].aiLevel === 'easy', '2v2 preserves the configured AI levels');
   console.log('2v2: starts with 4, gameMode + teams (1+4 vs 2+3) correct');
 
   // --- survival ---

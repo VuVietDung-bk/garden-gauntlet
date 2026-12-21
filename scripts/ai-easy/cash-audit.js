@@ -1,0 +1,9 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{gunzipSync}=require('node:zlib');
+const AI=require('../../shared/ai'),E=require('../../shared/engine'),D=require('../../shared/data');
+const suite=process.argv[2]||'acceptance-compound',dir='docs/ai/easy/'+suite,m=JSON.parse(fs.readFileSync(dir+'/manifest.json')),rows=[],counts={};
+for(const job of m.jobs){const r=JSON.parse(gunzipSync(fs.readFileSync(dir+'/rows/'+job.id+'.json.gz'))),cash=r.metrics.maxCashPass;if(!cash)continue;const s=cash.state,p=s.players[s.current],memory=p.aiEasy||{},candidates=AI._test.easyBuildOptions(s,p),budget=memory.actions>=m.parameters.maxActions||memory.builds>=m.parameters.maxBuilds,plots=s.map.plots.filter(pl=>!s.fortresses.some(f=>f.plotId===pl.id));assert(budget||!candidates.length,job.id+' held cash with a useful affordable build');
+ const blocks=Object.fromEntries(D.FORTRESSES.map(d=>[d.id,E.plantBuildBlock(s,d.id)]));
+ const reason=budget?'action-budget':!plots.length?'full-board':E.hasEffect(p,'buildlock')?'buildlock':Object.values(blocks).every(Boolean)?'cost-or-recharge':'no-functional-site';
+ counts[reason]=(counts[reason]||0)+1;rows.push({job:job.id,duration:r.durationClass,status:r.outcome.status,turn:cash.turn,gold:cash.gold,freePlots:plots.length,reason,blocks,heldItems:p.items,recharge:p.recharge,effects:p.effects});
+}
+fs.writeFileSync(dir+'/cash-audit.json',JSON.stringify({passed:true,measured:m.source,counts,rows,scope:'Every saved per-game maximum Easy cash pass >=500, plus the per-action badPass detector over the entire cohort. Full board/buildlock/cost/recharge/no functional site are explicit reasons; this does not claim optimal item use or strategy. Easy intentionally has no shop.'},null,2)+'\n');console.log('Cash audit passed: '+rows.length+' snapshots '+JSON.stringify(counts));

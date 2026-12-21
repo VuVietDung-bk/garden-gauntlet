@@ -9,7 +9,7 @@ const path = require('path');
 
 const sharedDir = path.join(__dirname, '..', 'shared');
 const gameDir = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['data.js', 'engine.js', 'maps.js', 'ai.js'];
+const FILES = ['data.js', 'engine.js', 'maps.js', 'ai-hard.js', 'ai.js', 'appearance.js'];
 
 function syncShared() {
   if (!fs.existsSync(gameDir)) fs.mkdirSync(gameDir, { recursive: true });

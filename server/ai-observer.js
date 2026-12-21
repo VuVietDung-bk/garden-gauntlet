@@ -1,0 +1,10 @@
+// Bounded operational counters; no player/room identifiers, tokens or game snapshots.
+const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+const root=path.resolve(__dirname,'..');
+function releaseId(){const files=['package.json','shared/data.js','shared/engine.js','shared/ai.js','shared/ai-hard.js','server/rooms.js','server/ai-observer.js','public/app.js'];const h=createHash('sha256');for(const f of files)h.update(f).update(fs.readFileSync(path.join(root,f)));return process.env.GG_RELEASE?.slice(0,80)||require('../package.json').version+'-'+h.digest('hex').slice(0,12);}
+module.exports=function observer(options={}){
+ const version=releaseId(),buckets={},slowMs=Number(options.slowMs||process.env.GG_AI_SLOW_MS)||1500,log=options.log||((entry)=>console.warn(JSON.stringify(entry)));
+ return {record(event){const key=event.mode+':'+event.level,row=buckets[key]||(buckets[key]={decisions:0,slow:0,rejected:0,fallback:0,cap:0,errors:0,maxMs:0,recent:[]});if(event.decision){row.decisions++;row.recent.push(event.ms);if(row.recent.length>256)row.recent.shift();row.maxMs=Math.max(row.maxMs,event.ms);if(event.ms>slowMs)row.slow++;}for(const k of ['rejected','fallback','cap','errors'])if(event[k])row[k]++;
+  if(event.ms>slowMs||event.rejected||(event.fallback&&event.reason!=='hard-disabled')||event.cap||event.errors){try{log({event:'gg.ai.anomaly',release:version,level:event.level,mode:event.mode,ms:Math.round(event.ms),action:event.action,reason:event.reason||'slow',error:event.error||undefined});}catch(_){/* logging must not interrupt a match */}}
+ },snapshot(){const metrics={};for(const [key,value]of Object.entries(buckets)){const {recent,...counters}=value,sorted=[...recent].sort((a,b)=>a-b);metrics[key]={...counters,recentSamples:recent.length,recentP50Ms:sorted.length?sorted[Math.ceil(sorted.length*.5)-1]:null,recentP95Ms:sorted.length?sorted[Math.ceil(sorted.length*.95)-1]:null};}return{release:version,slowMs,recentWindow:256,metrics};}};
+};

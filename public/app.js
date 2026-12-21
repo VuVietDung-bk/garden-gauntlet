@@ -8,6 +8,7 @@
   var D = window.GGData;
   var E = window.GGEngine;
   var AI = window.GGAI;
+  var Appearance = window.GGAppearance;
   var AI_DELAY = 600;        // fixed pace for computer turns, so they stay watchable
   // Safety valve against a hang, NOT a rule — it must sit above the longest honest turn or
   // it silently robs the AI of its last builds. A rich late game on the largest map spends
@@ -104,14 +105,39 @@
 
   // avatar may be an emoji (default) or an uploaded image data-URL
   function isImgAvatar(av) { return typeof av === 'string' && av.indexOf('data:') === 0; }
-  function avatarInner(av) { return isImgAvatar(av) ? html`<img class="av-img" src=${av} alt="" />` : av; }
+  function Art(props) {
+    var kind = props.kind || 'ui', id = props.id;
+    var src = Appearance.asset(kind, id);
+    var failedState = useState(null), failed = failedState[0], setFailed = failedState[1];
+    var angle = props.facing ? ({ E: 0, S: 90, W: 180, N: -90 })[props.facing] : 0;
+    return html`<span class=${'art art-' + kind + (props.className ? ' ' + props.className : '')}
+      data-art=${kind + '/' + id} data-facing=${props.facing || null} aria-hidden=${props.label ? null : 'true'}
+      role=${props.label ? 'img' : null} aria-label=${props.label || null}>
+      ${failed === src ? html`<svg viewBox="0 0 32 32" class="art-fallback" aria-hidden="true"><path d="M16 28V14M16 20Q2 20 5 7Q19 5 16 20M16 15Q16 2 29 4Q31 17 16 15" fill="#9caf79" stroke="#294537" stroke-width="2" /></svg>`
+        : html`<img src=${src} alt="" draggable="false" decoding="async" style=${angle ? { transform: 'rotate(' + angle + 'deg)' } : null} onError=${function () { setFailed(src); }} />`}
+    </span>`;
+  }
+  var iconAssets = {};
+  D.FORTRESSES.forEach(function (def) { iconAssets[def.sprite] = ['plants', def.id]; });
+  D.SUPPORT_ITEMS.forEach(function (def) { iconAssets[def.icon] = ['items', def.id]; });
+  [['☀️','sun'],['♥','heart'],['🍀','clover'],['🪏','shovel'],['🔨','build'],['🎒','bag'],['📖','book'],['❓','help'],['🛡','shield'],['🔁','recharge']].forEach(function (pair) { iconAssets[pair[0]] = ['ui',pair[1]]; });
+  ['slow','root','poison','regen','lucky','haste','shield','rangeboost'].forEach(function (id) { iconAssets[D.EFFECTS[id].icon] = ['ui',id]; });
+  function artIcon(value) { var art = value && value.kind && value.id ? [value.kind, value.id] : typeof value === 'string' && iconAssets[value]; return art ? html`<${Art} kind=${art[0]} id=${art[1]} />` : value; }
+  function sunText(text) { return String(text).split('☀️').map(function (part, index) { return html`${index ? html`<${Art} id="sun" />` : null}${part}`; }); }
+  function avatarInner(av, player) {
+    var id = Appearance.botId(av);
+    if (!id && player && player.kind === 'ai') id = Appearance.botId(Appearance.botAvatar(player.slot == null ? player.id : player.slot));
+    return id ? html`<${Art} kind="bots" id=${id} />` : isImgAvatar(av) ? html`<img class="av-img" src=${av} alt="" />` : av;
+  }
   // Read an uploaded image, crop to square and downscale to 64px -> a tiny JPEG data-URL (kept
   // small because it lives in game state / the account record). Calls cb(dataUrl).
-  function cropImageFile(file, cb) {
+  function cropImageFile(file, cb, onError) {
     if (!file) return;
     var reader = new FileReader();
+    reader.onerror = onError || null;
     reader.onload = function () {
       var img = new Image();
+      img.onerror = onError || null;
       img.onload = function () {
         var size = 64, c = document.createElement('canvas'); c.width = size; c.height = size;
         var ctx = c.getContext('2d');
@@ -145,23 +171,24 @@
     if (f.recharge) t.push('recharge ' + f.recharge);
     if (f.costPerOwned) t.push('+' + f.costPerOwned + '/owned');
     if (f.income) t.push('+' + f.income + ' sun');
-    if (f.protectRadius) t.push('shields 3×3' + (f.shieldAll ? ' (all at once)' : ''));
+    if (f.protectRadius) t.push('shields ' + (f.protectRadius * 2 + 1) + '×' + (f.protectRadius * 2 + 1) + (f.shieldAll ? ' (all at once)' : ''));
     if (f.shieldHp > 1) t.push('takes ' + f.shieldHp + ' hits');
     if (f.lifespan) t.push('lasts ' + f.lifespan + ' rounds');
     if (f.resetAll) t.push('fires on planting');
     if (f.startRecharge) t.push('locked ' + f.startRecharge + ' rounds at start');
     return t;
   }
-  function itemTags(it) {
+  function itemTags(it, config) {
     var t = ['target: ' + it.target];
     if (it.stockMax) t.push('stock ' + it.stockMax + ' · restock ' + it.restockEvery);
     if (it.id === 'mine') t.push((it.radius * 2 + 1) + '×' + (it.radius * 2 + 1) + ' · fuse ' + it.fuse + ' rounds');
     if (it.heal) t.push('+' + it.heal + ' HP');
+    if (it.damage) t.push('dmg ' + it.damage);
     if (it.minSteps) t.push('move ' + it.minSteps + '–' + it.maxSteps);
     if (it.preRollOnly) t.push('before roll only');
     if (it.postRollOnly) t.push('after roll only');
     if (it.id === 'aegis') t.push('stack 2 to block damage');
-    t.push(E.isSpammable(it) ? 'spammable' : '1 per turn');
+    t.push(E.isSpammable(it, config) ? 'spammable' : '1 per turn');
     if (it.shopOnly) t.push('shop only');
     if (it.odds) {
       var tot = 0, ev = 0;
@@ -181,7 +208,16 @@
     });
   }
 
-  function tileIndex(map) { var idx = {}; map.tiles.forEach(function (t) { idx[t.id] = t; }); return idx; }
+  var mapTileIndexes = new WeakMap();
+  function tileIndex(map) {
+    var index = mapTileIndexes.get(map);
+    if (!index) {
+      index = {};
+      map.tiles.forEach(function (tile) { index[tile.id] = tile; });
+      mapTileIndexes.set(map, index);
+    }
+    return index;
+  }
   function cLeft(map, x) { return (x - map.bounds.minX) * TS; }
   function cTop(map, y) { return (y - map.bounds.minY) * TS; }
   function cCx(map, x) { return cLeft(map, x) + TS / 2; }
@@ -190,6 +226,103 @@
   // ===================================================================
   //  SETUP
   // ===================================================================
+  var PLAY_CHOICES = [
+    { id: 'local', label: 'Local hotseat', text: 'Pass one device around the table.' },
+    { id: 'online', label: 'Online multiplayer', text: 'Create or join a room with a code.' }
+  ];
+
+  function ScreenHeader(props) {
+    return html`<header class="screen-header">
+      <h1 class="title" tabIndex="-1">${props.title}</h1>
+      ${props.onBack ? html`<button class="btn-ghost" onClick=${props.onBack}>${props.back || 'Home'}</button>` : null}
+    </header>`;
+  }
+
+  function PlayEntries(props) {
+    return html`<div class="home-choices" role="group" aria-label="How to play together">
+      ${PLAY_CHOICES.map(function (entry) {
+        return html`<button key=${entry.id} class="play-entry" disabled=${props.disabled} aria-pressed=${props.choice == null ? null : props.choice === entry.id}
+          onClick=${function () { props.onPick(entry.id); }}>
+          <strong>${entry.label}</strong><span>${entry.text}</span>
+        </button>`;
+      })}
+    </div>`;
+  }
+
+  function ModePicker(props) {
+    return html`<fieldset class="match-fieldset">
+      <legend>Game mode</legend>
+      <div class="mode-options">
+        ${GAME_MODES.map(function (mode) {
+          return html`<label key=${mode[0]} class="pick-option">
+            <input type="radio" name=${props.name} checked=${mode[0] === props.mode} disabled=${props.disabled}
+              onChange=${function () { props.onChange(mode[0]); }} /> <span>${mode[1]}</span>
+          </label>`;
+        })}
+      </div>
+      <p class="field-note">${(GAME_MODES.find(function (mode) { return mode[0] === props.mode; }) || GAME_MODES[0])[2]}</p>
+    </fieldset>`;
+  }
+
+  var MapThumbnail = React.memo(function MapThumbnail(props) {
+    var map = props.map, byId = tileIndex(map), roads = boardRoads(map, byId);
+    var bounds = map.tiles.reduce(function (b, tile) {
+      var x = cCx(map, tile.x), y = cCy(map, tile.y);
+      return { left: Math.min(b.left, x), top: Math.min(b.top, y), right: Math.max(b.right, x), bottom: Math.max(b.bottom, y) };
+    }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+    var view = [bounds.left - TS / 2, bounds.top - TS / 2, bounds.right - bounds.left + TS, bounds.bottom - bounds.top + TS].join(' ');
+    return html`<svg class="map-thumb" viewBox=${view} aria-hidden="true">
+      ${roads.map(function (edge) {
+        return html`<line key=${edge.id} class="map-thumb-road" x1=${edge.x1} x2=${edge.x2} y1=${edge.y1} y2=${edge.y2} />`;
+      })}
+      ${roads.map(function (edge) { return html`<polygon key=${edge.id} class="map-thumb-arrow" points=${edge.arrow} />`; })}
+      ${map.tiles.filter(function (tile) { return tile.kind !== 'path' || tile.out.length > 1; }).map(function (tile) {
+        var x = cCx(map, tile.x), y = cCy(map, tile.y);
+        if (tile.kind === 'start') return html`<rect key=${tile.id} class="map-thumb-start" x=${x - 14} y=${y - 14} width="28" height="28" />`;
+        if (tile.kind === 'checkpoint') return html`<path key=${tile.id} class="map-thumb-checkpoint"
+          d=${'M' + (x - 12) + ' ' + (y + 15) + 'V' + (y - 15) + 'h25l-8 10 8 10h-25'} />`;
+        return html`<circle key=${tile.id} class="map-thumb-fork" cx=${x} cy=${y} r="10" />`;
+      })}
+    </svg>`;
+  });
+
+  function MapStats(props) {
+    var map = props.map;
+    var count = map.checkpoints.length, forks = map.tiles.filter(function (tile) { return tile.out.length > 1; }).length;
+    return html`<span class="map-meta">${map.tiles.length} tiles · ${count} ${count === 1 ? 'checkpoint' : 'checkpoints'}
+      ${forks ? ' · ' + forks + (forks === 1 ? ' fork' : ' forks') : ''}</span>`;
+  }
+
+  function MapPicker(props) {
+    return html`<fieldset class="match-fieldset">
+      <legend>Map</legend>
+      <div class="map-cards map-choices">
+        ${D.MAP_LIST.map(function (entry) {
+          var map = D.MAPS[entry.id];
+          return html`<label key=${entry.id} class="pick-option map-option">
+            <span class="map-option-heading"><input type="radio" name=${props.name} checked=${entry.id === props.value}
+              onChange=${function () { props.onChange(entry.id); }} aria-label=${entry.name} /> <strong>${entry.name}</strong></span>
+            <${MapThumbnail} map=${map} /><${MapStats} map=${map} />
+          </label>`;
+        })}
+      </div>
+    </fieldset>`;
+  }
+
+  function MatchGoal(props) {
+    if (props.mode === 'survival') return html`<div class="match-fieldset"><h2>Goal</h2><p class="field-note">Last player standing wins.</p></div>`;
+    return html`<div class="match-fieldset match-goal-field">
+      <label class="field"><span class="field-label">Laps to win</span>
+        <select class="txt" value=${props.value} onChange=${function (e) { props.onChange(Number(e.target.value)); }}>
+          ${Array.from({ length: 20 }, function (_, index) { return html`<option key=${index} value=${index + 1}>${index + 1}</option>`; })}
+        </select>
+      </label>
+      <p class="field-note">${props.mode === '2v2' ? 'The first player to reach the goal wins for their team.' : 'The first player to reach the goal wins.'}</p>
+    </div>`;
+  }
+
+  function difficultyName(id) { return D.AI_LEVEL_LABELS[D.normalizeAiLevel(id, 'easy')]; }
+
   // Reusable full game-settings editor (numbers, starting items, tile mix). Shared by the
   // offline Setup screen and the online host's Lobby. Pure: it calls onChange(newCfg) with a
   // fresh cfg object; the parent owns the state. (The confirm-actions toggle is NOT here — it
@@ -201,20 +334,10 @@
     function setTileWeight(k, v) { var w = Object.assign({}, cfg.tileWeights); w[k] = Math.max(0, Math.min(99, v)); onChange(Object.assign({}, cfg, { tileWeights: w })); }
     function setTileMix(m) { onChange(Object.assign({}, cfg, { tileMix: m })); }
     var gameMode = cfg.gameMode || 'race';
-    var MODES = GAME_MODES;
     return html`<div class=${'cfg-body' + (ro ? ' read-only' : '')}>
-      <div class="cfg-modes">
-        <span class="cfg-label">Game mode</span>
-        <div class="mode-chips">
-          ${MODES.map(function (m) {
-            return html`<button key=${m[0]} class=${'chip mode-chip' + (gameMode === m[0] ? ' sel' : '')} disabled=${ro}
-              title=${m[2]} onClick=${ro ? null : function () { setKey('gameMode', m[0]); }}>${m[1]}</button>`;
-          })}
-        </div>
-        <div class="note small">${(MODES.filter(function (m) { return m[0] === gameMode; })[0] || MODES[0])[2]}</div>
-      </div>
+      ${props.advancedOnly ? null : html`<${ModePicker} name="advanced-mode" mode=${gameMode} disabled=${ro} onChange=${function (mode) { setKey('gameMode', mode); }} />`}
       <div class="cfg-grid">
-        ${CFG_NUM_FIELDS.map(function (f) {
+        ${CFG_NUM_FIELDS.filter(function (f) { return f.key !== 'defaultTargetLaps' || (!props.advancedOnly && gameMode !== 'survival'); }).map(function (f) {
           var val = f.pct ? Math.round((cfg[f.key] || 0) * 100) : cfg[f.key];
           return html`<label class="cfg-field" key=${f.key}>
             <span class="cfg-label">${f.label}${f.pct ? ' (%)' : ''}</span>
@@ -234,10 +357,10 @@
           ${D.SUPPORT_ITEMS.map(function (it) {
             var n = cfg.startItems[it.id] || 0;
             return html`<div class="cfg-item" key=${it.id} title=${it.name}>
-              <span class="cfg-item-icon">${it.icon}</span>
-              ${ro ? null : html`<button class="step" onClick=${function () { setItemCount(it.id, Math.max(0, n - 1)); }}>−</button>`}
+              <span class="cfg-item-icon"><${Art} kind="items" id=${it.id} /></span>
+              ${ro ? null : html`<button type="button" class="step" onClick=${function () { setItemCount(it.id, Math.max(0, n - 1)); }}>−</button>`}
               <span class="cfg-item-n">${n}</span>
-              ${ro ? null : html`<button class="step" onClick=${function () { setItemCount(it.id, Math.min(9, n + 1)); }}>+</button>`}
+              ${ro ? null : html`<button type="button" class="step" onClick=${function () { setItemCount(it.id, Math.min(9, n + 1)); }}>+</button>`}
             </div>`;
           })}
         </div>
@@ -250,8 +373,8 @@
           <div class="cfg-label-row">
             <span class="cfg-label">Tile mix <span class="panel-hint">${N} path tiles on this map</span></span>
             <div class="mix-mode">
-              <button class=${'chip tiny' + (cfg.tileMix !== 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('balanced'); }}>Balanced</button>
-              <button class=${'chip tiny' + (cfg.tileMix === 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('random'); }}>Random</button>
+              <button type="button" class=${'chip tiny' + (cfg.tileMix !== 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('balanced'); }}>Balanced</button>
+              <button type="button" class=${'chip tiny' + (cfg.tileMix === 'random' ? ' sel' : '')} disabled=${ro} onClick=${function () { setTileMix('random'); }}>Random</button>
             </div>
           </div>
           <div class="cfg-tile-row">
@@ -277,7 +400,14 @@
           onChange=${ro ? null : function (e) { setKey('randomOrder', e.target.checked); }} />
         <span>🎲 Randomize player order when the game starts</span>
       </label>
-      ${ro ? null : html`<button class="btn-ghost small" onClick=${function () { onChange(cfgDefaults()); }}>↺ Reset to defaults</button>`}
+      ${ro ? null : html`<button type="button" class="btn-ghost small" onClick=${function () {
+        var defaults = cfgDefaults();
+        if (props.advancedOnly) {
+          defaults.gameMode = cfg.gameMode;
+          defaults.defaultTargetLaps = cfg.defaultTargetLaps;
+        }
+        onChange(defaults);
+      }}>↺ Reset to defaults</button>`}
     </div>`;
   }
 
@@ -290,17 +420,16 @@
   }
 
   function Setup(props) {
-    var _map = useState('medium'); var mapId = _map[0], setMapId = _map[1];
+    var _map = useState(D.MAPS.medium ? 'medium' : D.MAP_LIST[0].id); var mapId = _map[0], setMapId = _map[1];
     var _n = useState(2); var count = _n[0], setCount = _n[1];
     var _names = useState(D.PLAYERS.map(function (p) { return p.name; })); var names = _names[0], setNames = _names[1];
     var _avatars = useState(D.PLAYERS.map(function (p) { return p.avatar; })); var avatars = _avatars[0], setAvatars = _avatars[1];
-    // every seat is a human by default; 'easy'/'hard' turn it into a computer player
+    // Every seat is human until an AI level is selected.
     var _seats = useState(D.PLAYERS.map(function () { return 'human'; })); var seats = _seats[0], setSeats = _seats[1];
     function setSeat(i, v) { var a = seats.slice(); a[i] = v; setSeats(a); }
     var fileRefs = useRef([]);
     // --- per-game settings (override CONFIG before starting) ---
     var _cfg = useState(loadSettings()); var cfg = _cfg[0], setCfg = _cfg[1];
-    var _showCfg = useState(false); var showCfg = _showCfg[0], setShowCfg = _showCfg[1];
     var _confirm = useState(loadConfirmPref()); var confirmActions = _confirm[0], setConfirmActions = _confirm[1];
     function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
     var mode = cfg.gameMode || 'race';
@@ -315,74 +444,65 @@
       var players = [];
       for (var i = 0; i < count; i++) players.push({
         name: names[i] || D.PLAYERS[i].name, color: D.PLAYERS[i].color, accent: D.PLAYERS[i].accent,
-        avatar: avatars[i] || D.PLAYERS[i].avatar,
+        avatar: seats[i] === 'human' ? (avatars[i] || D.PLAYERS[i].avatar) : Appearance.botAvatar(i),
         kind: seats[i] === 'human' ? 'human' : 'ai',
-        aiLevel: seats[i] === 'hard' ? 'hard' : 'easy'
+        aiLevel: seats[i] === 'human' ? 'easy' : seats[i]
       });
       saveSettings(cfg);
       props.onStart(mapId, players, cfg.defaultTargetLaps, cfg);
     }
-    return html`
-      <div class="setup">
-        <h1 class="title">🌱 Garden Gauntlet</h1>
-        <p class="subtitle">Race your sprout around a one-way garden, run the gauntlet of rival plant-forts, and be first to finish your laps.</p>
-        <section class="setup-block">
-          <h2>Choose a map</h2>
-          <div class="map-cards">
-            ${D.MAP_LIST.map(function (m) {
-              var mm = D.MAPS[m.id];
-              return html`<button key=${m.id} class=${'map-card' + (mapId === m.id ? ' sel' : '')} onClick=${function () { setMapId(m.id); }}>
-                <div class="map-name">${m.name}</div>
-                <div class="map-meta">${mm.tiles.length} tiles · one-way</div>
-                <div class="map-blurb">${m.blurb}</div>
-              </button>`;
-            })}
-          </div>
-        </section>
-        <section class="setup-block">
-          <h2>Players</h2>
-          <div class="count-row">${[2, 3, 4].map(function (c) { return html`<button key=${c} class=${'chip' + (count === c ? ' sel' : '') + (is2v2 ? ' disabled' : '')} disabled=${is2v2} onClick=${function () { if (!is2v2) setCount(c); }}>${c} players</button>`; })}
-            ${is2v2 ? html`<span class="note small">🅰🅱 2v2 locks the game to 4 players — Team A = seats 1 & 4, Team B = seats 2 & 3.</span>` : null}</div>
+    function selectMode(value) {
+      setCfg(Object.assign({}, cfg, { gameMode: value }));
+      if (value === '2v2') setCount(4);
+    }
+    return html`<main class="setup match-setup">
+        <${ScreenHeader} title="Local hotseat" onBack=${props.onBack} />
+        <${ModePicker} name="local-mode" mode=${mode} onChange=${selectMode} />
+        <${MapPicker} name="local-map" value=${mapId} onChange=${setMapId} />
+        <section class="match-fieldset">
+          <h2>Seats</h2>
+          <div class="count-row" aria-label="Number of seats">${[2, 3, 4].map(function (c) {
+            return html`<button key=${c} class="btn-ghost" aria-pressed=${count === c} disabled=${is2v2}
+              onClick=${function () { setCount(c); }}>${c} players</button>`;
+          })}</div>
+          ${is2v2 ? html`<p class="field-note">2v2 needs four seats. Team A uses seats 1 and 4. Team B uses seats 2 and 3.</p>` : null}
           <div class="player-setup">
             ${D.PLAYERS.slice(0, count).map(function (p, i) {
               var custom = isImgAvatar(avatars[i]);
               return html`<div class=${'player-setup-row' + (is2v2 ? ' team-' + teamTag(i).toLowerCase() : '')} key=${i}>
                 ${is2v2 ? html`<span class=${'team-tag t-' + teamTag(i).toLowerCase()} title=${'Team ' + teamTag(i)}>${teamTag(i)}</span>` : null}
-                <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(avatars[i])}</span>
-                <input class="name-input" value=${names[i]} maxLength="12" onInput=${function (e) { setName(i, e.target.value); }} />
+                <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(seats[i] === 'human' ? avatars[i] : Appearance.botAvatar(i))}</span>
+                <input class="name-input" aria-label=${'Seat ' + (i + 1) + ' name'} value=${names[i]} maxLength="12" onInput=${function (e) { setName(i, e.target.value); }} />
                 <input type="file" accept="image/*" style=${{ display: 'none' }}
                   ref=${function (el) { fileRefs.current[i] = el; }}
                   onChange=${function (e) { onFile(i, e.target.files && e.target.files[0]); e.target.value = ''; }} />
-                <button class="btn-ghost small" onClick=${function () { fileRefs.current[i] && fileRefs.current[i].click(); }}>⬆ Photo</button>
-                ${custom ? html`<button class="btn-ghost small" title="Reset to emoji" onClick=${function () { setAvatar(i, D.PLAYERS[i].avatar); }}>↺</button>` : null}
-                <div class="seat-pick">
-                  ${[['human', '👤 Human'], ['easy', '🤖 Easy'], ['hard', '🤖 Hard']].map(function (o) {
-                    return html`<button key=${o[0]} class=${'chip tiny' + (seats[i] === o[0] ? ' sel' : '')}
-                      onClick=${function () { setSeat(i, o[0]); }}>${o[1]}</button>`;
-                  })}
-                </div>
+                <button class="btn-ghost small" disabled=${seats[i] !== 'human'} onClick=${function () { fileRefs.current[i] && fileRefs.current[i].click(); }}>⬆ Photo</button>
+                ${custom && seats[i] === 'human' ? html`<button class="btn-ghost small" title="Reset to emoji" onClick=${function () { setAvatar(i, D.PLAYERS[i].avatar); }}>↺</button>` : null}
+                <label class="field seat-pick">
+                  <span class="field-label">${'Seat ' + (i + 1) + (is2v2 ? ' · Team ' + teamTag(i) : '')}</span>
+                  <select class="txt" aria-label=${'Seat ' + (i + 1) + ' controller'} value=${seats[i]}
+                    onChange=${function (e) { setSeat(i, e.target.value); }}>
+                    <option value="human">Human</option>
+                    ${D.AI_LEVELS.map(function (id) {
+                      return html`<option key=${id} value=${id}>${difficultyName(id)} AI${id === D.DEFAULT_AI_LEVEL ? ' (recommended)' : ''}</option>`;
+                    })}
+                  </select>
+                </label>
               </div>`;
             })}
           </div>
         </section>
-        <section class="setup-block">
-          <div class="cfg-header">
-            <h2>Game settings</h2>
-            <button class="btn-ghost small" onClick=${function () { setShowCfg(!showCfg); }}>${showCfg ? 'Hide ▲' : 'Customize ▼'}</button>
-          </div>
-          ${showCfg ? html`<div>
-            <${GameSettingsPanel} cfg=${cfg} mapId=${mapId} onChange=${setCfg} />
-            <label class="cfg-toggle">
-              <input type="checkbox" checked=${confirmActions} onChange=${function (e) { toggleConfirm(e.target.checked); }} />
-              <span>Ask to confirm before building, using items & ending turn</span>
-            </label>
-          </div>` : html`<div class="note small">${cfgSummary(cfg)} · confirms ${confirmActions ? 'on' : 'off'}. Click Customize to change.</div>`}
-        </section>
-
-        <button class="btn-primary big" onClick=${start}>Start Game →</button>
-        ${props.onBack ? html`<button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>` : null}
-        <p class="tiphint">Follow the arrows — roads are one-way. Attack plants fire in the direction they face.</p>
-      </div>`;
+        <${MatchGoal} mode=${mode} value=${cfg.defaultTargetLaps} onChange=${function (value) { setCfg(Object.assign({}, cfg, { defaultTargetLaps: value })); }} />
+        <details class="settings-disclosure">
+          <summary>Customize advanced settings</summary>
+          <${GameSettingsPanel} cfg=${cfg} mapId=${mapId} onChange=${setCfg} advancedOnly=${true} />
+          <label class="cfg-toggle">
+            <input type="checkbox" checked=${confirmActions} onChange=${function (e) { toggleConfirm(e.target.checked); }} />
+            <span>Confirm actions before building, using items and ending turns</span>
+          </label>
+        </details>
+        <button class="btn-primary big" onClick=${start}>Start game</button>
+      </main>`;
   }
 
   // ===================================================================
@@ -404,7 +524,7 @@
     return html`<div class=${'book-fam ' + (good ? 'good' : 'bad')} key=${fam.id}>
       <button class="fam-head" onClick=${onToggle}>
         <span class="fam-caret">${open ? '▾' : '▸'}</span>
-        <span class="fam-icon">${fam.icon}</span>
+        <span class="fam-icon">${artIcon(fam.icon)}</span>
         <span class="fam-name">${fam.name}</span>
         ${props.badge ? html`<span class="fam-badge">${props.badge}</span>` : null}
         <span class="fam-count">${fam.tiers.length > 1 ? fam.tiers.length + ' tiers' : ''}</span>
@@ -433,7 +553,7 @@
     function Section(key, title, note, body) {
       var isOpen = !collapsed[key];
       return html`<div class="book-sec">
-        <button class="book-sechead" onClick=${function () { toggleSec(key); }}>
+        <button class="book-sechead" aria-expanded=${isOpen} onClick=${function () { toggleSec(key); }}>
           <span class="sec-caret">${isOpen ? '▾' : '▸'}</span>
           <h3>${title} ${note ? html`<span class="h3-note">${note}</span>` : null}</h3>
         </button>
@@ -445,16 +565,16 @@
     var hazTot = 0; D.DEBUFFS.forEach(function (d) { hazTot += d.family_w; });
     var metaTot = 0; D.META_EVENTS.forEach(function (m) { metaTot += m.family_w; });
 
-    return html`<div class="overlay" onClick=${props.onClose}>
-      <div class="book" onClick=${function (e) { e.stopPropagation(); }}>
-        <div class="book-head"><h2>📖 Almanac</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
+    return html`<${Modal} label="Almanac" onClose=${props.onClose} restoreFocus=${props.restoreFocus}>
+      <div class="book">
+        <div class="book-head"><h2>Almanac</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
         <div class="book-body">
           ${Section('forts', 'Fortress plants', null, html`<div class="book-grid">
             ${D.FORTRESSES.map(function (f) {
               return html`<div class="book-card" key=${f.id}>
-                <div class="bc-head"><span class="bc-sprite">${f.sprite}</span><span class="bc-name">${f.name}</span><span class="bc-cost">☀️ ${f.cost}</span></div>
+                <div class="bc-head"><span class="bc-sprite"><${Art} kind="plants" id=${f.id} /></span><span class="bc-name">${f.name}</span><span class="bc-cost"><${Art} id="sun" /> ${f.cost}</span></div>
                 <div class="bc-tags">
-                  ${fortTags(f).map(function (t, i) { return html`<span class="tag" key=${i}>${t}</span>`; })}
+                  ${fortTags(f).map(function (t, i) { return html`<span class="tag" key=${i}>${sunText(t)}</span>`; })}
                 </div>
                 <div class="bc-desc">${f.desc}</div>
               </div>`;
@@ -464,11 +584,11 @@
             ${D.SUPPORT_ITEMS.map(function (it) {
               var odds = itemOdds(it);
               return html`<div class="book-card" key=${it.id}>
-                <div class="bc-head"><span class="bc-sprite">${it.icon}</span><span class="bc-name">${it.name}</span></div>
-                <div class="bc-tags">${itemTags(it).map(function (t, i) { return html`<span class="tag" key=${i}>${t}</span>`; })}</div>
+                <div class="bc-head"><span class="bc-sprite"><${Art} kind="items" id=${it.id} /></span><span class="bc-name">${it.name}</span></div>
+                <div class="bc-tags">${itemTags(it).map(function (t, i) { return html`<span class="tag" key=${i}>${sunText(t)}</span>`; })}</div>
                 <div class="bc-desc">${it.desc}</div>
                 ${odds ? html`<div class="ic-odds">${odds.map(function (o) {
-                  return html`<div class="odds-row" key=${o.id}><span class="odds-name">${o.icon} ${o.name}</span><span class="odds-pct">${o.pct}%</span></div>`;
+                  return html`<div class="odds-row" key=${o.id}><span class="odds-name"><${Art} kind="items" id=${o.id} /> ${o.name}</span><span class="odds-pct">${o.pct}%</span></div>`;
                 })}</div>` : null}
               </div>`;
             })}
@@ -492,7 +612,7 @@
             ${Object.keys(D.EFFECTS).map(function (k) {
               var e = D.EFFECTS[k];
               return html`<div class=${'book-row ' + (e.good ? 'good' : 'bad')} key=${k}>
-                <span class="br-eff"><span class=${'eff ' + (e.good ? 'good' : 'bad')}>${e.icon} ${e.name}</span></span>
+                <span class="br-eff"><span class=${'eff ' + (e.good ? 'good' : 'bad')}>${artIcon(e.icon)} ${e.name}</span></span>
                 <span class="br-text">${e.desc}</span>
                 <span class="br-odds">${e.good ? 'buff' : 'debuff'}</span>
               </div>`;
@@ -500,12 +620,12 @@
           </div>`)}
         </div>
       </div>
-    </div>`;
+    <//>`;
   }
 
   // A short, static "How to Play" guide for new players. Teaches the objective and the turn
   // loop; points to the 📖 Almanac (Book) for the full plant/item/tile catalog. Reuses the
-  // Almanac's .overlay/.book shell. Shown once automatically on first visit, then on demand.
+  // Shared dialog with the Almanac. Shown on the first visit and on demand.
   function HowToPlay(props) {
     var TURN_STEPS = [
       ['🎲', 'Roll', 'Roll the die to see how far you move.'],
@@ -522,8 +642,8 @@
       [KIND_ICON.meta, 'Meta', 'Stopping here fires a board-wide event.'],
       ['🚩', 'Start & checkpoints', 'Touch every checkpoint, then the start line, to bank a lap.']
     ];
-    return html`<div class="overlay" onClick=${props.onClose}>
-      <div class="book" onClick=${function (e) { e.stopPropagation(); }}>
+    return html`<${Modal} label="How to Play" onClose=${props.onClose} restoreFocus=${props.restoreFocus}>
+      <div class="book">
         <div class="book-head"><h2>❓ How to Play</h2><button class="btn-ghost small" onClick=${props.onClose}>Close ✕</button></div>
         <div class="book-body">
           <p class="guide-lead">🌱 <strong>Garden Gauntlet</strong> — race your sprout around the board past rival plant-forts. Be the first to finish the required laps — or in Survival, the last one still standing.</p>
@@ -544,7 +664,7 @@
 
           <h3>🌱 Build & fight</h3>
           <ul class="guide-list">
-            <li>Spend ☀️ <strong>sun</strong> to plant forts on the plots beside the road. <strong>Sunflowers</strong> earn you sun every round — your economy.</li>
+            <li>Spend <${Art} id="sun" /> <strong>sun</strong> to plant forts on the plots beside the road. <strong>Sunflowers</strong> earn you sun every round — your economy.</li>
             <li><strong>Attack plants</strong> fire on rivals who cross their range; <strong>nuts</strong> (walls) soak hits to shield neighbours; a <strong>Torchwood</strong> doubles the attack plants next to it.</li>
             <li>Lose all your <strong>HP</strong> and you fall back to your last checkpoint restored — except in Survival, where it knocks you out for good.</li>
           </ul>
@@ -559,213 +679,502 @@
             })}
           </div>
 
-          <p class="guide-foot">Tip: open the 📖 <strong>Almanac</strong> any time for every plant, item, tile and effect in detail.</p>
+          <p class="guide-foot">Tip: open the <strong>Almanac</strong> any time for every plant, item, tile and effect in detail.</p>
         </div>
       </div>
-    </div>`;
+    <//>`;
   }
 
   // ===================================================================
   //  BOARD
   // ===================================================================
-  function Board(props) {
-    var game = props.game, ui = props.ui, map = game.map, idx = tileIndex(map);
-    var vpRef = useRef(null);
-    var _pan = useState({ x: 40, y: 40 }); var pan = _pan[0], setPan = _pan[1];
-    var _scale = useState(1); var scale = _scale[0], setScale = _scale[1];
-    var _smooth = useState(true); var smooth = _smooth[0], setSmooth = _smooth[1];
-    var drag = useRef(null);
-    var _boom = useState(null); var boom = _boom[0], setBoom = _boom[1];
+  function seatInk(p) {
+    var paletteIndex = D.PLAYERS.findIndex(function (entry) { return entry.color === p.color; });
+    return paletteIndex < 0 ? p.color : 'var(--player-' + (paletteIndex + 1) + ')';
+  }
 
-    // keep latest pan/scale readable from the (once-registered) wheel listener
-    var panRef = useRef(pan); panRef.current = pan;
-    var scaleRef = useRef(scale); scaleRef.current = scale;
-    var MIN_ZOOM = 0.35, MAX_ZOOM = 2.5;
+  function tileKind(game, tile) {
+    if (tile.kind === 'start' || tile.kind === 'checkpoint') return tile.kind;
+    return game.tileType[tile.id] || 'blank';
+  }
 
-    var W = (map.bounds.maxX - map.bounds.minX + 1) * TS;
-    var H = (map.bounds.maxY - map.bounds.minY + 1) * TS;
-    var TG = Math.round(TS * 0.09), PG = Math.round(TS * 0.19);
-    function tileBox(o) { return { left: (cLeft(map, o.x) + TG) + 'px', top: (cTop(map, o.y) + TG) + 'px', width: (TS - 2 * TG) + 'px', height: (TS - 2 * TG) + 'px' }; }
-    function plotBox(o) { return { left: (cLeft(map, o.x) + PG) + 'px', top: (cTop(map, o.y) + PG) + 'px', width: (TS - 2 * PG) + 'px', height: (TS - 2 * PG) + 'px' }; }
+  var TILE_LABELS = { start: 'Start', checkpoint: 'Checkpoint', blank: 'Path', gift: 'Gift', debuff: 'Hazard', mixed: 'Mixed', shop: 'Shop', meta: 'Meta event' };
 
-    var activeTile = game.players[game.current].tile;
+  function positionLabel(cell) { return '(' + cell.x + ', ' + cell.y + ')'; }
+
+  var BLOCK_REASONS = {
+    unknown: 'Unavailable', frost: 'Blocked by Frost', survival: 'Unavailable in Survival',
+    recharge: 'Recharging', sun: 'Not enough sun', shop_locked: 'Unlock the shop first', stock: 'Out of stock',
+    phase: 'Wait until movement finishes', not_owned: 'No copies left', checkpoints: 'Requires a map with checkpoints',
+    fog: 'Blocked by Fog', before_roll: 'Use before rolling', after_roll: 'Use after rolling',
+    aegis_full: 'Aegis already at two stacks', item_spent: 'One-per-turn item already used',
+    no_affliction: 'No harmful effects to cure'
+  };
+
+  function reasonText(code) { return code ? BLOCK_REASONS[code] || code : null; }
+  function plantBlockReason(game, def) { return reasonText(E.plantBuildBlock(game, def.id)); }
+  function itemUseReason(game, id) {
+    var code = E.itemUseBlock(game, id), p = game.players[game.current];
+    if (code || id !== 'antidote') return code;
+    return p.effects.some(function (effect) { return !D.EFFECTS[effect.effect].good; }) ? null : 'no_affliction';
+  }
+  function itemBuyReason(game, id) {
+    return id === 'swap' && !E.mapHasCheckpoints(game) ? 'checkpoints' : E.itemBuyBlock(game, id);
+  }
+
+  function opponents(game, other) {
+    var current = game.players[game.current];
+    return other.id !== current.id && !(game.gameMode === '2v2' && current.team != null && other.team === current.team);
+  }
+
+  function readySniper(f, owner) {
+    return f.owner === owner && E.fortDef(f.type).global && f.cooldownLeft === 0 && f.disabledTurns === 0;
+  }
+
+  function playerTargetAllowed(game, ui, other) {
+    if (!opponents(game, other) || other.alive === false) return false;
+    var p = game.players[game.current];
+    if (ui.mode === 'sniper') {
+      return game.phase === 'action' && !E.hasEffect(p, 'nosniper') && game.fortresses.some(function (f) {
+        return f.id === ui.sniperFortId && readySniper(f, p.id);
+      });
+    }
+    return ui.mode === 'item-player' && E.canUseItem(game, ui.itemId) &&
+      (ui.itemId !== 'swap' || !E.pastLastCheckpoint(game, other));
+  }
+
+  function boardChoices(game, ui, canAct, index, occupied) {
+    var fork = game.phase === 'fork' && game.pending;
+    if (!canAct && !fork) return null;
+    var mode = ui.mode, map = game.map, player = game.players[game.current];
+    var targets, kind, label, verb;
+    if (fork) {
+      kind = 'fork'; label = 'Branch'; verb = 'Take branch';
+      targets = game.pending.forkOptions.map(function (id, i) {
+        var tile = index[id], letter = String.fromCharCode(65 + i);
+        return { key: id, cell: tile, label: letter + ' · ' + TILE_LABELS[tileKind(game, tile)] + ' ' + positionLabel(tile), mark: letter };
+      });
+    } else if (mode === 'placing' && game.phase === 'action') {
+      kind = 'plot'; label = 'Plot'; verb = 'Choose plot';
+      var type = E.fortDef(ui.typeId), anchor = index[player.tile];
+      targets = type && !plantBlockReason(game, type) ? map.plots.filter(function (plot) {
+        return !occupied[plot.id];
+      }).sort(function (a, b) {
+        return Math.abs(a.x - anchor.x) + Math.abs(a.y - anchor.y) - Math.abs(b.x - anchor.x) - Math.abs(b.y - anchor.y);
+      }).map(function (plot) {
+        return { key: plot.id, cell: plot, label: 'Plot ' + positionLabel(plot) };
+      }) : [];
+    } else if (mode === 'sniper' || mode === 'item-player') {
+      kind = 'player'; label = 'Opponent'; verb = 'Choose opponent';
+      targets = game.players.filter(function (other) { return playerTargetAllowed(game, ui, other); }).map(function (other) {
+        return { key: 'player-' + other.id, player: other.id, label: other.name + ' · ' + positionLabel(index[other.tile]) };
+      });
+    } else if (mode === 'shovel' || mode === 'item-fortress') {
+      kind = mode; label = 'Plant'; verb = 'Choose plant';
+      targets = game.fortresses.filter(function (f) {
+        return mode === 'shovel' ? game.phase === 'action' && player.shovelOwned && f.owner === player.id
+          : E.canUseItem(game, ui.itemId) && opponents(game, game.players[f.owner]);
+      }).map(function (f) {
+        return { key: f.id, cell: f, label: E.fortDef(f.type).name + ' · ' + game.players[f.owner].name + ' ' + positionLabel(f) };
+      });
+    } else if (mode === 'item-cell') {
+      kind = 'cell'; label = 'Cell'; verb = 'Choose cell';
+      // The board allows mines on road tiles and empty plots.
+      targets = E.canUseItem(game, ui.itemId) ? map.tiles.concat(map.plots.filter(function (plot) {
+        return !occupied[plot.id];
+      })).map(function (cell) {
+        return { key: cell.id, cell: cell, label: (cell.kind ? TILE_LABELS[tileKind(game, cell)] : 'Plot') + ' ' + positionLabel(cell) };
+      }) : [];
+    } else return null;
+
+    return { kind: kind, label: label, verb: verb, targets: targets, interactive: canAct };
+  }
+
+  function occupiedPlots(game) {
+    var plots = {};
+    game.fortresses.forEach(function (fort) { plots[fort.plotId] = fort; });
+    return plots;
+  }
+
+  function selectionChoices(game, ui, canAct) {
+    var input = ui.mode === 'facing' ? Object.assign({}, ui, { mode: 'placing' }) : ui;
+    return boardChoices(game, input, canAct, tileIndex(game.map), occupiedPlots(game));
+  }
+
+  function selectionIssue(game, ui, canAct) {
+    if (ui.mode === 'idle') return null;
+    if (game.turn !== ui.turn || game.phase !== ui.phase) return 'The turn or phase changed. Choose the action again.';
+    if (!canAct) return 'Wait for the room to sync before choosing again.';
+    if (ui.typeId) {
+      var blocked = reasonText(E.plantBuildBlock(game, ui.typeId));
+      if (blocked) return blocked + '.';
+    }
+    if (ui.itemId) {
+      var itemBlocked = reasonText(itemUseReason(game, ui.itemId));
+      if (itemBlocked) return itemBlocked + '.';
+    }
+    if (ui.mode === 'sniper' && !game.fortresses.some(function (f) {
+      return f.id === ui.sniperFortId && readySniper(f, game.current) && !E.hasEffect(game.players[game.current], 'nosniper');
+    })) return 'That sniper is no longer ready.';
+    var choice = selectionChoices(game, ui, canAct);
+    if (ui.targetKey && (!choice || !choice.targets.some(function (t) { return t.key === ui.targetKey; }))) {
+      return 'That target is no longer available.';
+    }
+    return choice && choice.targets.length ? null : 'No available targets.';
+  }
+
+  function useBoardCamera(map, tile, activePlayer) {
+    var viewport = useRef(null), canvas = useRef(null), size = useRef(null);
+    var _camera = useState({ x: 0, y: 0, scale: window.innerWidth <= 840 ? .65 : .89, animate: false });
+    var camera = _camera[0], setCamera = _camera[1], current = useRef(camera);
+    var pointer = useRef(null);
+    var width = (map.bounds.maxX - map.bounds.minX + 1) * TS;
+    var height = (map.bounds.maxY - map.bounds.minY + 1) * TS;
+
+    function update(x, y, scale, animate) {
+      current.current = { x: x, y: y, scale: scale, animate: animate };
+      setCamera(current.current);
+    }
+    function displayedPosition() {
+      var pos = current.current;
+      if (!pos.animate || !window.DOMMatrixReadOnly) return pos;
+      var matrix = new DOMMatrixReadOnly(getComputedStyle(canvas.current).transform);
+      return { x: matrix.e, y: matrix.f, scale: matrix.a };
+    }
+    function recenter(animate) {
+      var vp = viewport.current, scale = current.current.scale;
+      var w = vp.clientWidth, h = vp.clientHeight;
+      size.current = { width: w, height: h };
+      var forward = tile;
+      for (var step = 0; step < 4 && forward.out && forward.out.length; step++) forward = map.tiles.find(function (cell) { return cell.id === forward.out[0]; }) || forward;
+      var deltaX = forward.x - tile.x, deltaY = forward.y - tile.y;
+      var directionX = Math.abs(deltaX) >= Math.abs(deltaY) ? Math.sign(deltaX) : 0;
+      var directionY = directionX ? 0 : Math.sign(deltaY);
+      var look = w >= 500 ? TS * scale * 2.1 : 0;
+      update(w / 2 - cCx(map, tile.x) * scale - directionX * look, h / 2 - cCy(map, tile.y) * scale - directionY * look * .12, scale, animate);
+    }
+    function fitScale() {
+      var vp = viewport.current;
+      return Math.min(2.5, Math.max(1, vp.clientWidth - 32) / width, Math.max(1, vp.clientHeight - 32) / height);
+    }
+    function fitMap() {
+      var vp = viewport.current, s = fitScale();
+      update((vp.clientWidth - width * s) / 2, (vp.clientHeight - height * s) / 2, s, false);
+    }
+    function zoom(factor, x, y) {
+      var old = displayedPosition(), next = Math.max(Math.min(.35, fitScale()), Math.min(2.5, old.scale * factor));
+      if (next === old.scale) return;
+      var ratio = next / old.scale;
+      update(x - (x - old.x) * ratio, y - (y - old.y) * ratio, next, false);
+    }
+    function zoomAtCenter(factor) {
+      var vp = viewport.current;
+      zoom(factor, vp.clientWidth / 2, vp.clientHeight / 2);
+    }
+
+    React.useLayoutEffect(function () { if (!pointer.current) recenter(true); }, [map.id, tile.id, activePlayer]);
+    React.useLayoutEffect(function () {
+      var vp = viewport.current;
+      if (!window.ResizeObserver) return;
+      var observer = new ResizeObserver(function () {
+        var next = { width: vp.clientWidth, height: vp.clientHeight };
+        var dx = (next.width - size.current.width) / 2, dy = (next.height - size.current.height) / 2;
+        if (!dx && !dy) return;
+        size.current = next;
+        var old = current.current;
+        if (pointer.current) { pointer.current.x += dx; pointer.current.y += dy; }
+        update(old.x + dx, old.y + dy, old.scale, false);
+      });
+      observer.observe(vp);
+      return function () { observer.disconnect(); };
+    }, []);
     useEffect(function () {
-      var vp = vpRef.current; if (!vp) return; var t = idx[activeTile]; if (!t) return;
-      var s = scaleRef.current;
-      setSmooth(true);
-      setPan({ x: vp.clientWidth / 2 - cCx(map, t.x) * s, y: vp.clientHeight / 2 - cCy(map, t.y) * s });
-    }, [game.current, activeTile, game.mapId]);
-
-    // wheel zoom with the cursor as pivot (registered natively so preventDefault
-    // works — React's synthetic onWheel is passive and cannot block page scroll).
-    useEffect(function () {
-      var vp = vpRef.current; if (!vp) return;
+      var vp = viewport.current;
+      // The native listener allows wheel zoom to consume scrolling over the board.
       function onWheel(e) {
+        if (e.ctrlKey || !e.deltaY) return;
         e.preventDefault();
+        if (pointer.current) return;
         var rect = vp.getBoundingClientRect();
-        var mx = e.clientX - rect.left, my = e.clientY - rect.top;
-        var prev = scaleRef.current;
-        var next = prev * (e.deltaY < 0 ? 1.1 : 1 / 1.1);
-        next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
-        if (next === prev) return;
-        var k = next / prev, cur = panRef.current;
-        // keep the world point under the cursor fixed: pan' = mouse - (mouse - pan) * k
-        setSmooth(false);
-        setPan({ x: mx - (mx - cur.x) * k, y: my - (my - cur.y) * k });
-        setScale(next);
+        zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - rect.left, e.clientY - rect.top);
       }
       vp.addEventListener('wheel', onWheel, { passive: false });
       return function () { vp.removeEventListener('wheel', onWheel); };
-    }, []);
+    }, [width, height]);
 
-    // explosion fx
-    useEffect(function () {
-      if (game.lastBoom) { setBoom(game.lastBoom); var t = setTimeout(function () { setBoom(null); }, 950); return function () { clearTimeout(t); }; }
-    }, [game.lastBoom ? game.lastBoom.key : 0]);
+    return { viewport: viewport, canvas: canvas, pointer: pointer, camera: camera, readPosition: displayedPosition, update: update,
+      width: width, height: height, fit: fitMap, center: recenter, zoom: zoomAtCenter };
+  }
 
-    function onDown(e) { setSmooth(false); drag.current = { sx: e.clientX, sy: e.clientY, px: pan.x, py: pan.y }; }
-    function onMove(e) { if (!drag.current) return; setPan({ x: drag.current.px + (e.clientX - drag.current.sx), y: drag.current.py + (e.clientY - drag.current.sy) }); }
-    function onUp() { drag.current = null; }
-
-    var preview = {};
-    // the plot the player just clicked — the facing popover anchors on it (rendered
-    // INSIDE the canvas at world coords, so it shares the plots' coordinate space).
-    var facePlot = null;
-    if (ui.mode === 'facing' && ui.plotId) {
-      var plot = map.plots.filter(function (p) { return p.id === ui.plotId; })[0];
-      if (plot) {
-        E.previewCoverage(game, plot, ui.typeId, ui.facing, game.current).forEach(function (id) { preview[id] = true; });
-        facePlot = plot;
-      }
-    }
-    var forkSet = {};
-    if (game.phase === 'fork' && game.pending) game.pending.forkOptions.forEach(function (id) { forkSet[id] = true; });
-
-    var occupied = {}; game.fortresses.forEach(function (f) { occupied[f.plotId] = f; });
-    var canPlace = ui.mode === 'placing';
-    var cellTarget = ui.mode === 'item-cell';
-    var fortTarget = ui.mode === 'item-fortress';
-    var shovelTarget = ui.mode === 'shovel';
-    var tokenTarget = ui.mode === 'sniper' || ui.mode === 'item-player';
-
-    var byTile = {}; game.players.forEach(function (p) { (byTile[p.tile] = byTile[p.tile] || []).push(p); });
-
-    // directed edges with arrows
-    var arrows = [];
-    map.tiles.forEach(function (t) {
-      t.out.forEach(function (nid) {
-        var o = idx[nid];
-        var ax = cCx(map, t.x), ay = cCy(map, t.y), bx = cCx(map, o.x), by = cCy(map, o.y);
-        var mx = (ax + bx) / 2, my = (ay + by) / 2;
-        var ux = Math.sign(bx - ax), uy = Math.sign(by - ay);
-        var px = -uy, py = ux;
-        var tip = (mx + ux * 7) + ',' + (my + uy * 7);
-        var b1 = (mx - ux * 3 + px * 5) + ',' + (my - uy * 3 + py * 5);
-        var b2 = (mx - ux * 3 - px * 5) + ',' + (my - uy * 3 - py * 5);
-        arrows.push({ x1: ax, y1: ay, x2: bx, y2: by, tri: tip + ' ' + b1 + ' ' + b2, key: t.id + '>' + nid });
+  // Short gaps between cells contain one arrow for each directed edge. For a
+  // two-way pair, offset the two markers so both arrowheads remain visible.
+  function boardRoads(map, index) {
+    var roads = [];
+    map.tiles.forEach(function (tile) {
+      tile.out.forEach(function (id) {
+        var next = index[id], dx = Math.sign(next.x - tile.x), dy = Math.sign(next.y - tile.y);
+        var x1 = cCx(map, tile.x), y1 = cCy(map, tile.y), x2 = cCx(map, next.x), y2 = cCy(map, next.y);
+        var reverse = next.out.indexOf(tile.id) >= 0;
+        var px = -dy, py = dx, x = (x1 + x2) / 2 + (reverse ? px * 6 : 0), y = (y1 + y2) / 2 + (reverse ? py * 6 : 0);
+        roads.push({ id: tile.id + '>' + id, x1: x1, x2: x2, y1: y1, y2: y2,
+          arrow: [ [x + dx * 5, y + dy * 5], [x - dx * 5 + px * 4, y - dy * 5 + py * 4],
+            [x - dx * 5 - px * 4, y - dy * 5 - py * 4] ].map(function (point) { return point.join(','); }).join(' ') });
       });
     });
+    return roads;
+  }
 
-    return html`
-      <div class="board-viewport" ref=${vpRef} onMouseDown=${onDown} onMouseMove=${onMove} onMouseUp=${onUp} onMouseLeave=${onUp}>
-        <div class="board-canvas" style=${{ width: W + 'px', height: H + 'px', transformOrigin: '0 0', transform: 'translate(' + pan.x + 'px,' + pan.y + 'px) scale(' + scale + ')', transition: smooth ? 'transform .4s ease' : 'none' }}>
-          <svg class="track-layer" width=${W} height=${H}>
-            ${arrows.map(function (a) { return html`<line key=${a.key} x1=${a.x1} y1=${a.y1} x2=${a.x2} y2=${a.y2} class="track-line" />`; })}
-            ${arrows.map(function (a) { return html`<polygon key=${'a' + a.key} points=${a.tri} class="track-arrow" />`; })}
-          </svg>
+  var BoardScene = React.memo(function BoardScene(props) {
+    var game = props.game, map = game.map, choice = props.choice;
+    var focus = props.focus, face = props.face, ui = props.ui;
+    var player = game.players[game.current];
+    var coverage = props.coverage;
+    var beds = React.useMemo(function () {
+      return map.plots.filter(function (plot) { return (plot.x + 30) % 7 === 3 && (plot.y + 30) % 6 === 4 && map.tiles.every(function (tile) { return Math.max(Math.abs(tile.x - plot.x), Math.abs(tile.y - plot.y)) >= 2; }); }).slice(0, 7);
+    }, [map]);
+    var routes = [];
+    if (choice && choice.kind === 'fork') {
+      choice.targets.forEach(function (option, branch) {
+        var from = props.index[player.tile], next = option.cell, seen = new Set();
+        for (var step = 0; next && step < 24 && !seen.has(next.id); step++) {
+          seen.add(next.id); routes.push({ key: branch + '-' + step, branch: branch, selected: focus === option.key, x1: cCx(map, from.x), y1: cCy(map, from.y), x2: cCx(map, next.x), y2: cCy(map, next.y) });
+          if (next.out.length !== 1 || map.tiles.filter(function (tile) { return tile.out.includes(next.id); }).length > 1) break;
+          from = next; next = props.index[next.out[0]];
+        }
+      });
+    }
+    var byTile = {}, tokens = new Map();
+    if (choice && choice.kind === 'player') choice.targets.forEach(function (t) { tokens.set(t.player, t); });
+    game.players.forEach(function (p) { if (p.alive !== false) (byTile[p.tile] || (byTile[p.tile] = [])).push(p); });
 
-          ${map.plots.map(function (plot) {
-            var f = occupied[plot.id];
-            if (f) {
-              var def = E.fortDef(f.type), owner = game.players[f.owner];
-              var canRocket = fortTarget && f.owner !== game.current;
-              var canDig = shovelTarget && f.owner === game.current;
-              var ftCls = 'fortress' + (canRocket ? ' targetable' : '') + (canDig ? ' diggable' : '');
-              return html`<div key=${plot.id} class="plot built" style=${plotBox(plot)}>
-                <div class=${ftCls} style=${{ borderColor: owner.color, boxShadow: '0 0 0 2px ' + owner.color }}
-                     title=${def.name + ' — ' + owner.name}
-                     onClick=${canRocket ? function (e) { e.stopPropagation(); props.onFortress(f.id); } : canDig ? function (e) { e.stopPropagation(); props.onShovel(f.id); } : null}>
-                  <span class="fort-sprite">${def.sprite}</span>
-                  ${def.directional ? html`<span class="facing-arrow">${D.FACINGS[f.facing].arrow}</span>` : null}
-                  ${f.cooldownLeft > 0 ? html`<span class="cd-badge">${f.cooldownLeft}</span>` : null}
-                  ${f.disabledTurns > 0 ? html`<span class="cd-badge off">✖</span>` : null}
-                  ${def.lifespan && f.lifeLeft > 0 ? html`<span class="cd-badge life" title="Withers in ${f.lifeLeft} rounds">${f.lifeLeft}</span>` : null}
-                  ${def.shieldHp > 1 && E.shieldLeftOf(f) > 0 ? html`<span class="cd-badge shield" title="Can absorb ${E.shieldLeftOf(f)} more hit(s)">🛡${E.shieldLeftOf(f)}</span>` : null}
-                </div>
-              </div>`;
-            }
-            var clickable = canPlace || cellTarget;
-            return html`<div key=${plot.id}
-              class=${'plot' + (canPlace ? ' placeable' : '') + (cellTarget ? ' celltarget' : '') + (ui.plotId === plot.id ? ' active' : '')}
-              style=${plotBox(plot)}
-              onClick=${clickable ? function (e) { e.stopPropagation(); if (canPlace) props.onPlotClick(plot.id); else props.onCell(plot.x, plot.y); } : null}></div>`;
-          })}
+    function box(cell, inset) {
+      var size = TS - 2 * inset;
+      return { left: cLeft(map, cell.x) + inset, top: cTop(map, cell.y) + inset, width: size, height: size };
+    }
+    return html`<svg class="track-layer" width=${props.width} height=${props.height}>
+      <defs><pattern id="bed-hatch" width="12" height="16" patternUnits="userSpaceOnUse"><path d="M5 0V16M5 8L9 4" fill="none" stroke="#a3aa8c" stroke-width="1" /></pattern></defs>
+      ${beds.map(function (bed) { return html`<g key=${bed.id}><rect x=${cCx(map, bed.x) - TS} y=${cCy(map, bed.y) - TS * .55} width=${TS * 2} height=${TS * 1.1} rx="4" fill="#d9dec3" stroke="#a7ae91" /><rect x=${cCx(map, bed.x) - TS + 12} y=${cCy(map, bed.y) - TS * .55 + 10} width=${TS * 2 - 24} height=${TS * 1.1 - 20} fill="url(#bed-hatch)" /></g>`; })}
+      ${props.roads.map(function (r) { return html`<line key=${r.id} x1=${r.x1} y1=${r.y1} x2=${r.x2} y2=${r.y2} class="track-outline" />`; })}
+      ${props.roads.map(function (r) { return html`<line key=${r.id} x1=${r.x1} y1=${r.y1} x2=${r.x2} y2=${r.y2} class="track-line" />`; })}
+      ${routes.map(function (route) { return html`<line key=${route.key} x1=${route.x1} y1=${route.y1} x2=${route.x2} y2=${route.y2} class=${'branch-route branch-route-' + route.branch + (route.selected ? ' selected' : '')} />`; })}
+      ${props.roads.map(function (r) { return html`<polygon key=${r.id} points=${r.arrow} class="track-arrow" />`; })}
+    </svg>
+    <div class="board-tiles">
+      ${map.tiles.map(function (tile) {
+        var kind = tileKind(game, tile), mark = kind === 'checkpoint' && player.cpVisited[tile.id] ? 'checkpoint-done' : kind;
+        return html`<div key=${tile.id} class=${'tile k-' + kind} style=${box(tile, 6)} data-cell=${tile.id} title=${TILE_LABELS[kind] + ' ' + positionLabel(tile)}>
+          ${kind === 'blank' ? null : html`<span class=${'tile-mark mark-' + mark}></span>`}
+        </div>`;
+      })}
+    </div>
+    <div class="board-plants" data-choosing=${!!choice}>
+      ${game.fortresses.map(function (f) {
+        var def = E.fortDef(f.type), owner = game.players[f.owner], shield = E.shieldLeftOf(f);
+        return html`<div key=${f.id} class="plot built" style=${box(f, 10)} data-plant=${f.id}>
+          <div class="fortress" style=${{ '--owner': seatInk(owner) }} title=${def.name + ' · ' + owner.name}>
+            <span class="fort-sprite"><${Art} kind="plants" id=${def.id} facing=${def.directional ? f.facing : null} /></span>
+            ${def.directional ? html`<span class="facing-arrow" title=${D.FACINGS[f.facing].label}>${D.FACINGS[f.facing].arrow}</span>` : null}
+            ${f.cooldownLeft > 0 ? html`<span class="cd-badge">${f.cooldownLeft}</span>` : null}
+            ${f.disabledTurns > 0 ? html`<span class="cd-badge off">✖</span>` : null}
+            ${def.lifespan && f.lifeLeft > 0 ? html`<span class="cd-badge life" title=${'Withers in ' + f.lifeLeft + ' rounds'}>${f.lifeLeft}</span>` : null}
+            ${def.shieldHp > 1 && shield > 0 ? html`<span class="cd-badge shield" title=${'Shield · ' + shield + ' hits'}>🛡${shield}</span>` : null}
+          </div>
+        </div>`;
+      })}
+      ${game.mines.map(function (mine, i) {
+        return html`<div key=${i} class="mine" style=${{ left: cCx(map, mine.x) - 15, top: cCy(map, mine.y) - 15 }} title=${'Spore Mine · fuse ' + mine.fuse}>
+          <${Art} kind="items" id="mine" /><span class="mine-fuse">${mine.fuse}</span>
+        </div>`;
+      })}
+    </div>
+    <div class="board-overlays">
+      ${coverage.map(function (id) { return html`<span key=${id} class="coverage-mark" style=${box(props.index[id], 8)} data-coverage=${id}></span>`; })}
+      ${face ? html`<div class="plant-preview" style=${box(face, 8)} data-preview-plot=${face.id}>
+        <span><${Art} kind="plants" id=${ui.typeId} facing=${ui.facing} /></span><span>${D.FACINGS[ui.facing].arrow}</span>
+      </div>` : null}
+      ${choice && choice.kind !== 'player' ? choice.targets.map(function (t) {
+        return html`<div key=${t.key} class=${'board-target board-target-' + choice.kind + (t.key === focus ? ' target-focus' : '')}
+           style=${box(t.cell, t.mark ? 4 : 8)} data-board-target=${choice.interactive ? t.key : null} title=${t.label}>${t.mark ? html`<span>${t.mark}</span>` : null}</div>`;
+      }) : null}
+    </div>
+    <div class="board-tokens" data-choosing=${!!choice}>
+      ${Object.keys(byTile).map(function (id) {
+        var tile = props.index[id], group = byTile[id];
+        return group.map(function (p, i) {
+          var target = tokens.get(p.id), active = p.id === game.current;
+          var dx = group.length === 1 ? 0 : (i % 2 ? 15 : -15);
+          var dy = group.length <= 2 ? 0 : (i < 2 ? -15 : 15);
+          var label = 'Seat ' + (p.id + 1) + ' · ' + p.name + (active ? ' · current turn' : '');
+          return html`<div key=${p.id} class=${'token' + (active ? ' active' : '') + (target ? ' targetable' : '') +
+              (target && target.key === focus ? ' target-focus' : '')}
+              style=${{ left: cCx(map, tile.x) + dx - 14, top: cCy(map, tile.y) + dy - 14, '--tkc': seatInk(p) }}
+              data-token=${p.id} data-board-target=${target ? target.key : null} title=${label}>
+            ${active ? html`<span class="token-caret"></span>` : null}
+            ${avatarInner(p.avatar, p)}<span class="token-seat">${p.id + 1}</span>
+          </div>`;
+        });
+      })}
+    </div>
+    ${props.boom ? html`<div class="boom" style=${{
+      left: cCx(map, props.boom.x), top: cCy(map, props.boom.y),
+      width: (props.boom.r * 2 + 1) * TS, height: (props.boom.r * 2 + 1) * TS }}></div>` : null}
+    ${(props.floaters || []).map(function (f) { return html`<div key=${f.key} class=${'floater ' + f.cls} data-player=${f.player}
+      style=${{ left: cCx(map, f.x), top: cCy(map, f.y) - 20 - f.slot * 20 }}>${f.text}</div>`; })}
+    `;
+  });
 
-          ${map.tiles.map(function (t) {
-            var kind = game.tileType[t.id];
-            var cls = 'tile k-' + (t.kind === 'start' ? 'start' : t.kind === 'checkpoint' ? 'checkpoint' : kind);
-            if (preview[t.id]) cls += ' covered';
-            if (forkSet[t.id]) cls += ' fork';
-            if (cellTarget) cls += ' celltarget';
-            var onClk = forkSet[t.id] ? function (e) { e.stopPropagation(); props.onForkClick(t.id); }
-              : cellTarget ? function (e) { e.stopPropagation(); props.onCell(t.x, t.y); } : null;
-            var icon = tileIcon(t, kind);
-            if (t.kind === 'checkpoint' && game.players[game.current].cpVisited[t.id]) { icon = '✅'; cls += ' cp-done'; }
-            return html`<div key=${t.id} class=${cls} style=${tileBox(t)} onClick=${onClk}><span class="tile-icon">${icon}</span></div>`;
-          })}
+  function Board(props) {
+    var game = props.game, ui = props.ui, map = game.map;
+    var index = tileIndex(map);
+    var roads = React.useMemo(function () { return boardRoads(map, index); }, [map, index]);
+    var occupied = React.useMemo(function () { return occupiedPlots(game); }, [game.fortresses]);
+    var choice = React.useMemo(function () { return boardChoices(game, ui, props.canAct, index, occupied); }, [game, ui, props.canAct, index, occupied]);
+    var facingType = props.canAct && game.phase === 'action' && ui.mode === 'facing' && E.fortDef(ui.typeId);
+    var face = facingType && !plantBlockReason(game, facingType) && !occupied[ui.plotId]
+      ? map.plots.find(function (plot) { return plot.id === ui.plotId; }) : null;
 
-          ${game.mines.map(function (m, i) {
-            return html`<div key=${'m' + i} class="mine" style=${{ left: (cCx(map, m.x) - 15) + 'px', top: (cCy(map, m.y) - 15) + 'px' }} title=${'Spore Mine — fuse ' + m.fuse}>
-              <span>💣</span><span class="mine-fuse">${m.fuse}</span>
-            </div>`;
-          })}
+    var coverage = React.useMemo(function () {
+      return face ? E.previewCoverage(game, face, ui.typeId, ui.facing, game.current) : [];
+    }, [game, face, ui.typeId, ui.facing]);
 
-          ${boom ? html`<div class="boom" style=${{ left: cCx(map, boom.x) + 'px', top: cCy(map, boom.y) + 'px', width: ((boom.r * 2 + 1) * TS) + 'px', height: ((boom.r * 2 + 1) * TS) + 'px' }}></div>` : null}
+    var camera = useBoardCamera(map, index[game.players[game.current].tile], game.current);
+    var _focus = useState(null), requested = _focus[0], setFocus = _focus[1];
+    var target = choice && choice.interactive && (choice.targets.find(function (t) { return requested && requested.kind === choice.kind && requested.id === ui.id && t.key === requested.key; }) || choice.targets[0]);
+    var controls = useRef(null);
+    var _drag = useState(false), dragging = _drag[0], setDragging = _drag[1];
+    var _boom = useState(null), boom = _boom[0], setBoom = _boom[1];
 
-          ${Object.keys(byTile).map(function (tid) {
-            var t = idx[tid], group = byTile[tid];
-            return group.map(function (p, i) {
-              var off = group.length > 1 ? (i - (group.length - 1) / 2) * 15 : 0;
-              var clsTok = 'token' + (p.id === game.current ? ' active' : '') + (tokenTarget && p.id !== game.current ? ' targetable' : '');
-              return html`<div key=${p.id} class=${clsTok}
-                style=${{ left: (cCx(map, t.x) + off - 16) + 'px', top: (cCy(map, t.y) - 16) + 'px', background: p.color, '--tkc': p.color }}
-                onClick=${tokenTarget && p.id !== game.current ? function (e) { e.stopPropagation(); props.onToken(p.id); } : null}>
-                ${p.id === game.current ? html`<span class="token-caret" style=${{ borderTopColor: p.color }}></span>` : null}
-                ${avatarInner(p.avatar)}</div>`;
-            });
-          })}
+    useEffect(function () {
+      if (game.lastBoom) {
+        setBoom(game.lastBoom);
+        var timer = setTimeout(function () { setBoom(null); }, 950);
+        return function () { clearTimeout(timer); };
+      }
+    }, [game.lastBoom ? game.lastBoom.key : 0]);
 
-          ${(props.floaters || []).map(function (fl) {
-            return html`<div key=${fl.key} class=${'floater ' + fl.cls}
-              style=${{ left: cCx(map, fl.x) + 'px', top: (cCy(map, fl.y) - 20 - fl.slot * 20) + 'px' }}>${fl.text}</div>`;
-          })}
+    useEffect(function () {
+      var panel = controls.current;
+      if (!panel) return;
+      var input = panel.querySelector('[aria-pressed="true"]') || panel.querySelector('select, button');
+      if (input) input.focus({ preventScroll: true });
+    }, [choice && choice.kind, !!target, face && face.id, props.controlsHost]);
 
-          ${facePlot ? html`<div class="facing-pop"
-              style=${{ left: cCx(map, facePlot.x) + 'px', top: cTop(map, facePlot.y) + 'px',
-                        transform: 'translate(-50%, calc(-100% - 8px)) scale(' + (1 / scale) + ')', transformOrigin: '50% 100%' }}
-              onMouseDown=${function (e) { e.stopPropagation(); }}>
-            <div class="fp-title">${E.fortDef(ui.typeId).sprite} ${E.fortDef(ui.typeId).name}</div>
-            <div class="fp-sub">choose a facing</div>
-            <div class="fp-grid">
-              <span></span>
-              <button class=${'fp-arrow' + (ui.facing === 'N' ? ' sel' : '')} title="North" onClick=${function () { props.onFacing('N'); }}>${D.FACINGS.N.arrow}</button>
-              <span></span>
-              <button class=${'fp-arrow' + (ui.facing === 'W' ? ' sel' : '')} title="West" onClick=${function () { props.onFacing('W'); }}>${D.FACINGS.W.arrow}</button>
-              <span class="fp-center">${E.fortDef(ui.typeId).sprite}</span>
-              <button class=${'fp-arrow' + (ui.facing === 'E' ? ' sel' : '')} title="East" onClick=${function () { props.onFacing('E'); }}>${D.FACINGS.E.arrow}</button>
-              <span></span>
-              <button class=${'fp-arrow' + (ui.facing === 'S' ? ' sel' : '')} title="South" onClick=${function () { props.onFacing('S'); }}>${D.FACINGS.S.arrow}</button>
-              <span></span>
-            </div>
-            <div class="fp-actions">
-              <button class="btn-primary" onClick=${props.onConfirmBuild}>🌱 Plant</button>
-              <button class="btn-ghost" onClick=${props.onCancel}>Cancel</button>
-            </div>
-          </div>` : null}
+    useEffect(function () {
+      if (choice && choice.interactive && choice.kind !== 'fork' && requested &&
+          requested.kind === choice.kind && requested.id === ui.id && !choice.targets.some(function (t) { return t.key === requested.key; })) {
+        props.onUnavailable('That target is no longer available.');
+      }
+    }, [choice, requested, ui.id]);
+
+    function choose(t) {
+      if (!t || !choice || !choice.interactive) return;
+      setFocus({ kind: choice.kind, id: ui.id, key: t.key });
+      if (choice.kind === 'fork') props.onForkClick(t.key);
+      else props.onTarget(t.key);
+    }
+    function keyAt(node) {
+      var marker = node && node.closest('[data-board-target]');
+      return marker && marker.dataset.boardTarget;
+    }
+    function pointerDown(e) {
+      if (camera.pointer.current || !e.isPrimary || e.button !== 0) return;
+      var pos = camera.readPosition();
+      camera.update(pos.x, pos.y, pos.scale, false);
+      camera.pointer.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: pos.x, y: pos.y, key: keyAt(e.target), choice: choice, moved: false };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    function pointerMove(e) {
+      var gesture = camera.pointer.current;
+      if (!gesture || gesture.id !== e.pointerId) return;
+      var dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
+      if (!gesture.moved && Math.hypot(dx, dy) < 8) return;
+      if (!gesture.moved) { gesture.moved = true; setDragging(true); }
+      camera.update(gesture.x + dx, gesture.y + dy, camera.camera.scale, false);
+    }
+    function releasePointer(e) {
+      var gesture = camera.pointer.current;
+      if (!gesture || gesture.id !== e.pointerId) return null;
+      camera.pointer.current = null;
+      setDragging(false);
+      return gesture;
+    }
+    function pointerUp(e) {
+      var gesture = releasePointer(e);
+      if (!choice || !gesture || gesture.choice !== choice || gesture.moved || !gesture.key ||
+          Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) >= 8) return;
+      if (keyAt(document.elementFromPoint(e.clientX, e.clientY)) !== gesture.key) return;
+      var picked = choice.targets.find(function (t) { return t.key === gesture.key; });
+      if (choice.kind === 'fork') setFocus({ kind: choice.kind, id: ui.id, key: gesture.key });
+      else choose(picked);
+    }
+    function branchKeys(event) {
+      if (!choice || choice.kind !== 'fork' || !['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      var at = target ? choice.targets.indexOf(target) : 0;
+      var next = event.key === 'Home' ? 0 : event.key === 'End' ? choice.targets.length - 1 : (at + (['ArrowDown','ArrowRight'].includes(event.key) ? 1 : -1) + choice.targets.length) % choice.targets.length;
+      var option = choice.targets[next];
+      setFocus({ kind: choice.kind, id: ui.id, key: option.key });
+      requestAnimationFrame(function () { var button = controls.current && controls.current.querySelector('[data-branch="' + option.mark + '"]'); if (button) { button.focus({ preventScroll: true }); button.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
+    }
+    function leavePicker(e) {
+      if (e.key === 'Escape' && choice.kind === 'fork') {
+        e.stopPropagation();
+        e.preventDefault();
+        camera.viewport.current.focus({ preventScroll: true });
+      }
+    }
+
+    var fields = face ? html`<section class="board-selection facing-pop" aria-label="Aim plant" ref=${controls}>
+      <div class="board-selection-title"><strong>${facingType.name}</strong>
+        <span>${positionLabel(face)} · <span data-aim-facing>${D.FACINGS[ui.facing].label}</span> · ${coverage.length ? coverage.length + (coverage.length === 1 ? ' road tile in range' : ' road tiles in range') : 'No road tiles in range'}</span></div>
+      <div class="facing-options" role="group" aria-label="Facing">
+        ${D.FACING_ORDER.map(function (direction) { return html`<button key=${direction} class="btn-ghost icon fp-arrow" aria-pressed=${ui.facing === direction} aria-label=${D.FACINGS[direction].label}
+          onClick=${function () { props.onFacing(direction); }}>${D.FACINGS[direction].arrow}</button>`; })}
+      </div>
+    </section>` : choice && choice.interactive ? html`<section class="board-selection target-picker" aria-label="Choose a board target" ref=${controls} onKeyDown=${leavePicker}>
+      ${choice.kind === 'fork' ? html`<div class="fork-options" role="group" aria-label="Branch choices" onKeyDown=${branchKeys}>
+        ${choice.targets.map(function (option) { var kind = tileKind(game, option.cell); return html`<button key=${option.key} class="branch-choice" data-branch=${option.mark} aria-pressed=${!!target && target.key === option.key}
+          onClick=${function () { setFocus({ kind: choice.kind, id: ui.id, key: option.key }); }}>
+          <span class="choice-letter">${option.mark}</span><span class="choice-text"><strong>${choice.targets.length === 2 ? (option.mark === 'A' ? 'Upper lane' : 'Lower lane') : 'Branch ' + option.mark}</strong><small>${TILE_LABELS[kind]} tile · ${positionLabel(option.cell)}</small></span>
+          ${kind === 'blank' ? null : html`<span class=${'tile-mark mark-' + kind} aria-hidden="true"></span>`}
+        </button>`; })}
+      </div>` : target ? html`<label class="board-target-field"><span>${choice.label}</span>
+        <select value=${target.key} onChange=${function (e) { setFocus({ kind: choice.kind, id: ui.id, key: e.target.value }); }}>
+          ${choice.targets.map(function (option) { return html`<option key=${option.key} value=${option.key}>${option.label}</option>`; })}
+        </select></label>` : html`<p class="note">No available targets.</p>`}
+    </section>` : props.canAct && ui.mode === 'facing' ? html`<section class="board-selection" aria-label="Aim plant" ref=${controls}><p class="note">This plot is unavailable.</p></section>` : null;
+    var actions = face ? html`<div class="selection-actions"><button class="btn-primary big" onClick=${props.onConfirmBuild}>Plant</button><button class="btn-ghost" onClick=${props.onCancel}>Cancel</button></div>`
+      : choice && choice.interactive ? html`<div class="selection-actions">
+        ${target ? html`<button class="btn-primary big" onClick=${function () { choose(target); }}>${choice.verb}${target.mark ? ' ' + target.mark : ''}</button>` : null}
+        ${choice.kind === 'fork' ? null : html`<button class="btn-ghost" onClick=${props.onCancel}>Cancel</button>`}
+      </div>` : props.canAct && ui.mode === 'facing' ? html`<button class="btn-ghost" onClick=${props.onCancel}>Cancel</button>` : null;
+    var view = camera.camera;
+    return html`<section class="board-area" aria-labelledby="board-title">
+      <div class="board-heading"><div><h1 id="board-title">${map.name}</h1><p>${game.gameMode === '2v2' ? '2v2' : game.gameMode === 'survival' ? 'Survival' : 'Race'} · Turn ${game.turn}</p></div>
+        <div class="board-camera" role="group" aria-label="Board camera">
+          <button class="btn-ghost icon" aria-label="Zoom out" onClick=${function () { camera.zoom(1 / 1.25); }}>−</button>
+          <span class="camera-scale" aria-label="Zoom level">${Math.round(view.scale * 100)}%</span>
+          <button class="btn-ghost icon" aria-label="Zoom in" onClick=${function () { camera.zoom(1.25); }}>+</button>
+          <button class="btn-ghost icon" aria-label="Center turn" title="Center turn" onClick=${function () { camera.center(false); }}>↺</button>
+          <button class="btn-ghost fit-control" aria-label="Fit map" onClick=${camera.fit}>Fit</button>
         </div>
-
-        <div class="board-hint">🖐 drag · 🔍 zoom · ⌨ R roll · Enter move/end · Esc cancel · Space skip${canPlace ? ' · click a plot' : ''}${cellTarget ? ' · click any cell' : ''}${fortTarget ? ' · click an enemy fortress' : ''}${shovelTarget ? ' · click one of YOUR plants to dig up' : ''}${tokenTarget ? ' · click an opponent' : ''}${game.phase === 'fork' ? ' · pick a glowing fork' : ''}</div>
-      </div>`;
+      </div>
+      <div class="board-surface">
+        <div class="board-viewport" role="region" aria-label="Game board" tabIndex="-1" ref=${camera.viewport}
+             data-dragging=${dragging} onPointerDown=${pointerDown} onPointerMove=${pointerMove} onPointerUp=${pointerUp}
+             onPointerCancel=${releasePointer} onLostPointerCapture=${releasePointer}>
+          <div class="board-canvas" aria-hidden="true" ref=${camera.canvas} data-animate=${view.animate}
+               style=${{ '--camera-scale': view.scale, width: camera.width, height: camera.height, transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')' }}>
+            <${BoardScene} game=${game} ui=${ui} index=${index} roads=${roads} choice=${choice} face=${face} coverage=${coverage}
+              focus=${target && target.key} width=${camera.width} height=${camera.height} boom=${boom} floaters=${props.floaters} />
+          </div>
+        </div>
+        <div class="board-messages">${props.notice ? html`<div class="board-notice note warn" role="alert">${props.notice}</div>` : null}${props.result ? html`<${EventReveal} result=${props.result} />` : null}</div>
+      </div>
+      <ul class="board-legend" aria-label="Map legend"><li><span class="tile-mark mark-gift"></span>Gift</li><li><span class="tile-mark mark-debuff"></span>Hazard</li><li><span class="tile-mark mark-checkpoint"></span>Checkpoint</li><li><span class="legend-plot"></span>Build plot</li></ul>
+      ${props.controlsHost ? ReactDOM.createPortal(fields, props.controlsHost) : null}
+      ${props.actionsHost ? ReactDOM.createPortal(actions, props.actionsHost) : null}
+    </section>`;
   }
 
   // Sun a player will collect at the START of their next turn: the passive baseline plus
@@ -781,137 +1190,122 @@
     return v;
   }
 
-  function tileIcon(t, kind) {
-    if (t.kind === 'start') return '🏁';
-    if (t.kind === 'checkpoint') return '⛳';
-    for (var i = 0; i < D.TILE_KINDS.length; i++) if (D.TILE_KINDS[i].kind === kind) return D.TILE_KINDS[i].icon;
-    return '';
-  }
-
   // ===================================================================
   //  SIDEBAR PIECES
   // ===================================================================
   function PlayerCard(props) {
-    var p = props.p, target = props.targetable, inc = props.income, mode = props.mode || 'race';
+    var p = props.p, target = props.targetable, mode = props.mode || 'race';
     var eliminated = mode === 'survival' && p.alive === false;
-    var teamTag = (mode === '2v2' && p.team != null) ? (p.team === 0 ? 'A' : 'B') : null;
-    return html`<div class=${'pcard' + (props.active ? ' active' : '') + (target ? ' targetable' : '') + (eliminated ? ' eliminated' : '') + (teamTag ? ' team-' + teamTag.toLowerCase() : '')} style=${{ '--pc': p.color }}
-        onClick=${target ? function () { props.onTarget(p.id); } : null}>
-      <div class="pcard-head">
-        <span class="avatar-wrap">
-          <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(p.avatar)}</span>
-          ${p.kind === 'ai' ? html`<span class=${'ai-dot ' + (p.aiLevel === 'hard' ? 'hard' : 'easy')} title=${'Computer player — ' + (p.aiLevel === 'hard' ? 'Hard' : 'Easy')}>🤖</span>` : null}
-        </span>
-        <span class="pname">${p.name}</span>
-        ${eliminated ? html`<span class="laps out" title="Eliminated — out of the game">💀 out</span>`
-          : mode === 'survival' ? null
-          : html`<span class="laps" title=${'Laps completed — first to ' + props.targetLaps + ' wins'}>🏁 ${p.laps}/${props.targetLaps}</span>`}
+    var team = mode === '2v2' && p.team != null ? (p.team === 0 ? 'A' : 'B') : null;
+    return html`<details class=${'pcard' + (target ? ' targetable' : '') + (eliminated ? ' eliminated' : '')} open=${target || props.expanded || undefined} style=${{ '--pc': seatInk(p) }}>
+      <summary class="pcard-head" onClick=${target ? function (event) { event.preventDefault(); props.onTarget(p.id); } : null}>
+        <span class="avatar-wrap"><span class="avatar-badge">${avatarInner(p.avatar, p)}</span>${p.kind === 'ai' ? html`<span class=${'ai-dot ' + p.aiLevel} aria-hidden="true">${p.aiLevel === 'hard' ? 'IV' : p.aiLevel === 'medium' ? 'III' : p.aiLevel === 'easy' ? 'II' : 'I'}</span>` : null}</span>
+        <span class="pname">${p.name}<small class="seat-number">${p.kind === 'ai' ? difficultyName(p.aiLevel) + ' AI · ' : ''}${team ? 'Team ' + team + ' · ' : ''}Seat ${p.id + 1}</small></span>
+        <span class="rival-score">${eliminated ? 'Out' : mode === 'survival' ? p.hp + ' HP' : p.laps + '/' + props.targetLaps}</span>
+      </summary>
+      <div class="rival-data"><span>HP <b>${p.hp}/${p.maxHp}</b></span><span>Sun <b>${p.gold}</b> (+${props.income})</span>
+        ${p.rerolls ? html`<span><${Art} id="clover" />${p.rerolls}</span>` : null}
+        ${p.aegisStacks ? html`<span><${Art} kind="items" id="aegis" />${p.aegisStacks}</span>` : null}
+        ${p.effects.map(function (effect) { var definition = D.EFFECTS[effect.effect]; return html`<span title=${definition.desc}>${artIcon(definition.icon)} ${definition.name} ${definition.forkBased ? effect.power || 1 : effect.turns}</span>`; })}
       </div>
-      <div class="hpbar"><div class="hpfill" style=${{ width: Math.max(0, p.hp / p.maxHp * 100) + '%' }}></div><span class="hptext">${p.hp}/${p.maxHp} HP</span></div>
-      <div class="pcard-stats">
-        <span class="gold-badge">☀️ ${p.gold}</span>
-        ${inc > 0 ? html`<span class="income-badge" title="Sun collected at the start of the next turn — base income plus every income plant">+${inc}</span>` : null}
-        ${p.rerolls > 0 ? html`<span class="reroll-badge">🍀 ${p.rerolls}</span>` : null}
-      </div>
-      ${(p.effects.length || p.aegisStacks) ? html`<div class="effects">
-        ${p.aegisStacks ? html`<span class="eff good" title=${p.aegisStacks >= 2 ? 'Aegis ×2 — immune to ALL harm, damage included, until this player\'s next move ends' : 'Aegis — wards off effects (not damage) until this player\'s next move ends'}>🪬 Aegis${p.aegisStacks >= 2 ? ' ×2' : ''}</span>` : null}
-        ${p.effects.map(function (e, i) {
-          var m = D.EFFECTS[e.effect];
-          // detour is measured in FORKS (power), everything else in turns
-          var n = m.forkBased ? (e.power || 1) : e.turns;
-          var unit = m.forkBased ? (n === 1 ? 'next fork' : n + ' forks') : (n + (n === 1 ? ' turn' : ' turns'));
-          var stackNote = m.stack === 'extend' ? ' · re-applying stacks its duration' : '';
-          return html`<span key=${i} class=${'eff ' + (m.good ? 'good' : 'bad')} title=${m.name + ' — ' + m.desc + ' (' + unit + ' left)' + stackNote}>${m.icon}${n > 1 ? n : ''}</span>`;
-        })}
-      </div>` : null}
-    </div>`;
+    </details>`;
   }
 
-  // Items tab — merges the owned inventory (use) and the item shop (buy) so all
-  // item interaction lives in one place.
+  function ToolDetails(props) {
+    var f = props.info;
+    return html`<details class="tool-details">
+      <summary class="btn-ghost" aria-label=${'Details for ' + f.name} onFocus=${function (e) {
+        if (e.currentTarget.matches(':focus-visible')) e.currentTarget.parentNode.open = true;
+      }}>Details</summary>
+      <div class="tool-detail-body">
+        <div class="ic-tags">${f.tags.map(function (tag) { return html`<span class="tag" key=${tag}>${tag}</span>`; })}</div>
+        <p>${f.desc}</p>
+        ${f.odds ? html`<div class="ic-odds">${f.odds.map(function (o) {
+          return html`<div class="odds-row" key=${o.id}><span><${Art} kind="items" id=${o.id} /> ${o.name}</span><span>${o.pct}%</span></div>`;
+        })}</div>` : null}
+      </div>
+    </details>`;
+  }
+
   function ItemsPanel(props) {
     var game = props.game, ui = props.ui, cfg = game.config, p = game.players[game.current];
-    var slotSpent = p.usedItemThisTurn;   // the one unspammable use for this turn
-    var owned = D.SUPPORT_ITEMS.filter(function (it) { return (p.items[it.id] || 0) > 0; });
-    var targeting = ui.mode && ui.mode.indexOf('item-') === 0;
+    var owned = D.SUPPORT_ITEMS.filter(function (it) { return p.items[it.id] > 0; });
     return html`<div class="items-panel">
-      <div class="ip-sec">
-        <div class="ip-head"><span>Your items <span class="panel-hint">hover for details</span></span>${slotSpent ? html`<span class="ib-used">1-per-turn item used</span>` : null}</div>
-        ${owned.length === 0 ? html`<div class="note small">No items yet — buy below, or find them on 🎁 / 🛒 tiles.</div>` : html`<div class="item-list">
+      <section class="ip-sec">
+        <h3 class="ip-head">Your items</h3>
+        ${owned.length === 0 ? html`<p class="note small">No items yet. Find them on gift or shop tiles, or buy them below.</p>` : html`<div class="item-list">
           ${owned.map(function (it) {
-            var n = p.items[it.id] || 0;
-            var active = (ui.itemId === it.id);
-            // one gate for all the rules — slot, phase (pre/post-roll), and the Aegis stack
-            var blocked = !E.canUseItem(game, it.id);
-            var info = { sprite: it.icon, name: it.name, cost: null, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
-            return html`<button key=${it.id} class=${'item-btn' + (active ? ' sel' : '') + (blocked ? ' disabled' : '')}
-              onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
-              onClick=${blocked ? null : function () { props.onUseItem(it); }}>
-              <span class="ib-icon">${it.icon}</span><span class="ib-name">${it.name}</span><span class="ib-count">×${n}</span>
-            </button>`;
+            var blocked = reasonText(itemUseReason(game, it.id));
+            return html`<div key=${it.id} class="tool-row">
+              <button class="item-btn" aria-pressed=${ui.itemId === it.id} aria-disabled=${!!blocked}
+                onClick=${blocked ? null : function () { props.onUseItem(it); }}>
+                <span class="ib-icon"><${Art} kind="items" id=${it.id} /></span><span class="ib-name">${it.name}
+                  ${blocked ? html`<small class="row-state">${blocked}</small>` : null}
+                </span><span class="ib-count" title="Owned">×${p.items[it.id]}</span>
+              </button>
+              <${ToolDetails} info=${{ name: it.name, tags: itemTags(it, cfg), desc: it.desc, odds: itemOdds(it) }} />
+            </div>`;
           })}
         </div>`}
-        ${targeting ? html`<div class="note small">Choose a target on the board. <button class="btn-ghost small" onClick=${props.onCancel}>Cancel</button></div>` : null}
-      </div>
-      <div class="ip-sec ip-shop">
-        ${!p.shopOwned ? html`<button class=${'btn-ghost shop-buy' + (p.gold >= cfg.shopUnlockCost ? '' : ' disabled')} disabled=${p.gold < cfg.shopUnlockCost} onClick=${props.onBuy}>
-            🛍️ Unlock Item Shop — ☀️ ${cfg.shopUnlockCost}
-          </button>
-          <div class="note small">Buy support items on demand at listed prices.</div>`
-        : html`<div class="ip-head">🛍️ Buy <span class="panel-hint">stock refills over your rounds</span></div>
-          <div class="shop-list">
-            ${D.SUPPORT_ITEMS.map(function (it) {
-              var stock = E.shopStockOf(p, it.id), restockIn = E.shopRestockIn(p, it.id);
-              var afford = p.gold >= it.cost, inStock = stock > 0;
-              // Warp is unusable on a map with no checkpoints — don't let it be bought there either.
-              var deadHere = it.id === 'swap' && !E.mapHasCheckpoints(game);
-              var blocked = !afford || !inStock || deadHere;
-              var info = { sprite: it.icon, name: it.name, cost: it.cost, tags: itemTags(it), desc: it.desc, odds: itemOdds(it) };
-              return html`<button key=${it.id} class=${'shop-item' + (blocked ? ' disabled' : '')} disabled=${blocked}
-                onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}
+      </section>
+      <section class="ip-sec ip-shop">
+        <h3 class="ip-head">Item shop</h3>
+        ${!p.shopOwned ? html`<button class="btn-ghost shop-buy" disabled=${p.gold < cfg.shopUnlockCost} onClick=${props.onBuy}>
+          Unlock shop · <${Art} id="sun" /> ${cfg.shopUnlockCost}
+        </button>
+        ${p.gold < cfg.shopUnlockCost ? html`<p class="note small">Need ${cfg.shopUnlockCost - p.gold} more sun to unlock the shop.</p>` : null}`
+        : html`<div class="shop-list">
+          ${D.SUPPORT_ITEMS.map(function (it) {
+            var stock = E.shopStockOf(p, it.id), restockIn = E.shopRestockIn(p, it.id);
+            var blocked = reasonText(itemBuyReason(game, it.id));
+            return html`<div key=${it.id} class="tool-row">
+              <button class="shop-item" aria-disabled=${!!blocked}
                 onClick=${blocked ? null : function () { props.onBuyItem(it.id); }}>
-                <span class="ib-icon">${it.icon}</span>
-                <span class="ib-name">${it.name}</span>
+                <span class="ib-icon"><${Art} kind="items" id=${it.id} /></span>
+                <span class="ib-name">${it.name}${blocked ? html`<small class="row-state">${blocked}</small>` : null}</span>
                 <span class="shop-right">
-                  <span class="shop-price">☀️ ${it.cost}</span>
-                  <span class=${'shop-stock' + (inStock ? '' : ' out')}>${inStock ? stock + '/' + it.stockMax : 'restock ' + restockIn}</span>
+                  <span class="shop-price"><${Art} id="sun" /> ${it.cost}</span>
+                  <span class="shop-stock">${stock}/${it.stockMax} in stock</span>
+                  ${restockIn ? html`<span class="shop-stock out">Restock in ${restockIn} ${restockIn === 1 ? 'round' : 'rounds'}</span>` : null}
                 </span>
-              </button>`;
-            })}
-          </div>`}
-      </div>
+              </button>
+              <${ToolDetails} info=${{ name: it.name, tags: itemTags(it, cfg), desc: it.desc, odds: itemOdds(it) }} />
+            </div>`;
+          })}
+        </div>`}
+      </section>
     </div>`;
   }
 
   function BuildPanel(props) {
     var game = props.game, ui = props.ui, p = game.players[game.current];
-    var buildlocked = E.hasEffect(p, 'buildlock');
     return html`<div class="build-panel">
-      <h3>Build a fortress <span class="panel-hint">hover for details</span></h3>
-      ${buildlocked ? html`<div class="note warn">Frost blocks building this turn.</div>` : null}
+      <h3>Build a fortress</h3>
       <div class="fort-list">
-        ${D.FORTRESSES.filter(function (def) { return !(game.gameMode === 'survival' && (def.resetAll || def.instakill)); }).map(function (def) {
-          var disc = E.hasEffect(p, 'discount');
+        ${D.FORTRESSES.map(function (def) {
           var cost = E.fortressCost(game, p.id, def.id);
-          var rl = E.rechargeLeft(p, def.id);
-          var afford = p.gold >= cost;
-          var blocked = !afford || buildlocked || rl > 0;
-          var sel = ui.typeId === def.id && (ui.mode === 'placing' || ui.mode === 'facing');
-          var info = { sprite: def.sprite, name: def.name, cost: cost, tags: fortTags(def), desc: def.desc };
-          return html`<button key=${def.id} class=${'fort-btn' + (sel ? ' sel' : '') + (blocked ? ' disabled' : '')}
-            onClick=${blocked ? null : function () { props.onPickType(def.id); }}
-            onMouseEnter=${function (e) { props.onInfo(info, e); }} onMouseLeave=${props.onInfoLeave}>
-            <span class="fb-sprite">${def.sprite}</span>
-            <span class="fb-main"><span class="fb-name">${def.name}</span></span>
-            <span class="fb-right">
-              <span class=${'fb-cost' + (disc ? ' disc' : '') + (def.costPerOwned ? ' scaled' : '')}>☀️ ${cost}</span>
-              ${rl > 0 ? html`<span class="fb-recharge" title="Recharging">🔁 ${rl}</span>` : null}
-            </span>
-          </button>`;
+          var rl = E.rechargeLeft(p, def.id), blocked = plantBlockReason(game, def);
+          var selected = ui.typeId === def.id && (ui.mode === 'placing' || ui.mode === 'facing');
+          var liveStats = { owner: p.id, type: def.id };
+          var rangeEffect = E.hasEffect(p, 'rangeboost');
+          var stats = Object.assign({}, def, { damage: E.effDamage(game, liveStats),
+            range: def.range ? def.range + (rangeEffect ? rangeEffect.power || 1 : 0) : def.range });
+          return html`<div key=${def.id} class="tool-row">
+            <button class="fort-btn" aria-pressed=${selected} aria-disabled=${!!blocked}
+              onClick=${blocked ? null : function () { props.onPickType(def.id); }}>
+              <span class="fb-sprite"><${Art} kind="plants" id=${def.id} /></span>
+              <span class="fb-main"><span class="fb-name">${def.name}</span>
+                ${blocked ? html`<small class="row-state">${blocked}</small>` : null}
+              </span>
+              <span class="fb-right">
+                <span class=${'fb-cost' + (E.hasEffect(p, 'discount') ? ' disc' : '')}><${Art} id="sun" /> ${cost}</span>
+                ${rl > 0 ? html`<span class="fb-recharge"><${Art} id="recharge" /> ${rl} ${rl === 1 ? 'round' : 'rounds'}</span>` : null}
+              </span>
+            </button>
+            <${ToolDetails} info=${{ name: def.name, tags: fortTags(stats), desc: def.desc }} />
+          </div>`;
         })}
       </div>
-      ${ui.mode === 'placing' ? html`<div class="note">Click a highlighted plot on the board${E.fortDef(ui.typeId).directional ? ', then pick a facing' : ''}. <button class="btn-ghost small" onClick=${props.onCancel}>Cancel</button></div>` : null}
-      ${ui.mode === 'facing' ? html`<div class="note">Pick a facing on the board popover. <button class="btn-ghost small" onClick=${props.onCancel}>Cancel</button></div>` : null}
     </div>`;
   }
 
@@ -926,7 +1320,7 @@
       var afford = p.gold >= cfg.shovelCost;
       return html`<div class="shovel-box">
         <button class=${'btn-ghost shovel-buy' + (afford ? '' : ' disabled')} disabled=${!afford} onClick=${props.onBuy}>
-          🪏 Buy Shovel — ☀️ ${cfg.shovelCost}
+          <${Art} id="shovel" /> Buy Shovel — <${Art} id="sun" /> ${cfg.shovelCost}
         </button>
         <div class="note small">Dig up your own plants for a partial refund. Upgrade it to refund up to ${maxPct}%.</div>
       </div>`;
@@ -934,13 +1328,13 @@
     var upCost = lvl < maxLvl ? E.shovelUpgradeCost(game, lvl) : 0;
     var canUp = lvl < maxLvl && p.gold >= upCost;
     return html`<div class="shovel-box">
-      <div class="shovel-head">🪏 Shovel <span class="shovel-lv">Lv ${lvl}/${maxLvl}</span> <span class="shovel-ref">refund ${refundPct}%</span></div>
+      <div class="shovel-head"><${Art} id="shovel" /> Shovel <span class="shovel-lv">Lv ${lvl}/${maxLvl}</span> <span class="shovel-ref">refund ${refundPct}%</span></div>
       <div class="shovel-actions">
         <button class=${'btn-ghost small' + (ownPlants && ui.mode !== 'shovel' ? '' : ' disabled')} disabled=${!ownPlants} onClick=${ui.mode === 'shovel' ? props.onCancel : props.onDig}>
-          ${ui.mode === 'shovel' ? 'Cancel' : '🪏 Dig up (' + refundPct + '%)'}
+          ${ui.mode === 'shovel' ? 'Cancel' : 'Dig up (' + refundPct + '%)'}
         </button>
         ${lvl < maxLvl ? html`<button class=${'btn-ghost small' + (canUp ? '' : ' disabled')} disabled=${!canUp} onClick=${props.onUpgrade}>
-          ⬆ Upgrade — ☀️ ${upCost}
+          Upgrade — <${Art} id="sun" /> ${upCost}
         </button>` : html`<span class="note small">Max level — ${maxPct}% refund.</span>`}
       </div>
     </div>`;
@@ -948,88 +1342,164 @@
 
   function LogPanel(props) {
     var ref = useRef(null);
-    useEffect(function () { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [props.log.length]);
-    return html`<div class="log" ref=${ref}>${props.log.slice(-70).map(function (l, i) { return html`<div key=${i} class=${'logline lk-' + l.kind}>${l.text}</div>`; })}</div>`;
+    var atEnd = useRef(true), wasShown = useRef(false);
+    var latest = props.log[props.log.length - 1];
+    React.useLayoutEffect(function () {
+      if (ref.current && (atEnd.current || (props.shown && !wasShown.current))) ref.current.scrollTop = ref.current.scrollHeight;
+      wasShown.current = props.shown;
+    }, [latest && latest.seq, props.shown]);
+    function rememberPosition(e) {
+      var log = e.currentTarget;
+      atEnd.current = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
+    }
+    return html`<div class="log" aria-label="Turn history" role="region" tabIndex=${props.log.length ? 0 : -1} ref=${ref} onScroll=${rememberPosition}>
+      ${props.log.length ? props.log.map(function (l, i) { return html`<div key=${l.seq == null ? i : l.seq} class=${'logline lk-' + l.kind}>${l.text}</div>`; })
+        : html`<div class="note small">No turn events yet.</div>`}
+    </div>`;
   }
 
   // ===================================================================
-  //  EVENT REVEAL (slot-style roll for gift / hazard / shop tiles)
-  // ===================================================================
-  var REEL = {
-    gift: ['🎁', '☀️', '🍀', '🛡️', '💨', '🍓', '🌀', '🎯'],
-    debuff: ['☣️', '☠️', '🐌', '🕸️', '💣', '💔', '🌫️', '⛔'],
-    mixed: ['🎭', '🎁', '☣️', '☀️', '☠️', '🍀', '🐌'],
-    shop: ['🛒', '💊', '🍓', '🌀', '💣', '🚀'],
-    meta: ['🌐', '🌾', '📦', '☄️', '🍀', '💸', '🛡️', '🥶']
-  };
   var KIND_ICON = { gift: '🎁', debuff: '☣️', mixed: '🎭', shop: '🛒', meta: '🌐' };
-  var KIND_LABEL = { gift: 'Gift!', debuff: 'Hazard!', mixed: 'Mixed tile!', shop: 'Shop!', meta: 'Meta Event!' };
+  var KIND_LABEL = { gift: 'Gift', debuff: 'Hazard', mixed: 'Mixed tile', shop: 'Merchant', meta: 'Meta event' };
+  var BOARD_LOG_KINDS = ['reset', 'hit', 'boom', 'lap', 'shield'];
 
   function EventReveal(props) {
-    var ev = props.event;
-    var pool = REEL[ev.kind] || REEL.gift;
-    var _spin = useState(true); var spinning = _spin[0], setSpinning = _spin[1];
-    var _sym = useState(pool[0]); var sym = _sym[0], setSym = _sym[1];
-    useEffect(function () {
-      setSpinning(true);
-      var i = 0;
-      var iv = setInterval(function () { i++; setSym(pool[i % pool.length]); }, 80);
-      var done = setTimeout(function () { clearInterval(iv); setSpinning(false); }, 950);
-      return function () { clearInterval(iv); clearTimeout(done); };
-    }, [ev.key]);
-    var owner = props.players[ev.playerId];
-    return html`<div class=${'reveal ' + ev.kind}>
-      <div class="reveal-who" style=${{ color: owner ? owner.color : '#333' }}>${owner ? html`<span class="reveal-av">${avatarInner(owner.avatar)}</span> ${owner.name}` : ''}</div>
-      <div class=${'reveal-reel' + (spinning ? ' spin' : ' land')}>${spinning ? sym : (KIND_ICON[ev.kind] || '🎁')}</div>
-      ${!spinning ? html`<div class="reveal-title">${KIND_LABEL[ev.kind] || ''}</div>
-        <div class="reveal-lines">
-          ${ev.lines.map(function (l, i) { return html`<div key=${i} class=${'reveal-line ' + (l.good ? 'good' : 'bad')}>${(l.icon || (l.good ? '🎁 ' : '☣️ ')) + l.text}</div>`; })}
-        </div>` : html`<div class="reveal-title dim">Rolling…</div>`}
+    var result = props.result;
+    return html`<div class=${'reveal ' + result.kind} data-result=${result.kind}>
+      <strong>${result.title}</strong>
+      ${result.lines.length ? html`<ul class="reveal-lines">${result.lines.slice(0, 2).map(function (line, i) {
+        return html`<li key=${i}>${line}</li>`;
+      })}</ul>` : null}
+      ${result.lines.length > 2 ? html`<small>More in Turn history</small>` : null}
     </div>`;
   }
 
-  // ===================================================================
-  //  HOVER INFO CARD + CONFIRM DIALOG
-  // ===================================================================
-  // Floating detail card shown while hovering a build/item button. Rendered at
-  // the Game root (position: fixed) so it escapes the sidebar's overflow.
-  function InfoCard(props) {
-    var f = props.info;
-    var W = 220, vh = window.innerHeight;
-    // sit just to the LEFT of the button; if there's no room, flip to its right.
-    var left = f.anchorLeft - W - 10;
-    if (left < 8) left = f.anchorRight + 10;
-    var top = Math.max(8, Math.min(f.anchorTop, vh - 170));
-    return html`<div class="infocard" style=${{ left: left + 'px', top: top + 'px', width: W + 'px' }}>
-      <div class="ic-head">
-        <span class="ic-sprite">${f.sprite}</span>
-        <span class="ic-name">${f.name}</span>
-        ${f.cost != null ? html`<span class="ic-cost">☀️ ${f.cost}</span>` : null}
-      </div>
-      ${f.tags && f.tags.length ? html`<div class="ic-tags">${f.tags.map(function (t, i) { return html`<span class="tag" key=${i}>${t}</span>`; })}</div>` : null}
-      <div class="ic-desc">${f.desc}</div>
-      ${f.odds ? html`<div class="ic-odds">
-        ${f.odds.map(function (o) {
-          return html`<div class="odds-row" key=${o.id}>
-            <span class="odds-name">${o.icon} ${o.name}</span>
-            <span class="odds-pct">${o.pct}%</span>
-          </div>`;
-        })}
-      </div>` : null}
-    </div>`;
+  function signedDelta(value) { return (value > 0 ? '+' : '−') + Math.abs(value); }
+
+  function useBoardFeedback(game, synced) {
+    var before = useRef(null), key = useRef(0);
+    var _batch = useState([]), batch = _batch[0], setBatch = _batch[1];
+    var _result = useState(null), result = _result[0], setResult = _result[1];
+    var _announcement = useState(''), announcement = _announcement[0], setAnnouncement = _announcement[1];
+
+    useEffect(function () {
+      var prev = before.current;
+      before.current = synced ? game : null;
+      if (!synced) { setBatch([]); setResult(null); setAnnouncement(''); return; }
+      if (!prev || prev === game) return;
+      var lines = game.log.filter(function (line) { return line.seq > prev.logSeq; });
+      var event = game.lastEvent, eventChanged = event && (!prev.lastEvent || prev.lastEvent.key !== event.key);
+
+      if (eventChanged) {
+        setResult({ kind: event.kind, title: KIND_LABEL[event.kind] || 'Tile result', lines: event.lines.map(function (line) {
+          // The full log records when a Curse reduced the nominal reward.
+          var logged = lines.find(function (entry) { return entry.text.includes(line.text + ' (cursed'); });
+          return logged ? logged.text : line.text;
+        }) });
+      } else {
+        var relevant = lines.filter(function (line) { return BOARD_LOG_KINDS.includes(line.kind); });
+        var reset = relevant.find(function (line) { return line.kind === 'reset'; });
+        var latest = reset || relevant[relevant.length - 1];
+        if (latest) setResult({ kind: latest.kind, title: latest.text, lines: [] });
+      }
+
+      var index = tileIndex(game.map), entries = [], stacks = {};
+      game.players.forEach(function (p) {
+        var prior = prev.players[p.id], tile = index[p.tile];
+        if (!prior || !tile) return;
+        var hp = p.hp - prior.hp, sun = p.gold - prior.gold;
+        var eliminated = prior.alive !== false && p.alive === false;
+        var respawned = p.maxHp > prior.maxHp || (p.hp === p.maxHp &&
+          (hp || p.tile !== prior.tile) && lines.some(function (line) {
+            return line.kind === 'reset' && line.text.startsWith(p.name + ' was wiped out and falls back to a checkpoint');
+          }));
+        function add(cls, text) {
+          var slot = stacks[p.tile] || 0;
+          stacks[p.tile] = slot + 1;
+          var shared = game.players.some(function (other) { return other.id !== p.id && other.tile === p.tile; });
+          entries.push({ key: ++key.current, player: p.name, x: tile.x, y: tile.y, slot: slot, cls: cls,
+            text: (shared ? 'Seat ' + (p.id + 1) + ' · ' : '') + text });
+        }
+        if (eliminated) add('dmg', 'Eliminated · 0 HP');
+        else if (respawned) add('heal', 'Respawned · ' + p.hp + '/' + p.maxHp + ' HP');
+        else if (hp) add(hp > 0 ? 'heal' : 'dmg', signedDelta(hp) + ' HP · ' + p.hp + '/' + p.maxHp);
+        if (sun) add(sun > 0 ? 'goldup' : 'golddn', signedDelta(sun) + ' sun · ' + p.gold);
+      });
+      if (entries.length) setBatch(entries);
+      if (eventChanged || latest || entries.length) {
+        var outcome = eventChanged ? KIND_LABEL[event.kind] + '. ' + (event.lines.length ? event.lines[0].text + '.' : '')
+          : latest ? latest.text : '';
+        var first = entries[0];
+        setAnnouncement([outcome, first ? first.player + ', ' + first.text + '.' : '',
+          entries.length > 1 ? 'More in Turn history.' : ''].filter(Boolean).join(' '));
+      }
+    }, [game, synced]);
+
+    useEffect(function () {
+      if (!batch.length) return;
+      var timeout = setTimeout(function () { setBatch([]); }, 1800);
+      return function () { clearTimeout(timeout); };
+    }, [batch]);
+    useEffect(function () {
+      if (!result) return;
+      var timeout = setTimeout(function () { setResult(null); }, 3200);
+      return function () { clearTimeout(timeout); };
+    }, [result]);
+
+    return { floaters: batch, result: result, announcement: announcement };
+  }
+
+  function Modal(props) {
+    var ref = useRef(null);
+    React.useLayoutEffect(function () {
+      var dialog = ref.current, opener = document.activeElement;
+      dialog.showModal();
+      var first = dialog.querySelector('button:not(:disabled)');
+      if (first) first.focus({ preventScroll: true });
+      return function () {
+        dialog.close();
+        // Wait for the next render to remove hidden or obsolete controls.
+        queueMicrotask(function () {
+          if (document.querySelector('dialog[open]')) return;
+          if (opener !== document.body && opener.isConnected && opener.getClientRects().length && !opener.disabled) {
+            opener.focus({ preventScroll: true });
+          } else if (props.restoreFocus) props.restoreFocus();
+        });
+      };
+    }, []);
+
+    function onKey(e) {
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      if (e.key !== 'Tab') return;
+      var controls = Array.from(ref.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'))
+        .filter(function (control) { return control.getClientRects().length; });
+      var first = controls[0], last = controls[controls.length - 1];
+      if (e.shiftKey && e.target === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
+    }
+    function close(e) {
+      e.preventDefault();
+      props.onClose();
+    }
+
+    return html`<dialog class=${'match-dialog ' + (props.className || '')} aria-label=${props.label}
+      aria-labelledby=${props.labelledBy} ref=${ref} onKeyDown=${onKey} onCancel=${close}
+      onClick=${function (e) { if (e.target === ref.current) props.onClose(); }}>
+      ${props.children}
+    </dialog>`;
   }
 
   // Doubles as a chooser: with `choices` it lists them and passes the picked key to run().
   function ConfirmDialog(props) {
     var c = props.confirm;
-    return html`<div class="overlay confirm-overlay" onClick=${props.onCancel}>
-      <div class="confirm-card" onClick=${function (e) { e.stopPropagation(); }}>
-        <div class="confirm-icon">${c.icon || '❓'}</div>
-        <div class="confirm-text">${c.text}</div>
+    return html`<${Modal} className="confirm-overlay" labelledBy="confirm-message" onClose=${props.onCancel} restoreFocus=${props.restoreFocus}>
+      <div class="confirm-card">
+        <div class="confirm-icon">${artIcon(c.icon || '❓')}</div>
+        <div class="confirm-text" id="confirm-message">${sunText(c.text)}</div>
         ${c.choices ? html`<div class="confirm-choices">
           ${c.choices.map(function (ch) {
             return html`<button key=${ch.key} class="choice-row" onClick=${function () { props.onPick(ch.key); }}>
-              <span class="choice-icon">${ch.icon}</span>
+              <span class="choice-icon">${artIcon(ch.icon)}</span>
               <span class="choice-body">
                 <span class="choice-label">${ch.label}</span>
                 ${ch.sub ? html`<span class="choice-sub">${ch.sub}</span>` : null}
@@ -1042,12 +1512,80 @@
           <button class="btn-ghost" onClick=${props.onCancel}>${c.no || 'Cancel'}</button>
         </div>
       </div>
-    </div>`;
+    <//>`;
   }
 
   // ===================================================================
   //  GAME
   // ===================================================================
+  function matchStatus(room, game, connection, spectator, myTurn, sending) {
+    if (connection === 'offline' || connection === 'connecting') return 'Reconnecting to the room…';
+    if (connection === 'syncing') return 'Syncing the board…';
+    if (sending) return 'Waiting for the server…';
+    if (game.winner !== null) return '';
+    var seat = room && room.seats.find(function (candidate) { return candidate.playerId === game.current; });
+    if (room && !room.seats.some(function (candidate) { return candidate.connected; })) return 'Waiting for a player to reconnect';
+    if (seat && seat.kind === 'human' && !seat.connected) {
+      if (!room.aiTakeover) return 'Waiting for this player to reconnect';
+      return (room.aiLevelVersion ? difficultyName(D.DEFAULT_AI_LEVEL) + ' ' : '') + 'AI covering the disconnected seat';
+    }
+    var active = game.players[game.current];
+    if (active.kind === 'ai') {
+      var storedHard = room && room.aiLevelVersion && active.aiLevel === 'hard' && room.aiLevels && !room.aiLevels.includes('hard');
+      return 'Bot playing · ' + (storedHard ? 'Hard AI using Medium policy' : difficultyName(active.aiLevel) + ' AI');
+    }
+    return room && !myTurn && !spectator ? 'Opponent’s turn' : '';
+  }
+
+  function TurnHUD(props) {
+    var game = props.game, p = game.players[game.current], phase = game.phase;
+    var survival = game.gameMode === 'survival', teams = game.gameMode === '2v2';
+    var totalCheckpoints = game.map.checkpoints.length;
+    var checked = game.map.checkpoints.filter(function (id) { return p.cpVisited[id]; }).length;
+    var phaseLabel = { roll: 'Roll', rolled: 'Rolled', move: 'Moving', fork: 'Choose a branch', action: 'Action', gameover: 'Game over' }[phase];
+    var lapGoal = game.targetLaps + (game.targetLaps === 1 ? ' lap' : ' laps');
+    var goal = survival ? 'Last player standing' : teams ? 'First player to ' + lapGoal + ' wins for their team' : 'First to ' + lapGoal + ' wins';
+    var dice = props.rolling ? props.face : phase === 'rolled' ? game.dice : null;
+    var steps = game.pending && (phase === 'move' || phase === 'fork') ? game.pending.stepsLeft : null;
+    return html`<header class="game-hud" aria-label="Current turn">
+      <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        ${p.name}. ${props.myTurn && props.online ? 'Your turn. ' : ''}${props.rolling ? 'Rolling.' : phaseLabel + '.'}
+        ${phase === 'fork' && steps != null ? steps + (steps === 1 ? ' step left.' : ' steps left.') : ''}
+        ${props.status || ''}
+      </div>
+      <div class="turn-banner" style=${{ '--pc': seatInk(p) }}>
+        <div class="turn-identity">
+          <span class="avatar-badge">${avatarInner(p.avatar, p)}</span>
+          <div class="turn-heading">
+            <strong class="tb-turn">${p.name}</strong>
+            ${p.kind === 'ai' ? html`<span class="current-controller">${difficultyName(p.aiLevel)} AI · Seat ${p.id + 1}</span>` : null}
+            <span class="turn-phase">${props.online && props.myTurn ? 'Your turn · ' : ''}${props.rolling ? 'Rolling…' : phaseLabel}
+              ${dice != null ? html`<strong class=${'turn-dice' + (props.rolling ? ' rolling' : '')} aria-label=${'Dice ' + dice}> · 🎲 ${dice}</strong>` : null}
+              ${steps != null ? html`<strong class="steps-left"> · ${steps} ${steps === 1 ? 'step' : 'steps'} left</strong>` : null}
+            </span>
+          </div>
+        </div>
+        <dl class="turn-resources">
+          <div><dt>HP</dt><dd>${p.hp}/${p.maxHp}</dd></div>
+          <div class="tb-gold"><dt>Sun</dt><dd>${p.gold}</dd></div>
+          ${survival ? html`<div><dt>Alive</dt><dd>${game.players.filter(function (pl) { return pl.alive !== false; }).length}/${game.players.length}</dd></div>`
+            : html`<div><dt>Laps</dt><dd>${p.laps}/${game.targetLaps}</dd></div>
+              ${totalCheckpoints ? html`<div><dt>Checkpoints</dt><dd>${checked}/${totalCheckpoints}</dd></div>` : null}
+              ${teams ? html`<div><dt>Team</dt><dd>${p.team === 0 ? 'A' : 'B'}</dd></div>` : null}`}
+        </dl>
+        <div class="turn-statuses" aria-label="Current player effects">
+          ${p.effects.map(function (effect) { var definition = D.EFFECTS[effect.effect]; return html`<span title=${definition.name + ' · ' + definition.desc}>${artIcon(definition.icon)}<span>${definition.forkBased ? effect.power || 1 : effect.turns}</span></span>`; })}
+          ${p.aegisStacks ? html`<span title=${'Aegis · ' + p.aegisStacks + ' stacks'}><${Art} kind="items" id="aegis" />${p.aegisStacks}</span>` : null}
+        </div>
+        <span class="sr-only">${goal}</span>
+        ${props.spectator || props.status ? html`<div class="turn-goal">
+          ${props.spectator ? html`<span class="spectating">Spectating${props.spectators > 1 ? ' · ' + props.spectators + ' watching' : ''}</span>` : null}
+          ${props.status ? html`<strong class="match-status" data-connection=${props.connection}>${props.status}</strong>` : null}
+        </div>` : null}
+      </div>
+    </header>`;
+  }
+
   function Game(props) {
     // Local hotseat owns the game state and mutates it through the engine directly. Online, the
     // authoritative state comes from the server (props.game) and actions are sent as intents —
@@ -1056,26 +1594,34 @@
     var youId = (props.youPlayerId != null) ? props.youPlayerId : null;
     var _g = useState(props.initial); var localGame = _g[0], setLocalGame = _g[1];
     var game = online ? props.game : localGame;
+    var latestGame = useRef(game); latestGame.current = game;
+    var pending = useRef(false), rollingNow = useRef(false), rollTimer = useRef(null), selectionId = useRef(0);
+    var _sending = useState(false), sending = _sending[0], setSending = _sending[1];
+    var _notice = useState(null), notice = _notice[0], setNotice = _notice[1];
+    useEffect(function () { return function () { clearInterval(rollTimer.current); }; }, []);
     function setGame(g) { if (!online) setLocalGame(g); }
     var _ui = useState({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null });
     var ui = _ui[0], setUi = _ui[1];
     var _tab = useState('build'); var tab = _tab[0], setTab = _tab[1];
+    var _sheet = useState(null); var sheet = _sheet[0], setSheet = _sheet[1];
+    var gameRef = useRef(null), sheetOpener = useRef(null), lastGameFocus = useRef(null);
+    var _narrow = useState(function () { return window.matchMedia('(max-width: 840px)').matches; });
+    var narrow = _narrow[0], setNarrow = _narrow[1];
+    var _toolHost = useState(null), toolHost = _toolHost[0], setToolHost = _toolHost[1];
+    var _dockHost = useState(null), dockHost = _dockHost[0], setDockHost = _dockHost[1];
+    var _actionsHost = useState(null), actionsHost = _actionsHost[0], setActionsHost = _actionsHost[1];
+    useEffect(function () { var media = window.matchMedia('(max-width: 840px)'); var changed = function () { setNarrow(media.matches); }; media.addEventListener('change', changed); return function () { media.removeEventListener('change', changed); }; }, []);
+
     var _rolling = useState(false); var rolling = _rolling[0], setRolling = _rolling[1];
     var _face = useState(1); var face = _face[0], setFace = _face[1];
-    var _toast = useState(null); var toast = _toast[0], setToast = _toast[1];
     var _book = useState(false); var book = _book[0], setBook = _book[1];
     var _guide = useState(false); var guide = _guide[0], setGuide = _guide[1];
-    var _reveal = useState(null); var reveal = _reveal[0], setReveal = _reveal[1];
+    var _resultView = useState('first'), resultView = _resultView[0], setResultView = _resultView[1];
+    var feedback = useBoardFeedback(game, !online || props.connection === 'online');
     var _confirm = useState(null); var confirm = _confirm[0], setConfirm = _confirm[1];
-    var _hover = useState(null); var hover = _hover[0], setHover = _hover[1];
-    var _floaters = useState([]); var floaters = _floaters[0], setFloaters = _floaters[1];
     // per-player preference (see loadConfirmPref) — each device decides for itself
     var _cpref = useState(loadConfirmPref()); var confirmActions = _cpref[0], setConfirmActions = _cpref[1];
     function toggleConfirm() { var v = !confirmActions; setConfirmActions(v); saveConfirmPref(v); }
-    var toastKey = useRef(0);
-    var revealKey = useRef(0);
-    var statsRef = useRef(null);
-    var flKey = useRef(0);
     var aiActs = useRef(0);    // actions the AI has taken this turn
     var aiTurn = useRef(-1);   // which turn that budget belongs to
     var STEP_DELAY = 360;
@@ -1083,55 +1629,86 @@
     // switching tabs cancels any in-progress board selection (placing / targeting / etc.)
     var selectTab = function (t) { resetUi(); setTab(t); };
 
-    // confirmation gate for irreversible actions (build / use item / fire / end turn).
-    // When the player has turned confirmations off, run the action immediately.
-    function askConfirm(opts) {
-      // never gate a computer player behind a dialog it can't click
-      if (game.players[game.current].kind === 'ai') { opts.run(); return; }
-      if (!confirmActions) { opts.run(); return; }
-      setConfirm(opts);
+    function focusGame(selector) {
+      var control = gameRef.current && gameRef.current.querySelector(selector);
+      if (control && control.getClientRects().length) { control.focus({ preventScroll: true }); return true; }
+      return false;
     }
-    function confirmYes() { var run = confirm && confirm.run; setConfirm(null); if (run) run(); }
-    function confirmNo() { setConfirm(null); }
-    // Leaving a game loses your seat/progress, so ALWAYS confirm — regardless of the per-device
-    // "confirm my actions" preference (setConfirm bypasses askConfirm's pref gate).
+    function restoreDockFocus() {
+      var opener = sheetOpener.current;
+      if (opener && opener.getClientRects().length) opener.focus({ preventScroll: true });
+      else if (!focusGame('.game-dock .btn-primary') && !focusGame('.game-dock [aria-controls="match-info"]')) focusGame('.board-viewport');
+    }
+    function focusBoard() { focusGame('.board-viewport'); }
+    function leaveResults() { setResultView('board'); }
+    function closeSheet() { setSheet(null); restoreDockFocus(); }
+    function openSheet(next, opener, tool) {
+      var sameTool = next === 'tools' && activeTab === tool;
+      if (sheet === next && (next === 'info' || sameTool)) { closeSheet(); return; }
+      if (tool && !sameTool) selectTab(tool);
+      sheetOpener.current = opener;
+      setSheet(next);
+      if (sheet === next) focusGame('#match-tools .sheet-close');
+    }
+    function aimOnBoard(next) {
+      var selection = Object.assign({ turn: game.turn, phase: game.phase, id: ++selectionId.current }, next);
+      var issue = selectionIssue(game, selection, canAct);
+      if (issue) { rejectSelection(issue); return; }
+      setNotice(null);
+      setUi(selection);
+      if (sheet) { setSheet(null); focusGame('.board-viewport'); }
+    }
+
+    function exitBoardChoice() {
+      resetUi();
+      if (!focusGame('.game-dock .btn-primary')) focusGame('.board-viewport');
+    }
+    function rejectSelection(text) {
+      if (gameRef.current && gameRef.current.querySelector('.board-selection:focus-within')) focusBoard();
+      setConfirm(null);
+      resetUi();
+      setNotice(text);
+    }
+    function askConfirm(opts) {
+      if (!canAct) return;
+      if (!confirmActions) { opts.run(); return; }
+      askChoice(opts);
+    }
+    function askChoice(opts) { if (canAct) setConfirm(Object.assign({ turn: game.turn, phase: game.phase }, opts)); }
+    function confirmNo() {
+      setConfirm(null);
+      if (confirm && confirm.targeting && ui.mode !== 'facing') setUi(Object.assign({}, ui, { targetKey: null }));
+    }
+    function confirmPick(key) {
+      if (!confirm) return;
+      if (invalidSelection || invalidChoice) { rejectSelection(invalidSelection || invalidChoice); return; }
+      setConfirm(null);
+      confirm.run(key);
+    }
+    function leaveMatch() {
+      props.onQuit();
+      requestAnimationFrame(function () {
+        var heading = document.querySelector('.setup .title');
+        if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+      });
+    }
     function askQuit() {
       setConfirm({ icon: '🚪', yes: props.spectator ? 'Stop watching' : 'Leave', no: 'Stay',
-        text: props.spectator ? 'Stop watching and return to the menu?' : 'Leave the game and return to the menu? You will lose your place in this game.',
-        run: props.onQuit });
+        text: props.spectator ? 'Stop watching and return to the menu?' : 'Leave the game and return to the menu?',
+        run: leaveMatch });
     }
-    function confirmPick(key) { var run = confirm && confirm.run; setConfirm(null); if (run) run(key); }
-    // A chooser is INPUT, not a confirmation, so it ignores the "skip confirmations"
-    // setting — there is no sane default to skip to. AI seats never reach it; they pass
-    // their own choice straight to the engine.
-    function askChoice(opts) { setConfirm(opts); }
 
-    // hover detail card — anchored to the hovered button (to its LEFT, over the
-    // board) so it never overlaps or reflows the sidebar and steals its own hover.
-    function onInfo(info, e) {
-      var r = e.currentTarget.getBoundingClientRect();
-      setHover(Object.assign({}, info, { anchorLeft: r.left, anchorRight: r.right, anchorTop: r.top }));
-    }
-    function onInfoLeave() { setHover(null); }
-
-    // event toast from newest notable log line
-    useEffect(function () {
-      if (!game.log.length) return;
-      var entry = game.log[game.log.length - 1];
-      // tile gift/hazard results get the reveal animation instead of a toast
-      var notable = { hit: 1, reset: 1, boom: 1, lap: 1, shield: 1 };
-      if (notable[entry.kind] && entry.seq !== toastKey.current) {
-        toastKey.current = entry.seq;
-        setToast({ text: entry.text, kind: entry.kind, key: entry.seq });
-      }
-    }, [game.logSeq]);
-    useEffect(function () { if (!toast) return; var t = setTimeout(function () { setToast(null); }, 1900); return function () { clearTimeout(t); }; }, [toast]);
-
-    // online: show server rejections (not your turn / busy / rejected) as a toast
+    // Release the pending action when the room responds or the connection closes.
     useEffect(function () {
       if (!online) return;
       return props.net.on(function (msg) {
-        if (msg.t === 'error') { toastKey.current -= 1; setToast({ text: msg.msg || msg.code, kind: 'info', key: toastKey.current }); }
+        var wasPending = pending.current;
+        if ((wasPending && (msg.t === 'state' || msg.t === 'step' || msg.t === 'error')) || msg.t === '_closed') {
+          pending.current = false;
+          setSending(false);
+        }
+        if (wasPending && msg.t === '_closed') rejectSelection('Connection lost. Check the refreshed board before trying again.');
+        if (wasPending && msg.t === 'error') rejectSelection(msg.msg || msg.code);
       });
     }, []);
 
@@ -1143,15 +1720,6 @@
       var t = setTimeout(function () { setGame(E.advanceMove(game, null)); }, STEP_DELAY);
       return function () { clearTimeout(t); };
     }, [game]);
-
-    // gift/hazard/shop reveal animation when landing on a special tile
-    useEffect(function () {
-      if (game.lastEvent && game.lastEvent.key !== revealKey.current) {
-        revealKey.current = game.lastEvent.key;
-        setReveal(game.lastEvent);
-      }
-    }, [game.lastEvent ? game.lastEvent.key : 0]);
-    useEffect(function () { if (!reveal) return; var t = setTimeout(function () { setReveal(null); }, 2400); return function () { clearTimeout(t); }; }, [reveal]);
 
     // No reroll to decide? Skip the "Move" button — auto-commit shortly after the
     // dice settles (brief pause so the player still sees the number).
@@ -1173,7 +1741,7 @@
       if (game.winner !== null) return;
       var p = game.players[game.current];
       if (!AI || p.kind !== 'ai') return;
-      if (rolling || confirm || reveal) return;
+      if (rolling || confirm) return;
       if (game.phase === 'move') return;
       if (game.phase === 'rolled' && (p.rerolls <= 0 || game.chosenRoll)) return; // auto-commit effect has it
       if (aiTurn.current !== game.turn) { aiTurn.current = game.turn; aiActs.current = 0; resetUi(); }
@@ -1181,208 +1749,247 @@
         if (aiActs.current >= AI_MAX_ACTIONS) { setGame(E.endTurn(game)); return; }
         aiActs.current += 1;
         var act = AI.decide(game);
-        if (act.type === 'roll') { doRoll(); return; }      // keep the dice animation
+        if (act.type === 'roll') { doRoll(act); return; }      // keep the dice animation and AI turn memory
         var next = AI.apply(game, act);
         // engine rejected the action -> end the turn rather than retry it forever
         if (next === game && act.type !== 'endTurn') next = E.endTurn(game);
         setGame(next);
       }, AI_DELAY);
       return function () { clearTimeout(t); };
-    }, [game, rolling, confirm, reveal]);
-
-    // Floating combat/economy numbers: diff each player's hp & gold between states
-    // and spawn a rising number over their token. (A death-reset jumps HP back to
-    // full — we skip that so it doesn't read as a huge heal.)
-    useEffect(function () {
-      var prev = statsRef.current;
-      statsRef.current = { players: game.players.map(function (pl) { return { hp: pl.hp, gold: pl.gold }; }), logSeq: game.logSeq };
-      if (!prev) return;
-      var idx = tileIndex(game.map), spawned = [];
-      game.players.forEach(function (pl) {
-        var pp = prev.players[pl.id]; if (!pp) return;
-        var t = idx[pl.tile]; if (!t) return;
-        var dhp = pl.hp - pp.hp, dgold = pl.gold - pp.gold;
-        var wasReset = game.log.some(function (l) { return l.seq > prev.logSeq && l.kind === 'reset' && l.text.indexOf(pl.name) === 0; });
-        if (dhp !== 0 && !(dhp > 0 && wasReset)) spawned.push({ key: ++flKey.current, x: t.x, y: t.y, slot: 0, cls: dhp > 0 ? 'heal' : 'dmg', text: (dhp > 0 ? '+' : '−') + Math.abs(dhp) });
-        if (dgold !== 0) spawned.push({ key: ++flKey.current, x: t.x, y: t.y, slot: 1, cls: dgold > 0 ? 'goldup' : 'golddn', text: (dgold > 0 ? '+' : '−') + Math.abs(dgold) + '☀️' });
-      });
-      if (!spawned.length) return;
-      setFloaters(function (f) { return f.concat(spawned); });
-      var keys = spawned.map(function (s) { return s.key; });
-      var to = setTimeout(function () { setFloaters(function (f) { return f.filter(function (x) { return keys.indexOf(x.key) === -1; }); }); }, 1100);
-      return function () { clearTimeout(to); };
-    }, [game]);
+    }, [game, rolling, confirm]);
 
     var p = game.players[game.current];
-    var readySnipers = game.fortresses.filter(function (f) { return f.owner === game.current && E.fortDef(f.type).global && f.cooldownLeft === 0 && f.disabledTurns === 0; });
+    var readySnipers = game.fortresses.filter(function (f) { return readySniper(f, p.id); });
     var noSniper = E.hasEffect(p, 'nosniper');
-    var itemMode = ui.mode && ui.mode.indexOf('item-') === 0;
 
-    // Every action goes through act(): local hotseat applies it to the engine right here;
-    // online sends it as an intent and waits for the server's authoritative broadcast.
-    function send(intent) { props.net.intent(intent); }
-    function act(intent, localFn) { if (online) send(intent); else setGame(localFn()); }
+    // Online actions are never replayed after a reconnect. Keep one pending intent
+    // until the room accepts it or returns a rejection.
+    function act(intent, localFn) {
+      setNotice(null);
+      if (!online) {
+        var before = latestGame.current, next = localFn(before);
+        if (next === before) rejectSelection('That action is no longer available.');
+        else setGame(next);
+        return;
+      }
+      if (pending.current) return;
+      if (props.connection !== 'online' || !props.net.intent(intent)) {
+        rejectSelection('Connection lost. Your action was not sent.');
+        return;
+      }
+      pending.current = true;
+      setSending(true);
+    }
 
-    function doRoll() {
-      if (rolling) return;
-      if (online) { send({ a: 'roll' }); return; }
-      var next = E.rollDice(game);
+    function doRoll(aiAction) {
+      if (rollingNow.current || latestGame.current.phase !== 'roll') return;
+      if (online) { act({ a: 'roll' }); return; }
+      var next = aiAction && aiAction.type === 'roll'
+        ? AI.apply(latestGame.current, aiAction) : E.rollDice(latestGame.current);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setGame(next); return; }
+      rollingNow.current = true;
       setRolling(true);
       var spins = 0;
-      var iv = setInterval(function () {
+      rollTimer.current = setInterval(function () {
         setFace(1 + Math.floor(Math.random() * 6)); spins++;
-        if (spins > 9) { clearInterval(iv); setRolling(false); setFace(next.dice); setGame(next); }
+        if (spins > 9) {
+          clearInterval(rollTimer.current);
+          rollingNow.current = false;
+          setRolling(false);
+          setFace(next.dice);
+          setGame(next);
+        }
       }, 65);
     }
-    function doReroll() { act({ a: 'reroll' }, function () { return E.useReroll(game); }); }
-    function doMove() { resetUi(); act({ a: 'move' }, function () { return E.commitMove(game); }); }
-    function onForkClick(tid) { if (online && game.current !== youId) return; act({ a: 'advance', tile: tid }, function () { return E.advanceMove(game, tid); }); }
-
-    function onPickType(typeId) { setUi({ mode: 'placing', typeId: typeId, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); }
-    function onPlotClick(plotId) {
-      var def = E.fortDef(ui.typeId);
-      if (def.directional) { setUi(Object.assign({}, ui, { mode: 'facing', plotId: plotId })); return; }
-      var typeId = ui.typeId, cost = E.fortressCost(game, p.id, typeId);
-      askConfirm({ icon: def.sprite, yes: 'Plant it', text: 'Plant ' + def.name + ' here for ☀️ ' + cost + '?',
-        run: function () { act({ a: 'build', plotId: plotId, typeId: typeId, facing: 'N' }, function () { return E.buildFortress(game, plotId, typeId, 'N'); }); resetUi(); } });
-    }
-    function onFacing(fk) { setUi(Object.assign({}, ui, { facing: fk })); }
-    function onConfirmBuild() {
-      var def = E.fortDef(ui.typeId), cost = E.fortressCost(game, p.id, ui.typeId);
-      var plotId = ui.plotId, typeId = ui.typeId, facing = ui.facing;
-      askConfirm({ icon: def.sprite, yes: 'Plant it', text: 'Plant ' + def.name + ' facing ' + D.FACINGS[facing].label + ' for ☀️ ' + cost + '?',
-        run: function () { act({ a: 'build', plotId: plotId, typeId: typeId, facing: facing }, function () { return E.buildFortress(game, plotId, typeId, facing); }); resetUi(); } });
+    function doReroll() { act({ a: 'reroll' }, E.useReroll); }
+    function doMove() { resetUi(); act({ a: 'move' }, E.commitMove); }
+    function onForkClick(tid) {
+      if (!canAct || phase !== 'fork' || !game.pending.forkOptions.includes(tid)) return;
+      act({ a: 'advance', tile: tid }, function (state) { return E.advanceMove(state, tid); });
     }
 
-    function startSnipe(fid) { setUi({ mode: 'sniper', typeId: null, plotId: null, facing: 'N', sniperFortId: fid, itemId: null }); }
+    function onPickType(typeId) { aimOnBoard({ mode: 'placing', typeId: typeId, facing: 'N' }); }
+    function startSnipe(fid) { aimOnBoard({ mode: 'sniper', sniperFortId: fid }); }
+    function startDig() { aimOnBoard({ mode: 'shovel' }); }
+    function onFacing(direction) { setUi(Object.assign({}, ui, { facing: direction })); }
+
+    function useItem(id, target) {
+      act({ a: 'useItem', itemId: id, target: target }, function (state) { return E.useItem(state, id, target); });
+    }
+
+    function onBoardTarget(key) {
+      var choice = selectionChoices(game, ui, canAct);
+      var target = choice && choice.targets.find(function (t) { return t.key === key; });
+      if (!target) { rejectSelection('That target is no longer available.'); return; }
+      var next = Object.assign({}, ui, { targetKey: key });
+      if (choice.kind === 'plot') {
+        var def = E.fortDef(ui.typeId);
+        next.plotId = target.cell.id;
+        if (def.directional && ui.mode !== 'facing') {
+          setUi(Object.assign(next, { mode: 'facing' }));
+          return;
+        }
+        var facing = ui.facing || 'N';
+        var cost = E.fortressCost(game, p.id, def.id);
+        confirmTarget(next, { kind: 'plants', id: def.id }, 'Plant it',
+          'Plant ' + def.name + (def.directional ? ' facing ' + D.FACINGS[facing].label : '') + ' for ☀️ ' + cost + '?',
+          function () {
+            act({ a: 'build', plotId: key, typeId: def.id, facing: facing },
+              function (state) { return E.buildFortress(state, key, def.id, facing); });
+          });
+        return;
+      }
+      if (choice.kind === 'shovel') {
+        confirmTarget(next, '🪏', 'Dig up', 'Dig up ' + target.label + '?',
+          function () { act({ a: 'shovel', fortressId: key }, function (state) { return E.shovelFortress(state, key); }); });
+        return;
+      }
+      if (ui.mode === 'sniper') {
+        var fid = ui.sniperFortId;
+        var sniper = E.fortDef(game.fortresses.find(function (f) { return f.id === fid; }).type);
+        confirmTarget(next, { kind: 'plants', id: sniper.id }, 'Fire', 'Fire ' + sniper.name + ' at ' + target.label + '?', function () {
+          act({ a: 'fireSniper', fortressId: fid, targetPlayerId: target.player },
+            function (state) { return E.fireSniper(state, fid, target.player); });
+        });
+        return;
+      }
+      var item = E.itemDef(ui.itemId);
+      var args = choice.kind === 'player' ? { playerId: target.player } : choice.kind === 'item-fortress' ?
+        { fortressId: key } : { x: target.cell.x, y: target.cell.y };
+      confirmTarget(next, { kind: 'items', id: item.id }, 'Use', 'Use ' + item.name + ' on ' + target.label + '?',
+        function () { useItem(item.id, args); });
+    }
+
+    function confirmTarget(selection, icon, yes, text, apply) {
+      setUi(selection);
+      askConfirm({ icon: icon, yes: yes, text: text, targeting: true, run: function () { resetUi(); apply(); } });
+    }
 
     function onUseItem(it) {
-      // one gate for slot + phase + the Aegis stack; explain the phase reasons, stay quiet
-      // when it is just the spent slot (the greyed button already shows that).
-      if (!E.canUseItem(game, it.id)) {
-        var why = it.preRollOnly && game.phase !== 'roll' ? it.name + ' can only be used before you roll.'
-          : it.postRollOnly && game.phase === 'roll' ? it.name + ' can only be used after you roll.'
-          : null;
-        if (why) { toastKey.current -= 1; setToast({ text: why, kind: 'info', key: toastKey.current }); }
-        return;
-      }
-      if (it.target === 'steps') {                  // Calculated Gamble: name your move
-        var lo = it.minSteps || 1, hi = it.maxSteps || 6, opts = [];
-        for (var n = lo; n <= hi; n++) opts.push(n);
-        askChoice({
-          icon: it.icon, text: 'Name your next move — this replaces your roll.',
-          choices: opts.map(function (v) {
-            return { key: v, icon: '🎲', label: 'Move ' + v, sub: 'step' + (v > 1 ? 's' : '') + ' forward' };
-          }),
-          run: function (steps) { act({ a: 'useItem', itemId: it.id, target: { steps: steps } }, function () { return E.useItem(game, it.id, { steps: steps }); }); resetUi(); }
-        });
-        return;
-      }
-      if (it.target === 'effect') {                 // Antidote: pick which affliction to cure
-        var bad = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
-        if (!bad.length) {
-          toastKey.current -= 1;
-          setToast({ text: 'Nothing to cure — you have no negative effects.', kind: 'info', key: toastKey.current });
-          return;
-        }
-        askChoice({
-          icon: it.icon, text: 'Cure which effect? Only the one you pick is removed.',
-          choices: bad.map(function (e) {
+      var block = itemUseReason(game, it.id);
+      if (block) { rejectSelection(reasonText(block)); return; }
+      function validate(state) { return reasonText(itemUseReason(state, it.id)); }
+      if (it.target === 'steps') {
+        var opts = [];
+        for (var n = it.minSteps; n <= it.maxSteps; n++) opts.push(n);
+        askChoice({ icon: { kind: 'items', id: it.id }, text: 'Name your next move. This replaces your roll.', validate: validate,
+          choices: opts.map(function (steps) { return { key: steps, icon: { kind: 'ui', id: 'dice' }, label: 'Move ' + steps }; }),
+          run: function (steps) { useItem(it.id, { steps: steps }); } });
+      } else if (it.target === 'effect') {
+        var effects = p.effects.filter(function (e) { return !D.EFFECTS[e.effect].good; });
+        askChoice({ icon: { kind: 'items', id: it.id }, text: 'Cure which effect?', validate: function (state) {
+          return validate(state) || (effects.some(function (e) {
+            return !E.hasEffect(state.players[state.current], e.effect);
+          }) ? 'The available effects changed. Choose again.' : null);
+        },
+          choices: effects.map(function (e) {
             var d = D.EFFECTS[e.effect];
-            return { key: e.effect, icon: d.icon, label: d.name,
-              sub: d.desc + ' · ' + e.turns + ' turn' + (e.turns > 1 ? 's' : '') + ' left' };
+            return { key: e.effect, icon: d.icon, label: d.name, sub: d.desc };
           }),
-          run: function (effect) { act({ a: 'useItem', itemId: it.id, target: { effect: effect } }, function () { return E.useItem(game, it.id, { effect: effect }); }); resetUi(); }
-        });
-        return;
-      }
-      if (it.target === 'none') {
-        askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + '?',
-          run: function () { act({ a: 'useItem', itemId: it.id, target: null }, function () { return E.useItem(game, it.id, null); }); resetUi(); } });
-        return;
-      }
-      var mode = it.target === 'player' ? 'item-player' : it.target === 'fortress' ? 'item-fortress' : 'item-cell';
-      setUi({ mode: mode, typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: it.id });
-    }
-    function onToken(pid) {
-      var target = game.players[pid];
-      if (ui.mode === 'sniper') {
-        var fid = ui.sniperFortId, fname = E.fortDef(game.fortresses.filter(function (f) { return f.id === fid; })[0].type).name;
-        askConfirm({ icon: '🏹', yes: 'Fire', text: 'Fire ' + fname + ' at ' + target.name + '?',
-          run: function () { act({ a: 'fireSniper', fortressId: fid, targetPlayerId: pid }, function () { return E.fireSniper(game, fid, pid); }); resetUi(); } });
-      } else if (ui.mode === 'item-player') {
-        var it = E.itemDef(ui.itemId);
-        if (it.id === 'swap' && E.pastLastCheckpoint(game, target)) {   // anti-camp rule
-          toastKey.current -= 1;
-          setToast({ text: 'Can\'t Warp onto ' + target.name + ' — they\'ve passed the last checkpoint.', kind: 'info', key: toastKey.current });
-          return;
-        }
-        askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on ' + target.name + '?',
-          run: function () { act({ a: 'useItem', itemId: it.id, target: { playerId: pid } }, function () { return E.useItem(game, it.id, { playerId: pid }); }); resetUi(); } });
+          run: function (effect) { useItem(it.id, { effect: effect }); } });
+      } else if (it.target === 'none') {
+        askConfirm({ icon: { kind: 'items', id: it.id }, yes: 'Use', text: 'Use ' + it.name + '?', validate: validate,
+          run: function () { useItem(it.id, null); } });
+      } else {
+        aimOnBoard({ mode: 'item-' + it.target, itemId: it.id });
       }
     }
-    function onFortress(fid) {
-      if (ui.mode !== 'item-fortress') return;
-      var it = E.itemDef(ui.itemId), f = game.fortresses.filter(function (x) { return x.id === fid; })[0];
-      var label = f ? (game.players[f.owner].name + "'s " + E.fortDef(f.type).name) : 'that fortress';
-      askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on ' + label + '?',
-        run: function () { act({ a: 'useItem', itemId: it.id, target: { fortressId: fid } }, function () { return E.useItem(game, it.id, { fortressId: fid }); }); resetUi(); } });
-    }
-    function onCell(x, y) {
-      if (ui.mode !== 'item-cell') return;
-      var it = E.itemDef(ui.itemId);
-      askConfirm({ icon: it.icon, yes: 'Use', text: 'Use ' + it.name + ' on this cell?',
-        run: function () { act({ a: 'useItem', itemId: it.id, target: { x: x, y: y } }, function () { return E.useItem(game, it.id, { x: x, y: y }); }); resetUi(); } });
-    }
-    function onShovel(fid) { if (ui.mode === 'shovel') { act({ a: 'shovel', fortressId: fid }, function () { return E.shovelFortress(game, fid); }); resetUi(); } }
-    function buyShovel() { act({ a: 'buyShovel' }, function () { return E.buyShovel(game); }); }
-    function upgradeShovel() { act({ a: 'upgradeShovel' }, function () { return E.upgradeShovel(game); }); }
-    function buyShop() { act({ a: 'buyShop' }, function () { return E.buyShop(game); }); }
+
+    function buyShovel() { act({ a: 'buyShovel' }, E.buyShovel); }
+    function upgradeShovel() { act({ a: 'upgradeShovel' }, E.upgradeShovel); }
+    function buyShop() { act({ a: 'buyShop' }, E.buyShop); }
     function buyItem(itemId) {
       var it = E.itemDef(itemId);
-      askConfirm({ icon: it.icon, yes: 'Buy', text: 'Buy ' + it.name + ' for ☀️ ' + it.cost + '?',
-        run: function () { act({ a: 'buyItem', itemId: itemId }, function () { return E.buyItem(game, itemId); }); } });
+      askConfirm({ icon: { kind: 'items', id: it.id }, yes: 'Buy', text: 'Buy ' + it.name + ' for ☀️ ' + it.cost + '?',
+        validate: function (state) { return reasonText(itemBuyReason(state, itemId)); },
+        run: function () { act({ a: 'buyItem', itemId: itemId }, function (state) { return E.buyItem(state, itemId); }); } });
     }
-    function startDig() { setUi({ mode: 'shovel', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); }
 
     function endTurn() {
+      if (!canAct) return;
       askConfirm({ icon: '↵', yes: 'End turn', text: 'End ' + p.name + "'s turn?",
-        run: function () { resetUi(); act({ a: 'endTurn' }, function () { return E.endTurn(game); }); } });
+        run: function () { resetUi(); act({ a: 'endTurn' }, E.endTurn); } });
     }
 
     var phase = game.phase;
     // Local hotseat: whoever's turn it is sits at the same screen, so controls are always live.
     // Online: only the seat that matches this client (youId) may act.
-    var myTurn = !online || game.current === youId;
-    var myTurnActive = myTurn && (phase === 'roll' || phase === 'rolled' || phase === 'action');
+    var myTurn = online ? !props.spectator && game.current === youId : p.kind !== 'ai';
+    var readyToPlay = !online || props.connection === 'online';
+    var canAct = myTurn && readyToPlay && game.winner === null && !sending;
+    var myTurnActive = myTurn && readyToPlay && game.winner === null && ['roll', 'rolled', 'action'].includes(phase);
+    var invalidSelection = selectionIssue(game, ui, myTurn && readyToPlay && game.winner === null);
+    var invalidChoice = confirm && confirm.turn != null ?
+      (!readyToPlay ? 'Connection lost. Wait for the room to sync.' :
+        !myTurn || confirm.turn !== game.turn || confirm.phase !== phase ? 'The turn or phase changed. Choose the action again.' :
+        confirm.validate ? confirm.validate(game) : null) : null;
+
+    useEffect(function () {
+      var issue = invalidSelection || invalidChoice;
+      if (issue) rejectSelection(issue);
+    }, [invalidSelection, invalidChoice]);
+
+    useEffect(function () {
+      if (sheet) focusGame(sheet === 'tools' ? '#match-tools .sheet-close' : '#match-info .sheet-close');
+    }, [sheet]);
+
+    useEffect(function () {
+      if (sheet === 'tools' && !myTurnActive) closeSheet();
+    }, [myTurnActive]);
+
+    // CSS and the media query below share the same breakpoint. Only move focus
+    // when its control is hidden by the new layout.
+    useEffect(function () {
+      var layout = window.matchMedia('(max-width: 840px)');
+      function onLayout(e) {
+        var previous = lastGameFocus.current;
+        if (!e.matches) setSheet(null);
+        if (!previous || previous.getClientRects().length) return;
+        if (e.matches) {
+          var tool = previous.closest('[data-tool]');
+          if (tool && focusGame('.sheet-switch[data-tool="' + tool.dataset.tool + '"]')) return;
+          if (focusGame('.header-players')) return;
+        } else {
+          if (previous.closest('#match-info, [data-info]') && focusGame('#match-info .pcard summary')) return;
+          if (focusGame('#match-tools [aria-pressed="true"]') || focusGame('#match-info .pcard summary')) return;
+        }
+        focusGame('.board-viewport');
+      }
+      layout.addEventListener('change', onLayout);
+      return function () { layout.removeEventListener('change', onLayout); };
+    }, []);
 
     // keyboard shortcuts: R roll · Enter move/end · Esc cancel/close · Space skip a step
     useEffect(function () {
       function onKey(e) {
-        var tag = e.target && e.target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (confirm) { if (e.key === 'Enter') { e.preventDefault(); confirmYes(); } else if (e.key === 'Escape') { e.preventDefault(); confirmNo(); } return; }
-        if (book) { if (e.key === 'Escape') setBook(false); return; }
-        if (guide) { if (e.key === 'Escape') setGuide(false); return; }
-        if (game.winner !== null) return;
-        if (e.key === 'Escape') { if (ui.mode !== 'idle') { e.preventDefault(); resetUi(); } return; }
-        if (online && game.current !== youId) return;   // not your turn online — no shortcuts
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (confirm || book || guide || game.winner !== null) return;
+        var element = e.target && e.target.closest ? e.target : null;
+        if (element && element.closest('textarea, input:not([type="checkbox"]):not([type="radio"]), [contenteditable]:not([contenteditable="false"])')) return;
+        var control = element && element.closest('button, a, select, summary, input');
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
+        if (e.key === 'Escape') {
+          if (sheet) { e.preventDefault(); closeSheet(); }
+          else if (ui.mode !== 'idle') { e.preventDefault(); exitBoardChoice(); }
+          return;
+        }
+        if (control || e.repeat) return;
+        if (!canAct) return;
         if (e.key === ' ' || e.key === 'Spacebar') { if (!online && phase === 'move') { e.preventDefault(); setGame(E.advanceMove(game, null)); } return; }
         if (e.key === 'Enter') {
-          if (phase === 'action') { e.preventDefault(); endTurn(); }
-          else if (phase === 'rolled' && p.rerolls > 0) { e.preventDefault(); doMove(); }
+          if (phase === 'action' && ui.mode === 'idle') { e.preventDefault(); endTurn(); }
+          else if (phase === 'rolled' && (online || (p.rerolls > 0 && !game.chosenRoll))) { e.preventDefault(); doMove(); }
           return;
         }
         if ((e.key === 'r' || e.key === 'R') && phase === 'roll' && !rolling) { e.preventDefault(); doRoll(); }
       }
       window.addEventListener('keydown', onKey);
       return function () { window.removeEventListener('keydown', onKey); };
-    }, [game, ui, confirm, book, guide, rolling, phase]);
+    }, [game, ui, confirm, book, guide, rolling, phase, sheet, canAct]);
 
     // ---- action-phase tab model (Build / Items / Shovel / Snipe) ----
     var ownedGlobals = game.fortresses.filter(function (f) { return f.owner === game.current && E.fortDef(f.type).global; });
-    var buildlocked = E.hasEffect(p, 'buildlock');
-    var buildDot = !buildlocked && D.FORTRESSES.some(function (def) { return p.gold >= E.fortressCost(game, p.id, def.id) && E.rechargeLeft(p, def.id) === 0; });
+    var buildDot = D.FORTRESSES.some(function (def) { return !plantBlockReason(game, def); });
     var ownedItemCount = D.SUPPORT_ITEMS.reduce(function (a, it) { return a + (p.items[it.id] || 0); }, 0);
     var itemsDot = (!p.usedItemThisTurn && ownedItemCount > 0) ||
       (p.shopOwned ? D.SUPPORT_ITEMS.some(function (it) { return p.gold >= it.cost && E.shopStockOf(p, it.id) > 0; }) : p.gold >= game.config.shopUnlockCost);
@@ -1401,115 +2008,109 @@
 
     // primary bottom-bar action for the current phase (online: only on your own turn)
     var primaryAction = null;
-    if (!myTurn) primaryAction = null;
-    else if (!rolling && phase === 'roll') primaryAction = html`<button class="btn-primary big" onClick=${doRoll}>🎲 Roll</button>`;
+    if (!canAct) primaryAction = null;
+    else if (!rolling && phase === 'roll') primaryAction = html`<button class="btn-primary big" onClick=${doRoll}><${Art} id="dice" /> Roll</button>`;
     else if (!rolling && phase === 'rolled' && p.rerolls > 0 && !game.chosenRoll) primaryAction = html`<div class="bar-roll">
         <button class="btn-primary" onClick=${doMove}>Move ${game.dice}</button>
-        <button class="btn-ghost" onClick=${doReroll}>🍀 Reroll (${p.rerolls})</button>
+        <button class="btn-ghost" onClick=${doReroll}><${Art} id="clover" /> Reroll (${p.rerolls})</button>
       </div>`;
     // online has no auto-commit effect, so the mover always needs an explicit Move button
     else if (online && !rolling && phase === 'rolled') primaryAction = html`<button class="btn-primary big" onClick=${doMove}>Move ${game.dice}</button>`;
     else if (phase === 'action') primaryAction = html`<button class="btn-primary big" onClick=${endTurn}>End turn ↵</button>`;
 
+    var status = matchStatus(props.room, game, props.connection, props.spectator, myTurn, sending);
+    var selecting = phase === 'fork' || ui.mode !== 'idle';
+    var phaseTitle = phase === 'fork' ? 'Choose a branch' : ui.mode === 'facing' ? 'Aim ' + D.FACINGS[ui.facing].label.toLowerCase() : ui.mode === 'placing' ? 'Pick a plot' : phase === 'roll' ? 'Your next move' : phase === 'rolled' ? 'Ready to move' : phase === 'move' ? 'Moving through the garden' : phase === 'gameover' ? 'The garden is settled' : canAct ? 'Plan your turn' : 'Turn in progress';
+    var phaseNote = phase === 'fork' ? game.pending.stepsLeft + (game.pending.stepsLeft === 1 ? ' step left. Pick the tile you’ll land on.' : ' steps left. Choose your route.') : ui.mode === 'placing' ? 'Choose a marked plot beside the road.' : ui.mode === 'facing' ? 'Choose a direction, then plant.' : !myTurnActive ? status || 'Follow the current turn on the board.' : 'Build, use items, or keep moving.';
+
     return html`
-      <div class="game">
-        <aside class="sidebar left">
-          ${online && props.roomCode ? html`<div class="game-roomcode">Room <${CopyCode} code=${props.roomCode} /></div>` : null}
-          <div class="turn-order">
-            ${game.players.map(function (pl, i) {
-              var isCur = i === game.current;
-              return html`<div key=${pl.id} class=${'to-chip' + (isCur ? ' cur' : '')} style=${{ '--pc': pl.color }} title=${pl.name + (isCur ? ' — now playing' : '')}>
-                <span class="to-av" style=${{ background: pl.color }}>${avatarInner(pl.avatar)}</span>
-                ${isCur ? html`<span class="to-now">NOW</span>` : null}
-              </div>`;
-            })}
+      <div class="game" data-phase=${phase} data-selecting=${selecting} ref=${gameRef} onFocusCapture=${function (e) { lastGameFocus.current = e.target; }}>
+        <header class="game-header"><button class="game-brand" onClick=${askQuit}><${Art} kind="plants" id="sunbud" /><span>Garden <b>Gauntlet</b></span></button>
+          ${online && props.roomCode ? html`<div class="header-room">Room <${CopyCode} code=${props.roomCode} /></div>` : null}
+          <nav aria-label="Game references"><button class="btn-ghost header-players" data-info="true" aria-controls="match-info" aria-expanded=${sheet === 'info'} onClick=${function (e) { openSheet('info', e.currentTarget); }}>Players</button><button class="btn-ghost" aria-label="How to play" onClick=${function () { setGuide(true); }}><${Art} id="help" /><span class="header-guide-label">Guide</span></button><button class="btn-ghost" onClick=${function () { setBook(true); }}>Almanac</button></nav>
+        </header>
+        <${TurnHUD} game=${game} myTurn=${myTurn} online=${online} rolling=${rolling} face=${face}
+          spectator=${props.spectator} spectators=${props.spectators} status=${status} connection=${props.connection} />
+
+        <aside class="sidebar match-info" id="match-info" aria-label="Match information" data-open=${sheet === 'info'}>
+          <div class="sheet-head">
+            <h2>Match information</h2>
+            <button class="btn-ghost icon sheet-close" aria-label="Close match information" onClick=${closeSheet}>×</button>
           </div>
+          <div class="mobile-turn-details"><h3>Current turn</h3><${PlayerCard} p=${p} expanded=${true} mode=${game.gameMode} targetLaps=${game.targetLaps} income=${nextIncome(game, p)} /></div>
+          <h2 class="sr-only">Other players</h2>
           <div class="players">
-            ${game.players.map(function (pl) {
-              var curP = game.players[game.current];
-              var mate = game.gameMode === '2v2' && pl.team != null && pl.team === curP.team;
+            ${game.players.filter(function (pl) { return pl.id !== game.current; }).map(function (pl) {
               return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current} mode=${game.gameMode}
                 targetLaps=${game.targetLaps} income=${nextIncome(game, pl)}
-                targetable=${(ui.mode === 'sniper' || ui.mode === 'item-player') && pl.id !== game.current && !mate && pl.alive !== false} onTarget=${onToken} />`;
+                targetable=${canAct && playerTargetAllowed(game, ui, pl)} onTarget=${function (pid) { onBoardTarget('player-' + pid); }} />`;
             })}
-          </div>
-          <div class="sidebar-refs">
-            <button class="btn-ghost small" onClick=${function () { setGuide(true); }}>❓ Guide</button>
-            <button class="btn-ghost small" onClick=${function () { setBook(true); }}>📖 Almanac</button>
           </div>
           <label class="cfg-toggle mini" title="Only affects your device">
             <input type="checkbox" checked=${confirmActions} onChange=${toggleConfirm} />
             <span>Confirm actions</span>
           </label>
-          <div class="goal">${game.gameMode === 'survival'
-            ? html`Goal: <strong>last one standing</strong> · ${game.map.name}`
-            : game.gameMode === '2v2'
-              ? html`Goal: first <strong>team</strong> to <strong>${game.targetLaps}</strong> laps · ${game.map.name}`
-              : html`Goal: first to <strong>${game.targetLaps}</strong> laps · ${game.map.name}`}</div>
+          <details class="turn-history"><summary>Turn history</summary><${LogPanel} log=${game.log} shown=${sheet === 'info'} /></details>
+          <button class="btn-ghost small quit" onClick=${askQuit}>${props.spectator ? 'Stop watching' : 'Quit to menu'}</button>
         </aside>
 
-        <${Board} game=${game} ui=${ui} floaters=${floaters} onPlotClick=${onPlotClick} onForkClick=${onForkClick}
-          onToken=${onToken} onFortress=${onFortress} onCell=${onCell} onShovel=${onShovel}
-          onFacing=${onFacing} onConfirmBuild=${onConfirmBuild} onCancel=${resetUi} />
+        <${Board} game=${game} ui=${invalidSelection ? { mode: 'idle' } : ui} canAct=${canAct} floaters=${feedback.floaters} result=${feedback.result}
+          onForkClick=${onForkClick} onTarget=${onBoardTarget} onUnavailable=${rejectSelection} notice=${notice}
+          controlsHost=${narrow ? dockHost : toolHost} actionsHost=${actionsHost}
+          onFacing=${onFacing} onConfirmBuild=${function () { onBoardTarget(ui.plotId); }} onCancel=${exitBoardChoice} />
 
-        <aside class="sidebar right">
-          <div class="turn-banner" style=${{ '--pc': p.color }}>
-            <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(p.avatar)}</span>
-            <strong><span class="tb-turn">${online && myTurn ? 'Your turn' : p.name + "'s turn"}</span></strong>
-            <span class="tb-gold">☀️ ${p.gold}</span>
-          </div>
-          ${props.spectator
-            ? html`<div class="note small spectating">👁 Spectating${props.spectators > 1 ? ' · ' + props.spectators + ' watching' : ''} — ${p.name}'s turn</div>`
-            : (online && !myTurn && game.winner === null ? html`<div class="note small waiting">⏳ Waiting for ${p.name}…</div>` : null)}
-
-          ${(rolling || phase === 'rolled' || phase === 'fork') ? html`<div class="phase-top">
-            ${rolling ? html`<div class="dice rolling">🎲 ${face}</div>` : null}
-            ${!rolling && phase === 'rolled' ? html`<div class="rolled">
-              <div class="dice">🎲 ${game.dice}</div>
-              ${p.rerolls > 0 && !game.chosenRoll ? html`<span class="note small">Move, or spend a reroll.</span>`
-                : html`<span class="auto-move-note">${game.chosenRoll ? 'Chosen move ' : 'Moving '}${game.dice}…</span>`}
-            </div>` : null}
-            ${phase === 'fork' ? html`<div class="note">Pick a glowing fork on the board.</div>` : null}
+        <section class="sidebar match-tools" id="match-tools" aria-label="Match tools" data-open=${sheet === 'tools'}>
+          <div class="phase-heading"><h2>${phaseTitle}</h2><p>${phaseNote}</p></div>
+          <div class="phase-controls-host" ref=${setToolHost}></div>
+          ${myTurnActive ? html`<div class="sheet-head">
+            <h2>${tabDefs.find(function (t) { return t.id === activeTab; }).label}</h2>
+            <button class="btn-ghost icon sheet-close" aria-label="Close tools" onClick=${closeSheet}>×</button>
           </div>` : null}
-
-          ${myTurnActive && tabDefs.length ? html`<div class="tabbar">
+          ${myTurnActive && phase !== 'fork' && tabDefs.length ? html`<div class="tabbar" aria-label="Tools" role="group">
             ${tabDefs.map(function (t) {
-              return html`<button key=${t.id} class=${'tab' + (t.id === activeTab ? ' sel' : '')} onClick=${function () { selectTab(t.id); }}>
-                <span class="tab-icon">${t.icon}</span><span class="tab-label">${t.label}</span>${t.dot ? html`<span class="tab-dot"></span>` : null}
+              return html`<button key=${t.id} class=${'tab' + (t.id === activeTab ? ' sel' : '')} data-tool=${t.id} aria-pressed=${t.id === activeTab} onClick=${function () { selectTab(t.id); }}>
+                <span class="tab-icon">${artIcon(t.icon)}</span><span class="tab-label">${t.label}</span>${t.dot ? html`<span class="tab-dot" title="Action available" aria-hidden="true"></span>` : null}
               </button>`;
             })}
           </div>` : null}
 
-          ${myTurnActive ? html`<div class="tab-body">
-            ${activeTab === 'build' ? html`<${BuildPanel} game=${game} ui=${ui} onPickType=${onPickType} onFacing=${onFacing} onConfirmBuild=${onConfirmBuild} onCancel=${resetUi}
-              onInfo=${onInfo} onInfoLeave=${onInfoLeave} />` : null}
-            ${activeTab === 'items' ? html`<${ItemsPanel} game=${game} ui=${ui} onUseItem=${onUseItem} onCancel=${resetUi}
-              onBuy=${buyShop} onBuyItem=${buyItem} onInfo=${onInfo} onInfoLeave=${onInfoLeave} />` : null}
+          ${myTurnActive && phase !== 'fork' ? html`<div class="tab-body" data-tool=${activeTab}>
+            ${activeTab === 'build' ? html`<${BuildPanel} game=${game} ui=${ui} onPickType=${onPickType} />` : null}
+            ${activeTab === 'items' ? html`<${ItemsPanel} game=${game} ui=${ui} onUseItem=${onUseItem} onBuy=${buyShop} onBuyItem=${buyItem} />` : null}
             ${activeTab === 'shovel' ? html`<${ShovelPanel} game=${game} ui=${ui} onBuy=${buyShovel} onUpgrade=${upgradeShovel} onDig=${startDig} onCancel=${resetUi} />` : null}
             ${activeTab === 'snipe' ? html`<div class="snipe-panel">
               ${noSniper ? html`<div class="note small">🌫️ Fog blocks your snipers this turn.</div>` : null}
-              ${!noSniper && readySnipers.length ? html`<div class="snipe-box">${readySnipers.map(function (f) { return html`<button key=${f.id} class="btn-warn" onClick=${function () { startSnipe(f.id); }}>🏹 Fire ${E.fortDef(f.type).name}</button>`; })}</div>` : null}
+              ${!noSniper && readySnipers.length ? html`<div class="snipe-box">${readySnipers.map(function (f) { return html`<button key=${f.id} class="btn-warn" onClick=${function () { startSnipe(f.id); }}><${Art} kind="plants" id="cactus" /> Fire ${E.fortDef(f.type).name}</button>`; })}</div>` : null}
               ${!noSniper && !readySnipers.length ? html`<div class="note small">Your snipers are recharging.</div>` : null}
-              ${ui.mode === 'sniper' ? html`<div class="note small">Pick a target on the board. <button class="btn-ghost small" onClick=${resetUi}>Cancel</button></div>` : null}
             </div>` : null}
           </div>` : null}
 
-          <${LogPanel} log=${game.log} />
+        </section>
 
-          <div class="action-bar">
-            ${primaryAction}
-            <button class="btn-ghost small quit" onClick=${askQuit}>${props.spectator ? 'Stop watching' : 'Quit to menu'}</button>
-          </div>
-        </aside>
+        <footer class="game-dock" aria-label="Turn actions">
+          ${phase === 'fork' ? html`<div class="dock-phase-heading"><h2>${phaseTitle}</h2><p>${phaseNote}</p></div>` : null}
+          <div class="dock-selection-host" ref=${setDockHost}></div>
+          <div class="selection-actions-host" ref=${setActionsHost}></div>
+          ${primaryAction && !selecting ? html`<div class="action-bar">${primaryAction}</div>` : null}
+          ${game.winner !== null && resultView !== 'first' ? html`<button class="btn-ghost result-trigger" onClick=${function () { setResultView('reopened'); }}>Match result</button>` : null}
+          <nav class="sheet-switches" aria-label="Match panels">
+            ${myTurnActive ? tabDefs.map(function (t) {
+              var expanded = sheet === 'tools' && activeTab === t.id;
+              return html`<button key=${t.id} class="btn-ghost sheet-switch" data-tool=${t.id}
+                aria-controls="match-tools" aria-expanded=${expanded}
+                onClick=${function (e) { openSheet('tools', e.currentTarget, t.id); }}>${t.label}</button>`;
+            }) : null}
 
-        ${hover ? html`<${InfoCard} info=${hover} />` : null}
-        ${confirm ? html`<${ConfirmDialog} confirm=${confirm} onYes=${confirmYes} onPick=${confirmPick} onCancel=${confirmNo} />` : null}
-        ${toast ? html`<div key=${toast.key} class=${'toast lk-' + toast.kind}>${toast.text}</div>` : null}
-        ${reveal ? html`<${EventReveal} key=${reveal.key} event=${reveal} players=${game.players} />` : null}
-        ${book ? html`<${Book} onClose=${function () { setBook(false); }} />` : null}
-        ${guide ? html`<${HowToPlay} onClose=${function () { setGuide(false); }} />` : null}
+          </nav>
+        </footer>
 
-        ${game.winner !== null ? (function () {
+        ${confirm ? html`<${ConfirmDialog} confirm=${confirm} onYes=${function () { confirmPick(); }} onPick=${confirmPick} onCancel=${confirmNo}
+          restoreFocus=${restoreDockFocus} />` : null}
+        <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">${feedback.announcement}</div>
+        ${book ? html`<${Book} onClose=${function () { setBook(false); }} restoreFocus=${restoreDockFocus} />` : null}
+        ${guide ? html`<${HowToPlay} onClose=${function () { setGuide(false); }} restoreFocus=${restoreDockFocus} />` : null}
+
+        ${game.winner !== null && resultView !== 'board' && !book && !guide && !confirm ? (function () {
           var champ = game.players[game.winner];
           var is2v2 = game.gameMode === '2v2' && game.winnerTeam != null;
           var teamMates = is2v2 ? game.players.filter(function (pl) { return pl.team === game.winnerTeam; }) : [champ];
@@ -1519,14 +2120,15 @@
           var sub = is2v2 ? ('First team home on ' + game.map.name + '.')
             : game.gameMode === 'survival' ? ('Last plant standing on ' + game.map.name + '.')
             : ('Completed ' + game.targetLaps + ' laps of ' + game.map.name + '.');
-          return html`<div class="overlay">
-          <div class="win-card" style=${{ '--pc': champ.color }}>
-            <div class="win-avatar">${teamMates.map(function (m) { return html`<span key=${m.id} class="win-av-one" style=${{ background: m.color }}>${avatarInner(m.avatar)}</span>`; })}</div>
-            <h2>${title}</h2>
+          return html`<${Modal} labelledBy="match-result-title" onClose=${leaveResults} restoreFocus=${focusBoard}>
+          <div class="win-card" style=${{ '--pc': seatInk(champ) }}>
+            <div class="win-avatar">${teamMates.map(function (m) { return html`<span key=${m.id} class="win-av-one" style=${{ background: seatInk(m) }}>${avatarInner(m.avatar, m)}</span>`; })}</div>
+            <h2 id="match-result-title">${title}</h2>
             <p>${sub}</p>
-            <button class="btn-primary big" onClick=${props.onQuit}>Play again</button>
+            <button class="btn-primary big" onClick=${leaveMatch}>${props.spectator ? 'Back to menu' : 'Play again'}</button>
+            <button class="btn-ghost" onClick=${leaveResults}>View final board</button>
           </div>
-        </div>`;
+        <//>`;
         })() : null}
       </div>`;
   }
@@ -1542,129 +2144,194 @@
   // Full-screen login / sign-up gate shown before anything else (§8). On success it stores the
   // tokens and calls onAuthed so the app proceeds to the home menu.
   function AuthGate(props) {
-    var _tab = useState('login'); var tab = _tab[0], setTab = _tab[1];
-    var _email = useState(''); var email = _email[0], setEmail = _email[1];
-    var _pass = useState(''); var pass = _pass[0], setPass = _pass[1];
-    var _dn = useState(''); var dn = _dn[0], setDn = _dn[1];
-    var _err = useState(null); var err = _err[0], setErr = _err[1];
-    var _busy = useState(false); var busy = _busy[0], setBusy = _busy[1];
-    var _show = useState(false); var showPass = _show[0], setShowPass = _show[1];
-    function submit() {
-      if (busy || !email || !pass) return;
-      setBusy(true); setErr(null);
-      var path = tab === 'register' ? '/auth/register' : '/auth/login';
-      var body = tab === 'register' ? { email: email, password: pass, displayName: dn } : { email: email, password: pass };
-      api('POST', path, body).then(function (r) {
+    var _tab = useState('login'), tab = _tab[0], setTab = _tab[1];
+    var _email = useState(''), email = _email[0], setEmail = _email[1];
+    var _pass = useState(''), pass = _pass[0], setPass = _pass[1];
+    var _name = useState(''), name = _name[0], setName = _name[1];
+    var _error = useState(null), error = _error[0], setError = _error[1];
+    var _busy = useState(false), busy = _busy[0], setBusy = _busy[1];
+    var _show = useState(false), showPass = _show[0], setShowPass = _show[1];
+    var _play = useState(''), play = _play[0], setPlay = _play[1];
+    var inFlight = useRef(false);
+    var registering = tab === 'register';
+    var submitTitle = registering ? 'Create account' : 'Log in';
+
+    function submit(e) {
+      e.preventDefault();
+      if (inFlight.current || !email.trim() || !pass) return;
+      inFlight.current = true;
+      setBusy(true);
+      setError(null);
+      var body = { email: email.trim(), password: pass };
+      if (registering) body.displayName = name;
+      api('POST', registering ? '/auth/register' : '/auth/login', body).then(function (response) {
+        if (response.status >= 200 && response.status < 300 && response.json.accessToken) {
+          saveAuth({ accessToken: response.json.accessToken, refreshToken: response.json.refreshToken, user: response.json.user });
+          props.onAuthed(play || 'home');
+        } else setError(authErr(response.json.error));
+      }).catch(function () { setError('Could not reach the server. Try again.'); }).finally(function () {
+        inFlight.current = false;
         setBusy(false);
-        if (r.status >= 200 && r.status < 300 && r.json.accessToken) {
-          saveAuth({ accessToken: r.json.accessToken, refreshToken: r.json.refreshToken, user: r.json.user });
-          props.onAuthed();
-        } else setErr(authErr(r.json.error));
-      }).catch(function () { setBusy(false); setErr('Network error — is the server running?'); });
+      });
     }
-    function onKey(e) { if (e.key === 'Enter') submit(); }
-    return html`<div class="setup authgate">
-      <h1 class="title">🌱 Garden Gauntlet</h1>
-      <p class="subtitle">Sign in to play</p>
-      <div class="op-panel auth-card">
-        <div class="acc-tabs">
-          <button class=${'chip' + (tab === 'login' ? ' sel' : '')} onClick=${function () { setTab('login'); setErr(null); }}>Log in</button>
-          <button class=${'chip' + (tab === 'register' ? ' sel' : '')} onClick=${function () { setTab('register'); setErr(null); }}>Create account</button>
+    function switchMode(value) { setTab(value); setError(null); setShowPass(false); }
+
+    return html`<main class="setup authgate">
+      <${ScreenHeader} title="Garden Gauntlet" />
+      <${PlayEntries} choice=${play} disabled=${busy} onPick=${setPlay} />
+      <form class="op-panel auth-card" onSubmit=${submit} aria-busy=${busy} aria-describedby=${error ? 'auth-error' : null}>
+        <div class="acc-tabs" role="group" aria-label="Account action">
+          <button type="button" class="btn-ghost" aria-pressed=${!registering} disabled=${busy} onClick=${function () { switchMode('login'); }}>Log in</button>
+          <button type="button" class="btn-ghost" aria-pressed=${registering} disabled=${busy} onClick=${function () { switchMode('register'); }}>Create account</button>
         </div>
-        <label class="field">
-          <span class="field-label">Email</span>
-          <input class="txt" type="email" autocomplete="email" placeholder="you@example.com" value=${email} onInput=${function (e) { setEmail(e.target.value); }} onKeyDown=${onKey} />
+        <label class="field"><span class="field-label">Email</span>
+          <input class="txt" type="email" autocomplete="username" required value=${email}
+            onInput=${function (e) { setEmail(e.target.value); }} />
         </label>
-        <label class="field">
-          <span class="field-label">Password</span>
-          <span class="field-pass">
-            <input class="txt" type=${showPass ? 'text' : 'password'} autocomplete=${tab === 'register' ? 'new-password' : 'current-password'} placeholder="••••••••" value=${pass} onInput=${function (e) { setPass(e.target.value); }} onKeyDown=${onKey} />
-            <button type="button" class="pass-toggle" onClick=${function () { setShowPass(!showPass); }} title=${showPass ? 'Hide password' : 'Show password'}>${showPass ? '🙈' : '👁'}</button>
-          </span>
-        </label>
-        ${tab === 'register' ? html`<label class="field">
-          <span class="field-label">Display name <span class="field-opt">(optional)</span></span>
-          <input class="txt" placeholder="e.g. Chili" maxLength=${24} value=${dn} onInput=${function (e) { setDn(e.target.value); }} onKeyDown=${onKey} />
+        <div class="field">
+          <label class="field-label" htmlFor="auth-password">Password</label>
+          <div class="field-pass">
+            <input id="auth-password" class="txt" type=${showPass ? 'text' : 'password'} required
+              autocomplete=${registering ? 'new-password' : 'current-password'} value=${pass}
+              onInput=${function (e) { setPass(e.target.value); }} />
+            <button type="button" class="btn-ghost pass-toggle" onClick=${function () { setShowPass(!showPass); }}
+              aria-label=${showPass ? 'Hide password' : 'Show password'}>${showPass ? 'Hide' : 'Show'}</button>
+          </div>
+        </div>
+        ${registering ? html`<label class="field"><span class="field-label">Display name <small>(optional)</small></span>
+          <input class="txt" maxlength="24" autocomplete="nickname" value=${name} onInput=${function (e) { setName(e.target.value); }} />
         </label>` : null}
-        ${err ? html`<div class="note warn">${err}</div>` : null}
-        <button class="btn-primary big" disabled=${busy || !email || !pass} onClick=${submit}>${busy ? 'Please wait…' : (tab === 'register' ? 'Create account' : 'Log in')}</button>
-      </div>
-    </div>`;
+        ${error ? html`<p id="auth-error" class="note error" role="alert">${error}</p>` : null}
+        ${busy ? html`<p role="status" class="field-note">${registering ? 'Creating your account…' : 'Signing in…'}</p>` : null}
+        <button class="btn-primary big" type="submit" disabled=${busy}>${submitTitle}</button>
+      </form>
+    </main>`;
   }
 
   // Personal account page (§8): edit display name + avatar (persisted to the DB), see match
   // history, log out. Reached from the home menu.
   function AccountPage(props) {
-    var auth = loadAuth(); var user = (auth && auth.user) || {};
-    var _name = useState(user.displayName || ''); var name = _name[0], setName = _name[1];
-    var _avatar = useState(user.avatar || '🌱'); var avatar = _avatar[0], setAvatar = _avatar[1];
-    var _busy = useState(false); var busy = _busy[0], setBusy = _busy[1];
-    var _msg = useState(null); var msg = _msg[0], setMsg = _msg[1];
-    var fileRef = useRef(null);
+    var auth = loadAuth(), user = (auth && auth.user) || {};
+    var _name = useState(user.displayName || ''), name = _name[0], setName = _name[1];
+    var _avatar = useState(user.avatar || '🌱'), avatar = _avatar[0], setAvatar = _avatar[1];
+    var _busy = useState(false), busy = _busy[0], setBusy = _busy[1];
+    var _processing = useState(false), processing = _processing[0], setProcessing = _processing[1];
+    var _message = useState(null), message = _message[0], setMessage = _message[1];
+    var fileRef = useRef(null), request = useRef(false);
     var dirty = name.trim() !== (user.displayName || '') || avatar !== (user.avatar || '🌱');
-    function save() {
-      if (!name.trim()) { setMsg('Name cannot be empty.'); return; }
-      setBusy(true); setMsg(null);
-      api('PATCH', '/me', { displayName: name.trim(), avatar: avatar }).then(function (r) {
-        setBusy(false);
-        if (r.status === 200) { updateAuthUser(r.json.user); setMsg('Saved ✓'); if (props.onChanged) props.onChanged(); }
-        else setMsg('Could not save.');
-      }).catch(function () { setBusy(false); setMsg('Network error.'); });
+    function save(e) {
+      e.preventDefault();
+      if (request.current || processing || !dirty) return;
+      if (!name.trim()) { setMessage({ error: true, text: 'Enter a display name.' }); return; }
+      request.current = true;
+      setBusy(true);
+      setMessage(null);
+      api('PATCH', '/me', { displayName: name.trim(), avatar: avatar }).then(function (response) {
+        if (response.status !== 200) throw new Error();
+        updateAuthUser(response.json.user);
+        setMessage({ text: 'Profile saved.' });
+        if (props.onChanged) props.onChanged();
+      }).catch(function () { setMessage({ error: true, text: 'Could not save your profile. Try again.' }); })
+        .finally(function () { request.current = false; setBusy(false); });
     }
-    function logout() { api('POST', '/auth/logout'); clearAuth(); props.onLogout(); }
-    return html`<div class="setup account-page">
-      <h1 class="title">👤 Your account</h1>
-      <div class="op-panel">
+    function uploadAvatar(e) {
+      var file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      setProcessing(true);
+      setMessage(null);
+      cropImageFile(file, function (url) {
+        setAvatar(url);
+        setProcessing(false);
+      }, function () {
+        setProcessing(false);
+        setMessage({ error: true, text: 'Could not read this image. Choose another photo.' });
+      });
+    }
+    function logout() { api('POST', '/auth/logout').catch(function () {}); clearAuth(); props.onLogout(); }
+
+    return html`<main class="setup account-page">
+      <${ScreenHeader} title="Your account" onBack=${props.onBack} />
+      <form class="op-panel account-profile" aria-busy=${busy || processing} onSubmit=${save}>
         <div class="acc-head">
-          <span class="acc-avatar" style=${{ background: '#eaf5df' }}>${avatarInner(avatar)}</span>
-          <div><div class="acc-dn">${user.displayName}</div><div class="note small">${user.email}</div></div>
+          <span class="acc-avatar" role="img" aria-label="Avatar preview">${avatarInner(avatar)}</span>
+          <div><strong class="acc-dn">${user.displayName}</strong><p class="field-note">${user.email}</p></div>
         </div>
-        <label class="op-label">Display name</label>
-        <input class="txt" value=${name} maxLength=${24} onInput=${function (e) { setName(e.target.value); }} />
-        <label class="op-label">Avatar</label>
-        <div class="avatar-grid">
-          ${AVATAR_EMOJI.map(function (em) { return html`<button key=${em} class=${'av-pick' + (avatar === em ? ' sel' : '')} onClick=${function () { setAvatar(em); }}>${em}</button>`; })}
-        </div>
-        <input type="file" accept="image/*" style=${{ display: 'none' }} ref=${function (el) { fileRef.current = el; }}
-          onChange=${function (e) { cropImageFile(e.target.files && e.target.files[0], function (url) { setAvatar(url); }); e.target.value = ''; }} />
-        <div class="acc-avatar-actions">
-          <button class="btn-ghost small" onClick=${function () { fileRef.current && fileRef.current.click(); }}>⬆ Upload photo</button>
-          ${isImgAvatar(avatar) ? html`<button class="btn-ghost small" onClick=${function () { setAvatar('🌱'); }}>↺ Use emoji</button>` : null}
-        </div>
-        ${msg ? html`<div class=${'note small' + (msg.indexOf('✓') >= 0 ? '' : ' warn')}>${msg}</div>` : null}
-        <button class="btn-primary" disabled=${busy || !dirty} onClick=${save}>Save changes</button>
-      </div>
-      <div class="op-panel">
-        <div class="op-label">Recent games</div>
+        <label class="field"><span class="field-label">Display name</span>
+          <input class="txt" value=${name} maxlength="24" required disabled=${busy} onInput=${function (e) { setName(e.target.value); }} />
+        </label>
+        <fieldset class="account-avatars" disabled=${busy || processing}>
+          <legend>Avatar</legend>
+          <div class="avatar-grid">
+            ${AVATAR_EMOJI.map(function (emoji) {
+              return html`<button key=${emoji} type="button" class="av-pick" aria-pressed=${avatar === emoji}
+                onClick=${function () { setAvatar(emoji); }}>${emoji}</button>`;
+            })}
+          </div>
+          <input type="file" accept="image/*" hidden ref=${fileRef} onChange=${uploadAvatar} />
+          <div class="acc-avatar-actions">
+            <button type="button" class="btn-ghost" onClick=${function () { fileRef.current.click(); }}>Upload photo</button>
+            ${isImgAvatar(avatar) ? html`<button type="button" class="btn-ghost" onClick=${function () { setAvatar('🌱'); }}>Use emoji</button>` : null}
+          </div>
+        </fieldset>
+        ${processing ? html`<p class="field-note" role="status">Preparing the photo…</p>` : null}
+        ${message ? html`<p class=${'note ' + (message.error ? 'error' : '')} role=${message.error ? 'alert' : 'status'}>${message.text}</p>` : null}
+        <button class="btn-primary" type="submit" disabled=${busy || processing || !dirty}>${busy ? 'Saving…' : 'Save changes'}</button>
+      </form>
+      <section class="op-panel">
+        <h2>Recent games</h2>
         <${MatchHistory} userId=${user.id} />
-      </div>
-      <div class="account-actions">
-        <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
-        <button class="btn-ghost small danger" onClick=${logout}>Log out</button>
-      </div>
-    </div>`;
+      </section>
+      <button class="btn-ghost danger" onClick=${logout}>Log out</button>
+    </main>`;
   }
 
   function MatchHistory(props) {
-    var _m = useState(null); var matches = _m[0], setM = _m[1];
-    useEffect(function () { api('GET', '/matches').then(function (r) { setM(r.status === 200 ? r.json.matches : []); }).catch(function () { setM([]); }); }, []);
-    if (matches === null) return html`<div class="note small">Loading history…</div>`;
-    if (!matches.length) return html`<div class="note small">No games recorded yet.</div>`;
-    return html`<div class="history">
-      ${matches.slice(0, 8).map(function (m) {
-        var me = (m.players || []).filter(function (p) { return p.userId === props.userId; })[0];
-        var won = me && me.result === 'win';
-        // custom/upload maps aren't in the client's built-in D.MAPS, so show a friendly label
-        // instead of the raw "custom:<id>" / "upload:<code>" fallback.
-        var mapName = (D.MAPS[m.mapId] || {}).name ||
-          (/^(custom|upload):/.test(m.mapId || '') ? 'Custom map' : (m.mapId || 'Unknown map'));
-        return html`<div key=${m.id} class=${'hist-row' + (won ? ' win' : '')}>
-          <span class="hr-res">${won ? '🏆 Win' : '· Loss'}</span>
-          <span class="hr-map">${mapName}</span>
-          <span class="hr-meta">${(m.players || []).length}p · ${m.turns} turns</span>
-        </div>`;
-      })}
+    var _matches = useState(null), matches = _matches[0], setMatches = _matches[1];
+    var _error = useState(false), error = _error[0], setError = _error[1];
+    var _retry = useState(0), retry = _retry[0], setRetry = _retry[1];
+    useEffect(function () {
+      var live = true;
+      setError(false); setMatches(null);
+      api('GET', '/matches').then(function (response) {
+        if (response.status !== 200 || !Array.isArray(response.json.matches)) throw new Error();
+        if (live) setMatches(response.json.matches);
+      }).catch(function () { if (live) setError(true); });
+      return function () { live = false; };
+    }, [props.userId, retry]);
+
+    if (error) return html`<div class="history-error">
+      <p class="note error" role="alert">Could not load your match history.</p>
+      <button class="btn-ghost" onClick=${function () { setRetry(retry + 1); }}>Retry history</button>
     </div>`;
+    if (matches === null) return html`<p class="note" role="status">Loading history…</p>`;
+    if (!matches.length) return html`<p class="note">No games recorded yet.</p>`;
+    return html`<ul class="history">
+      ${matches.slice(0, 8).map(function (match) {
+        var players = match.players || [];
+        var me = players.find(function (player) { return player.userId === props.userId; });
+        var won = me && me.result === 'win';
+        var map = (D.MAPS[match.mapId] || {}).name ||
+          (/^(custom|upload):/.test(match.mapId || '') ? 'Custom map' : (match.mapId || 'Unknown map'));
+        var date = new Date(match.createdAt || match.at);
+        return html`<li key=${match.id} class=${'hist-row' + (won ? ' win' : '')}>
+          <strong class="hr-map">${map}</strong>
+          <span class="hr-res">${won ? 'Win' : me ? 'Loss' : 'Recorded'}</span>
+          <span class="hr-meta">${players.length} players · ${match.turns} turns
+            ${players.filter(function (player) { return player.kind === 'ai' && player.aiLevel; }).map(function (player) {
+              return html` · ${difficultyName(D.migrateAiLevel(player.aiLevel, match.aiLevelVersion))} AI`;
+            })}
+            ${Number.isFinite(date.getTime()) ? html`· <time dateTime=${date.toISOString()}>${date.toLocaleDateString()}</time>` : null}
+          </span>
+        </li>`;
+      })}
+    </ul>`;
+  }
+
+  // Room snapshots repeat the immutable map. Keep the reference until a new
+  // match so board geometry and tile indexes stay cached through move steps.
+  function roomGame(previous, next, seq) {
+    if (!previous || seq === 0 || previous.mapId !== next.mapId || previous.map.id !== next.map.id) return next;
+    return Object.assign({}, next, { map: previous.map });
   }
 
   // Online, the game STATE carries small (emoji) avatars to keep per-step frames light; swap in each
@@ -1683,90 +2350,125 @@
 
   // Room code + one-click copy (uses the async clipboard API, with a textarea fallback).
   function CopyCode(props) {
-    var _c = useState(false); var copied = _c[0], setCopied = _c[1];
-    function flash() { setCopied(true); setTimeout(function () { setCopied(false); }, 1500); }
+    var _copy = useState(''), copy = _copy[0], setCopy = _copy[1], timer = useRef(null);
+    useEffect(function () { return function () { clearTimeout(timer.current); }; }, []);
+    function done(message) {
+      setCopy(message); clearTimeout(timer.current);
+      timer.current = setTimeout(function () { setCopy(''); }, 1800);
+    }
+    function fallback() {
+      var field = document.createElement('textarea'), previous = document.activeElement, success = false;
+      field.value = props.code;
+      field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.appendChild(field);
+      try { field.select(); success = document.execCommand('copy'); }
+      catch (error) { success = false; }
+      finally { field.remove(); if (previous) previous.focus(); }
+      done(success ? 'Copied' : 'Select the code to copy it.');
+    }
     function doCopy() {
-      var t = props.code || '';
-      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(flash, function () { legacy(t); }); }
-      else legacy(t);
-      function legacy(txt) {
-        try { var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.focus(); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } catch (e) {}
-        flash();
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(props.code).then(function () { done('Copied'); }, fallback);
+      else fallback();
     }
     return html`<span class=${'copy-code ' + (props.className || '')}>
-      <strong class="cc-code">${props.code}</strong>
-      <button class="btn-ghost tiny copy-btn" onClick=${doCopy} title="Copy the room code">${copied ? '✓ Copied' : '📋 Copy'}</button>
+      <strong class="cc-code">${props.code}</strong><button class="btn-ghost small copy-btn" aria-label="Copy room code" onClick=${doCopy}>Copy</button>
+      <span class="copy-result" role="status">${copy}</span>
     </span>`;
   }
 
   function OnlineSetup(props) {
-    var auth = loadAuth(); var me = (auth && auth.user) || {};
-    var _code = useState(''); var code = _code[0], setCode = _code[1];
-    var _map = useState('medium'); var mapId = _map[0], setMapId = _map[1];
-    var _laps = useState(D.CONFIG.defaultTargetLaps); var laps = _laps[0], setLaps = _laps[1];
-    var connecting = props.conn !== 'online';
-    var pname = me.displayName;                 // seats use your account identity
-    return html`<div class="setup online-setup">
-      <h1 class="title">🌱 Garden Gauntlet</h1>
-      <p class="subtitle">Online · play with friends over the internet</p>
-      <div class="op-panel playing-as"><span class="acc-avatar small" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span> Playing as <strong>${pname}</strong></div>
-      <div class=${'conn-status ' + (connecting ? (props.conn === 'offline' ? 'off' : 'wait') : 'on')}>
-        <span class="conn-dot"></span>${connecting ? (props.conn === 'offline' ? 'Disconnected — retrying…' : 'Connecting to server…') : 'Connected'}
+    var auth = loadAuth(), me = (auth && auth.user) || {};
+    var _code = useState(''), code = _code[0], setCode = _code[1];
+    var _map = useState(D.MAPS.medium ? 'medium' : D.MAP_LIST[0].id), mapId = _map[0], setMapId = _map[1];
+    var _cfg = useState(cfgDefaults), cfg = _cfg[0], setCfg = _cfg[1];
+    var _action = useState('create'), action = _action[0], setAction = _action[1];
+    var waiting = props.conn !== 'online' || props.pending;
+    var mode = cfg.gameMode || 'race';
+    function create(e) {
+      e.preventDefault();
+      if (!waiting) props.onCreate({ name: me.displayName, mapId: mapId,
+        config: Object.assign({}, cfg, { targetLaps: cfg.defaultTargetLaps }) });
+    }
+    function join(e) {
+      e.preventDefault();
+      if (!waiting && code.length === 5) props.onJoin({ name: me.displayName, code: code });
+    }
+
+    return html`<main class="setup online-setup">
+      <${ScreenHeader} title="Online multiplayer" onBack=${props.onBack} />
+      <div class="room-entry-meta">
+        <span class="playing-as"><span class="acc-avatar small">${avatarInner(me.avatar || '🌱')}</span> <strong>${me.displayName}</strong></span>
+        <span role="status" class=${'conn-status ' + (props.conn === 'online' ? 'on' : 'wait')}>
+          ${props.conn === 'online' ? 'Connected' : props.conn === 'syncing' ? 'Syncing the room…'
+            : props.conn === 'offline' ? 'Reconnecting…' : 'Connecting…'}
+        </span>
       </div>
-      ${props.error ? html`<div class="note warn">${props.error}</div>` : null}
-      <div class="online-forms">
-        <div class="op-panel">
-          <h3>Create a room</h3>
-          <p class="op-hint">Pick a map, then share the code that appears.</p>
-          <label class="op-label">Map</label>
-          <select class="txt" value=${mapId} onChange=${function (e) { setMapId(e.target.value); }}>
-            ${D.MAP_LIST.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}</option>`; })}
-          </select>
-          <label class="op-label">Laps to win: ${laps}</label>
-          <input type="range" min=${1} max=${6} value=${laps} onInput=${function (e) { setLaps(Number(e.target.value)); }} />
-          <button class="btn-primary big op-action" disabled=${connecting} onClick=${function () { props.onCreate({ name: pname, mapId: mapId, config: { targetLaps: laps } }); }}>Create room</button>
+      <div class="acc-tabs" role="group" aria-label="Room setup">
+        <button class="btn-ghost" type="button" aria-pressed=${action === 'create'} disabled=${props.pending}
+          onClick=${function () { setAction('create'); }}>Create a room</button>
+        <button class="btn-ghost" type="button" aria-pressed=${action === 'join'} disabled=${props.pending}
+          onClick=${function () { setAction('join'); }}>Join a room</button>
+      </div>
+      ${props.error ? html`<p class="note error" role="alert">${props.error}</p>` : null}
+      ${action === 'create' ? html`<form class="online-create" noValidate onSubmit=${create} aria-busy=${props.pending}>
+        <${ModePicker} name="online-mode" mode=${mode}
+          onChange=${function (value) { setCfg(Object.assign({}, cfg, { gameMode: value })); }} />
+        <${MapPicker} name="online-map" value=${mapId} onChange=${setMapId} />
+        <div class="match-fieldset"><h2>Seats</h2>
+          <p class="field-note">${mode === '2v2' ? '2v2 needs four seats. Team A uses seats 1 and 4. Team B uses seats 2 and 3.' :
+            'Invite friends or add AI to fill two to four seats in the lobby.'}</p>
         </div>
-        <div class="op-panel">
-          <h3>Join a room</h3>
-          <p class="op-hint">Enter the 5-letter code a friend shared.</p>
-          <label class="op-label">Room code</label>
-          <input class="txt code-input" value=${code} maxLength=${5} placeholder="ABCDE"
+        <${MatchGoal} mode=${mode} value=${cfg.defaultTargetLaps}
+          onChange=${function (value) { setCfg(Object.assign({}, cfg, { defaultTargetLaps: value })); }} />
+        <details class="settings-disclosure"><summary>Customize advanced settings</summary>
+          <${GameSettingsPanel} cfg=${cfg} mapId=${mapId} onChange=${setCfg} advancedOnly=${true} />
+        </details>
+        <button class="btn-primary big" type="submit" disabled=${waiting}>${props.pending ? 'Creating room…' : 'Create room'}</button>
+      </form>` : html`<form class="op-panel" onSubmit=${join} aria-busy=${props.pending}>
+        <label class="field"><span class="field-label">Room code</span>
+          <input class="txt code-input" value=${code} maxlength="5" pattern="[A-Z0-9]{5}" required
+            placeholder="ABCDE" autocapitalize="characters" autocomplete="off"
             onInput=${function (e) { setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '')); }} />
-          <button class="btn-primary big op-action" disabled=${connecting || code.length < 5} onClick=${function () { props.onJoin({ name: pname, code: code }); }}>Join room</button>
-        </div>
-      </div>
-      <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
-    </div>`;
+        </label>
+        <button class="btn-primary big" type="submit" disabled=${waiting || code.length !== 5}>${props.pending ? 'Joining room…' : 'Join room'}</button>
+      </form>`}
+    </main>`;
   }
 
   function Lobby(props) {
     var room = props.room, net = props.net;
     var isHost = room.youSlot != null && room.youSlot === room.hostSlot;
+    var uploadRef = useRef(null);
+    var _uploadError = useState(''), uploadError = _uploadError[0], setUploadError = _uploadError[1];
     var mySeat = room.seats[room.youSlot];
     var _showCfg = useState(false); var showCfg = _showCfg[0], setShowCfg = _showCfg[1];
     // Host owns the shared game config locally and pushes changes to the server; it is not
     // reset from broadcasts (the host is the source of truth for settings).
     var _cfg = useState(function () { return Object.assign(cfgDefaults(), room.config || {}, { defaultTargetLaps: room.targetLaps }); });
     var cfg = _cfg[0], setCfg = _cfg[1];
-    function pushCfg(next) { setCfg(next); net.lobbyConfig({ config: Object.assign({}, next, { targetLaps: next.defaultTargetLaps }) }); }
+    useEffect(function () {
+      if (isHost && props.conn === 'online') setCfg(Object.assign(cfgDefaults(), room.config, { defaultTargetLaps: room.targetLaps }));
+    }, [isHost, props.conn]);
+    function pushCfg(next) { if (props.conn !== 'online') return; setCfg(next); net.lobbyConfig({ config: Object.assign({}, next, { targetLaps: next.defaultTargetLaps }) }); }
     var _cp = useState(loadConfirmPref()); var confirmActions = _cp[0], setConfirmActions = _cp[1];
     function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
     // config presets (§9) — host only, saved to the signed-in account
     var authed = !!(loadAuth() && loadAuth().user);
     var _presets = useState(null); var presets = _presets[0], setPresets = _presets[1];
-    function refreshPresets() { api('GET', '/presets').then(function (r) { setPresets(r.status === 200 ? r.json.presets : []); }); }
+    function refreshPresets() { api('GET', '/presets').then(function (r) { if (r.status === 200) setPresets(r.json.presets); }).catch(function () { setPresets([]); }); }
     // custom maps the host can pick (own + public) — §15.1
     var _maps = useState({ mine: [], public: [] }); var customMaps = _maps[0], setCustomMaps = _maps[1];
-    useEffect(function () { if (isHost && authed) { refreshPresets(); api('GET', '/maps').then(function (r) { if (r.status === 200) setCustomMaps({ mine: r.json.mine, public: r.json.public }); }); } }, []);
+    useEffect(function () { if (isHost && authed) { refreshPresets(); api('GET', '/maps').then(function (r) { if (r.status === 200) setCustomMaps({ mine: r.json.mine, public: r.json.public }); }).catch(function () {}); } }, [isHost, authed]);
     // Host uploads a map .json file to use just for this room (validated server-side) — §15.1.
     function onUploadMap(e) {
       var f = e.target.files && e.target.files[0]; e.target.value = '';
       if (!f) return;
-      var r = new FileReader();
-      r.onload = function () { try { net.lobbyConfig({ mapJson: JSON.parse(String(r.result)) }); } catch (err) { window.alert('That file is not valid JSON.'); } };
-      r.readAsText(f);
+      setUploadError('');
+      f.text().then(function (text) {
+        var json = JSON.parse(text), validation = window.GGMaps.validateMap(json);
+        if (!validation.ok) { setUploadError(validation.error); return; }
+        net.lobbyConfig({ mapJson: json });
+      }).catch(function () { setUploadError('Could not read a valid map JSON file.'); });
     }
     var uploaded = room.mapId && room.mapId.indexOf('upload:') === 0;
     function savePreset() {
@@ -1784,42 +2486,79 @@
     var viewCfg = isHost ? cfg : roomCfg;
     var aiTakeover = room.aiTakeover !== false;
     var allowSpectators = room.allowSpectators !== false;
-    var active = room.seats.filter(function (s) { return s.kind === 'human' || s.kind === 'ai'; });
-    var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
-    var lobbyMode = (viewCfg && viewCfg.gameMode) || 'race';
-    var teamsOk = lobbyMode !== '2v2' || active.length === 4;
-    var canStart = isHost && active.length >= 2 && humansReady && teamsOk;
-    return html`<div class="setup lobby">
-      <h1 class="title">🌱 Lobby</h1>
-      <div class="room-code">Room code <${CopyCode} code=${room.code} /> <span class="rc-hint">— share it with friends</span></div>
-      ${props.conn === 'offline' ? html`<div class="note warn">⚠️ Disconnected — reconnecting…</div>` : null}
-      ${props.error ? html`<div class="note warn">${props.error}</div>` : null}
-      <div class="lobby-seats">
-        ${room.seats.map(function (s) {
-          var you = s.slot === room.youSlot;
-          var host = s.slot === room.hostSlot;
-          var teamTag = lobbyMode === '2v2' ? ((s.slot === 0 || s.slot === 3) ? 'A' : 'B') : null;
-          return html`<div key=${s.slot} class=${'lobby-seat kind-' + s.kind + (you ? ' you' : '') + (s.kind === 'human' && s.ready ? ' ready' : '') + (teamTag ? ' team-' + teamTag.toLowerCase() : '')} style=${{ '--pc': s.color }}>
-            ${teamTag ? html`<span class=${'team-tag t-' + teamTag.toLowerCase()} title=${'Team ' + teamTag}>${teamTag}</span>` : null}
-            <span class="ls-av" style=${{ background: s.kind === 'open' ? '#3a4a3f' : s.color }}>${s.kind === 'open' ? '＋' : avatarInner(s.avatar)}</span>
-            <span class="ls-name">${s.kind === 'open' ? html`<em>Open seat</em>` : s.name}${you ? ' (you)' : ''}${host && s.kind !== 'open' ? html`<span class="ls-host" title="Host">👑</span>` : ''}</span>
-            <span class=${'ls-tag' + (s.kind === 'human' ? (s.ready ? ' ok' : ' wait') : '')}>${s.kind === 'ai' ? '🤖 ' + (s.aiLevel === 'hard' ? 'Hard AI' : 'Easy AI') : s.kind === 'human' ? (s.ready ? '✓ Ready' : 'Not ready') : ''}</span>
-            ${isHost && s.kind !== 'open' ? html`<span class="ls-reorder">
-              <button class="btn-ghost small icon" title="Move up (earlier turn)" disabled=${s.slot === 0} onClick=${s.slot === 0 ? null : function () { net.reorder({ fromSlot: s.slot, toSlot: s.slot - 1 }); }}>▲</button>
-              <button class="btn-ghost small icon" title="Move down (later turn)" disabled=${s.slot === room.seats.length - 1} onClick=${s.slot === room.seats.length - 1 ? null : function () { net.reorder({ fromSlot: s.slot, toSlot: s.slot + 1 }); }}>▼</button>
-            </span>` : null}
-            ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'hard' } }); }}>+ Hard AI</button>` : null}
-            ${isHost && s.kind === 'open' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'ai', slot: { aiLevel: 'easy' } }); }}>+ Easy AI</button>` : null}
-            ${isHost && s.kind === 'ai' ? html`<button class="btn-ghost small" onClick=${function () { net.lobbySet({ targetSlot: s.slot, seatKind: 'open' }); }}>Remove</button>` : null}
-            ${isHost && s.kind === 'human' && s.slot !== room.youSlot ? html`<button class="btn-ghost small danger" title=${'Remove ' + s.name} onClick=${function () { if (window.confirm('Remove ' + s.name + ' from the room?')) net.kick({ targetSlot: s.slot }); }}>Kick</button>` : null}
-          </div>`;
-        })}
-      </div>
+    var active = room.seats.filter(function (seat) { return seat.kind !== 'open'; });
+    var notReady = active.filter(function (seat) { return seat.kind === 'human' && (!seat.ready || !seat.connected); });
+    var lobbyMode = roomCfg.gameMode || 'race';
+    var levels = room.aiLevels || ['easy', 'hard'];
+    var connected = props.conn === 'online', canEdit = isHost && connected;
+    var requirements = [];
+    if (!connected) requirements.push('Wait for the room to reconnect.');
+    if (lobbyMode === '2v2' && active.length !== 4) requirements.push('2v2 needs four occupied seats.');
+    else if (active.length < 2) requirements.push('Fill at least two seats.');
+    if (notReady.length) requirements.push('Waiting for Ready from ' + notReady.map(function (seat) { return seat.name; }).join(', ') + '.');
+    var canStart = canEdit && !requirements.length;
+    return html`<main class="setup lobby">
+      <header class="lobby-header">
+        <h1 class="title" tabIndex="-1">Room lobby</h1>
+        <div class="room-code"><span>Room code</span><${CopyCode} code=${room.code} /></div>
+      </header>
+      ${!connected ? html`<p class="note warn" role="status">Reconnecting to the room…</p>` : null}
+      ${props.error ? html`<p class="note error" role="alert">${props.error}</p>` : null}
+      <section class="match-fieldset">
+        <h2>Seats</h2>
+        <div class="lobby-seats">
+          ${room.seats.map(function (seat) {
+            var you = seat.slot === room.youSlot, host = seat.slot === room.hostSlot;
+            var human = seat.kind === 'human', bot = seat.kind === 'ai', open = seat.kind === 'open';
+            var team = lobbyMode === '2v2' ? (seat.slot === 0 || seat.slot === 3 ? 'A' : 'B') : null;
+            var label = 'Seat ' + (seat.slot + 1);
+            var slotName = open ? 'Open seat' : seat.name;
+            return html`<div key=${seat.slot} class="lobby-seat" style=${{ '--pc': open ? 'var(--line)' : seatInk(seat) }}>
+              ${open ? null : html`<span class="ls-av" style=${{ background: seatInk(seat) }}>${avatarInner(seat.avatar)}</span>`}
+              <div class="ls-identity">
+                <strong class="ls-name">${slotName}${you ? ' (you)' : ''}</strong>
+                <span class="ls-details">${label}${host ? ' · Host' : ''}${team ? ' · Team ' + team : ''}
+                  ${human ? ' · ' + (seat.connected ? 'Connected' : 'Disconnected') : ''}
+                  ${bot ? ' · ' + difficultyName(seat.aiLevel) + ' AI' : ''}</span>
+              </div>
+              ${human ? html`<span class=${'ls-tag' + (seat.ready ? ' ok' : ' wait')}>${seat.ready ? 'Ready' : 'Not ready'}</span>` : null}
+              ${isHost ? html`<div class="seat-controls">
+                ${open || bot ? html`<label class="field seat-level">
+                  <span class="sr-only">${label} controller</span>
+                  <select class="txt" disabled=${!canEdit} value=${open ? 'open' : seat.aiLevel}
+                    onChange=${function (e) {
+                      var id = e.target.value;
+                      var update = { targetSlot: seat.slot, seatKind: id === 'open' ? 'open' : 'ai', aiLevelVersion: D.AI_LEVEL_VERSION, clientAiLevelVersion: D.AI_LEVEL_VERSION };
+                      if (id !== 'open') update.slot = { aiLevel: id };
+                      net.lobbySet(update);
+                    }}>
+                    <option value="open">Open seat</option>
+                    ${bot && !levels.includes(seat.aiLevel) ? html`<option value=${seat.aiLevel} disabled>${difficultyName(seat.aiLevel)} AI · unavailable</option>` : null}
+                    ${levels.map(function (id) { return html`<option key=${id} value=${id}>${difficultyName(id)} AI</option>`; })}
+                  </select>
+                </label>` : null}
+                ${!open ? html`<div class="ls-reorder">
+                  <button class="btn-ghost small icon" type="button" aria-label=${'Move ' + label.toLowerCase() + ' up'}
+                    disabled=${!canEdit || seat.slot === 0}
+                    onClick=${function () { net.reorder({ fromSlot: seat.slot, toSlot: seat.slot - 1 }); }}>↑</button>
+                  <button class="btn-ghost small icon" type="button" aria-label=${'Move ' + label.toLowerCase() + ' down'}
+                    disabled=${!canEdit || seat.slot === room.seats.length - 1}
+                    onClick=${function () { net.reorder({ fromSlot: seat.slot, toSlot: seat.slot + 1 }); }}>↓</button>
+                </div>` : null}
+                ${human && !you ? html`<button class="btn-ghost small danger" disabled=${!canEdit}
+                  aria-label=${'Remove ' + seat.name} onClick=${function () {
+                    if (window.confirm('Remove ' + seat.name + ' from the room?')) net.kick({ targetSlot: seat.slot });
+                  }}>Kick</button>` : null}
+              </div>` : null}
+            </div>`;
+          })}
+        </div>
+      </section>
       <div class="lobby-config op-panel">
-        <label class="op-label">Map</label>
+        <label class="op-label" htmlFor="room-map">Map</label>
         ${isHost
           ? html`<div class="map-pick-row">
-            <select class="txt" value=${room.mapId} onChange=${function (e) { net.lobbyConfig({ mapId: e.target.value }); }}>
+            <select id="room-map" class="txt" disabled=${!canEdit} value=${room.mapId} onChange=${function (e) { net.lobbyConfig({ mapId: e.target.value }); }}>
               ${uploaded ? html`<option value=${room.mapId}>${room.mapName} (uploaded)</option>` : null}
               <optgroup label="Built-in">
                 ${D.MAP_LIST.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}</option>`; })}
@@ -1827,7 +2566,9 @@
               ${customMaps.mine.length ? html`<optgroup label="My maps">${customMaps.mine.map(function (m) { return html`<option key=${m.id} value=${'custom:' + m.id}>${m.name}${m.isPublic ? ' 🌍' : ''}</option>`; })}</optgroup>` : null}
               ${customMaps.public.length ? html`<optgroup label="Community">${customMaps.public.map(function (m) { return html`<option key=${m.id} value=${'custom:' + m.id}>${m.name}${m.ownerName ? ' · ' + m.ownerName : ''}</option>`; })}</optgroup>` : null}
             </select>
-            <label class="btn-ghost small map-upload" title="Upload a map .json file for this room"><input type="file" accept=".json,application/json" onChange=${onUploadMap} />⬆ Upload map file</label>
+            <input type="file" hidden accept=".json,application/json" ref=${uploadRef} onChange=${onUploadMap} />
+            <button class="btn-ghost small" disabled=${!canEdit} onClick=${function () { uploadRef.current.click(); }}>Upload map file</button>
+            ${uploadError ? html`<p class="note error" role="alert">${uploadError}</p>` : null}
           </div>`
           : html`<div class="txt ro-field">${room.mapName || (D.MAPS[room.mapId] || {}).name || room.mapId}</div>`}
         <div class="cfg-header">
@@ -1835,7 +2576,7 @@
           <button class="btn-ghost small" onClick=${function () { setShowCfg(!showCfg); }}>${showCfg ? 'Hide ▲' : (isHost ? 'Customize ▼' : 'View ▼')}</button>
         </div>
         ${showCfg
-          ? html`<${GameSettingsPanel} cfg=${viewCfg} mapId=${room.mapId} readOnly=${!isHost} onChange=${isHost ? pushCfg : function () {}} />`
+          ? html`<${GameSettingsPanel} cfg=${viewCfg} mapId=${room.mapId} readOnly=${!canEdit} onChange=${isHost ? pushCfg : function () {}} />`
           : html`<div class="note small">${cfgSummary(viewCfg)}.${isHost ? ' Click Customize to change.' : ''}</div>`}
         ${isHost && authed ? html`<div class="preset-row">
           <select class="txt" value="" onChange=${function (e) { if (e.target.value) loadPreset(e.target.value); }}>
@@ -1845,12 +2586,12 @@
           <button class="btn-ghost small" onClick=${savePreset}>💾 Save preset</button>
         </div>` : null}
         <label class="cfg-toggle ai-takeover">
-          <input type="checkbox" checked=${aiTakeover} disabled=${!isHost}
+          <input type="checkbox" checked=${aiTakeover} disabled=${!canEdit}
             onChange=${isHost ? function (e) { net.lobbyConfig({ aiTakeover: e.target.checked }); } : null} />
           <span>If a player disconnects, let the AI take over their turns${aiTakeover ? '' : ' (otherwise the game waits for them)'}</span>
         </label>
         <label class="cfg-toggle allow-spectators">
-          <input type="checkbox" checked=${allowSpectators} disabled=${!isHost}
+          <input type="checkbox" checked=${allowSpectators} disabled=${!canEdit}
             onChange=${isHost ? function (e) { net.lobbyConfig({ allowSpectators: e.target.checked }); } : null} />
           <span>Let anyone with the room code watch the game${allowSpectators ? '' : ' (spectators are turned off)'}</span>
         </label>
@@ -1860,12 +2601,14 @@
         <span>Ask to confirm my actions (this device only)</span>
       </label>
       <div class="lobby-actions">
-        ${mySeat && mySeat.kind === 'human' ? html`<button class=${'btn-primary' + (mySeat.ready ? ' ready-on' : '')} onClick=${function () { net.lobbySet({ slot: { ready: !mySeat.ready } }); }}>${mySeat.ready ? '✅ Ready' : 'Ready up'}</button>` : null}
+        ${mySeat && mySeat.kind === 'human' ? html`<button class=${isHost ? 'btn-ghost' : 'btn-primary'} aria-pressed=${mySeat.ready} disabled=${!connected} onClick=${function () { net.lobbySet({ slot: { ready: !mySeat.ready } }); }}>${mySeat.ready ? '✅ Ready' : 'Ready up'}</button>` : null}
         ${isHost ? html`<button class="btn-primary big" disabled=${!canStart} onClick=${function () { net.start(); }}>Start game</button>` : html`<span class="note small">Waiting for the host to start…</span>`}
-        ${isHost && lobbyMode === '2v2' && !teamsOk ? html`<span class="note small">🅰🅱 2v2 needs exactly 4 players (Team A = seats 1 & 4, Team B = seats 2 & 3).</span>` : null}
+        ${requirements.length ? html`<ul class="start-requirements" aria-label="Before starting">${requirements.map(function (reason) {
+          return html`<li key=${reason}>${reason}</li>`;
+        })}</ul>` : null}
         <button class="btn-ghost small" onClick=${props.onLeave}>Leave</button>
       </div>
-    </div>`;
+    </main>`;
   }
 
   function OnlineGame(props) {
@@ -1874,28 +2617,37 @@
     var _room = useState(null); var room = _room[0], setRoom = _room[1];
     var _game = useState(null); var game = _game[0], setGame = _game[1];
     var _err = useState(null); var err = _err[0], setErr = _err[1];
+    var _pending = useState(false), pending = _pending[0], setPending = _pending[1];
+    var request = useRef(false);
+    function finishRequest() { request.current = false; setPending(false); }
 
     useEffect(function () {
       var net = new window.GGNet();
       netRef.current = net;
       var leaving = false, retry = null;
-      function tryConnect() { net.connect().catch(function () { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 1500); }); }
+      function retryConnection() {
+        if (leaving || retry !== null) return;
+        setConn('offline');
+        retry = setTimeout(function () { retry = null; tryConnect(); }, 1200);
+      }
+      function tryConnect() { net.connect().catch(retryConnection); }
       var off = net.on(function (msg) {
         if (msg.t === '_open') {
-          setConn('online');
           var acc = loadAuth();                          // re-authenticate the socket if signed in
           if (acc && acc.accessToken) net.send({ t: 'auth', token: acc.accessToken });
           var s = loadSession();                         // refresh / reconnect -> resume the seat
+          setConn(s && s.code && s.token ? 'syncing' : 'online');
           if (s && s.code && s.token) net.joinRoom({ code: s.code, resumeToken: s.token });
           return;
         }
-        if (msg.t === '_closed') { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 900); return; }
-        if (msg.t === 'room') { setRoom(msg); setErr(null); if (msg.youToken) saveSession({ code: msg.code, token: msg.youToken }); return; }
-        if (msg.t === 'state' || msg.t === 'step') { setGame(msg.game); return; }
+        if (msg.t === '_closed') { finishRequest(); retryConnection(); return; }
+        if (msg.t === 'room') { finishRequest(); setRoom(msg); setErr(null); if (msg.status === 'lobby') setConn('online'); if (msg.youToken) saveSession({ code: msg.code, token: msg.youToken }); return; }
+        if (msg.t === 'state' || msg.t === 'step') { setGame(function (previous) { return roomGame(previous, msg.game, msg.seq); }); setConn('online'); return; }
         if (msg.t === 'ended') { return; }              // winner is already in the game state
         if (msg.t === 'error') {
+          finishRequest();
           setErr(msg.code === 'kicked' ? 'The host removed you from the room.' : (msg.msg || msg.code));
-          if (msg.code === 'cannot_resume' || msg.code === 'no_such_room' || msg.code === 'kicked') { clearSession(); setRoom(null); setGame(null); }
+          if (msg.code === 'cannot_resume' || msg.code === 'no_such_room' || msg.code === 'kicked') { clearSession(); setRoom(null); setGame(null); setConn('online'); }
           return;
         }
       });
@@ -1903,290 +2655,399 @@
       return function () { leaving = true; if (retry) clearTimeout(retry); off(); net.close(); };
     }, []);
 
-    function onCreate(opts) { setErr(null); netRef.current.createRoom(opts); }
-    function onJoin(opts) { setErr(null); netRef.current.joinRoom(opts); }
+    function startRequest(method, opts) {
+      if (request.current || conn !== 'online') return;
+      request.current = true;
+      setPending(true);
+      setErr(null);
+      netRef.current[method](opts);
+    }
+    function onCreate(opts) { startRequest('createRoom', opts); }
+    function onJoin(opts) { startRequest('joinRoom', opts); }
     function leaveToMenu() { clearSession(); if (netRef.current) { netRef.current.leave(); netRef.current.close(); } props.onQuit(); }
 
     // playing (or ended): hand the authoritative game to the shared Game view
     if (room && room.status !== 'lobby' && game) {
       var mySeat = room.seats[room.youSlot];
       var youPlayerId = mySeat ? mySeat.playerId : null;
-      return html`<${Game} net=${netRef.current} game=${hydrateAvatars(game, room)} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
+      return html`<${Game} net=${netRef.current} connection=${conn} room=${room} game=${hydrateAvatars(game, room)} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
     }
     if (room && room.status === 'lobby') {
       return html`<${Lobby} room=${room} net=${netRef.current} conn=${conn} error=${err} onLeave=${leaveToMenu} />`;
     }
-    return html`<${OnlineSetup} conn=${conn} error=${err} onCreate=${onCreate} onJoin=${onJoin} onBack=${props.onQuit} />`;
+    return html`<${OnlineSetup} conn=${conn} pending=${pending} error=${err} onCreate=${onCreate} onJoin=${onJoin} onBack=${props.onQuit} />`;
   }
 
   // ===================================================================
   //  MAP MAKER (§15.1) — draw a board, validate it live, save/load/share, test-play locally.
   // ===================================================================
-  var MM_X0 = -3, MM_X1 = 23, MM_Y0 = -3, MM_Y1 = 23;   // editable grid range (cells)
+  var EDITOR_SIZE = 27;
+  var EDITOR_TOOLS = [
+    ['path', 'Draw road', 'Add points in the same row or column. The road follows the order you draw.'],
+    ['start', 'Start', 'Choose the cell where each lap begins.'],
+    ['checkpoint', 'Checkpoint', 'Choose a road cell to add or remove a checkpoint.'],
+    ['erase', 'Erase', 'Remove a start, checkpoint or point in the current road.']
+  ];
   function keyXY(x, y) { return x + ',' + y; }
   function slugId() { return 'draft-' + Math.random().toString(36).slice(2, 8); }
-  // Build the grid cells as a SINGLE flat, row-major array (never nested arrays): React reorders
-  // DOM nodes across keyless nested arrays, which shears the CSS-grid auto-flow. One flat list
-  // with globally-unique keys keeps DOM order == visual order.
-  function gridCells(rows, cols, render) {
-    var out = [];
-    for (var yi = 0; yi < rows.length; yi++) for (var xi = 0; xi < cols.length; xi++) out.push(render(cols[xi], rows[yi]));
-    return out;
-  }
+  function emptyRoad() { return { waypoints: [], closed: false }; }
+  function grids(origin) { return Array.from({ length: EDITOR_SIZE }, function (_, i) { return origin + i; }); }
 
   function MapMaker(props) {
-    var _paths = useState(function () { return [{ waypoints: [], closed: false }]; });
-    var paths = _paths[0], setPaths = _paths[1];
-    var _active = useState(0); var active = _active[0], setActive = _active[1];
-    var _start = useState(null); var start = _start[0], setStart = _start[1];
-    var _cps = useState([]); var cps = _cps[0], setCps = _cps[1];
-    var _name = useState('My Garden'); var name = _name[0], setName = _name[1];
-    var _blurb = useState(''); var blurb = _blurb[0], setBlurb = _blurb[1];
-    var _reqCp = useState(true); var reqCp = _reqCp[0], setReqCp = _reqCp[1];
-    var _mode = useState('path'); var mode = _mode[0], setMode = _mode[1];
-    var _editId = useState(null); var editId = _editId[0], setEditId = _editId[1];
-    var _pub = useState(false); var isPublic = _pub[0], setIsPublic = _pub[1];
-    var _mine = useState([]); var mine = _mine[0], setMine = _mine[1];
-    var _pubList = useState([]); var pubList = _pubList[0], setPubList = _pubList[1];
-    var _msg = useState(null); var msg = _msg[0], setMsg = _msg[1];
-    var _showJson = useState(false); var showJson = _showJson[0], setShowJson = _showJson[1];
-    var _help = useState(true); var help = _help[0], setHelp = _help[1];
+    var _paths = useState([emptyRoad()]), paths = _paths[0], setPaths = _paths[1];
+    var _active = useState(0), active = _active[0], setActive = _active[1];
+    var _start = useState(null), start = _start[0], setStart = _start[1];
+    var _cps = useState([]), cps = _cps[0], setCps = _cps[1];
+    var _name = useState('My Garden'), name = _name[0], setName = _name[1];
+    var _blurb = useState(''), blurb = _blurb[0], setBlurb = _blurb[1];
+    var _require = useState(true), requireCheckpoints = _require[0], setRequire = _require[1];
+    var _mode = useState('path'), mode = _mode[0], setMode = _mode[1];
+    var _id = useState(null), editId = _id[0], setEditId = _id[1];
+    var draftId = useRef(slugId());
+    var _public = useState(false), isPublic = _public[0], setPublic = _public[1];
+    var _records = useState(null), records = _records[0], setRecords = _records[1];
+    var _listError = useState(''), listError = _listError[0], setListError = _listError[1];
+    var _feedback = useState(null), feedback = _feedback[0], setFeedback = _feedback[1];
+    var _json = useState(null), draftJson = _json[0], setDraftJson = _json[1];
+    var _cell = useState([0, 0]), cursor = _cell[0], setCursor = _cell[1];
+    var _origin = useState([-3, -3]), origin = _origin[0], setOrigin = _origin[1];
+    var _jump = useState(['0', '0']), jump = _jump[0], setJump = _jump[1];
+    var _saving = useState(false), saving = _saving[0], setSaving = _saving[1];
+    var board = useRef(null), wanted = useRef(null), upload = useRef(null), busy = useRef(false);
+    var road = paths[active];
 
-    function refresh() { api('GET', '/maps').then(function (r) { if (r.status === 200) { setMine(r.json.mine); setPubList(r.json.public); } }); }
-    useEffect(function () { refresh(); }, []);
+    function refresh() {
+      setListError('');
+      api('GET', '/maps').then(function (response) {
+        if (response.status !== 200) throw new Error();
+        setRecords(response.json);
+      }).catch(function () { setListError('Could not load saved maps.'); });
+    }
+    useEffect(refresh, []);
 
-    // Build the map JSON from the editor state; validate with the SAME builder the engine uses.
-    var okPaths = paths.filter(function (p) { return p.waypoints.length >= 2; });
-    var json = { id: editId || slugId(), name: name || 'Untitled', blurb: blurb, requireCheckpoints: reqCp, start: start, checkpoints: cps, paths: okPaths };
-    var built = null, error = null;
-    if (!start) error = 'Click “Start” then a cell to place the start tile.';
-    else if (okPaths.length < 1) error = 'Draw at least one path (a path needs 2+ points).';
-    else { try { built = window.GGMaps.buildMap(json); } catch (e) { error = String((e && e.message) || e); } }
-    if (built) {
-      var st = built.tiles.filter(function (t) { return t.id === built.start; })[0];
-      if (!st || !st.out.length) { error = 'The start tile has no outgoing road — make the track a loop.'; built = null; }
+    var json = React.useMemo(function () {
+      return { id: editId || draftId.current, name: name.trim(), blurb: blurb, requireCheckpoints: requireCheckpoints,
+        start: start, checkpoints: cps, paths: paths.filter(function (path) { return path.waypoints.length; }) };
+    }, [editId, name, blurb, requireCheckpoints, start, cps, paths]);
+
+    var validation = React.useMemo(function () {
+      if (!start) return { ok: false, error: 'Choose Start and place it on the grid.' };
+      if (!json.paths.length) return { ok: false, error: 'Draw a road with at least two points.' };
+      return window.GGMaps.validateMap(json);
+    }, [json, start]);
+    var built = validation.built;
+    var shape = React.useMemo(function () {
+      var c = new Set(cps.map(function (point) { return keyXY(point[0], point[1]); })), routes = {}, points = {};
+      var plots = new Set(built ? built.plots.map(function (plot) { return keyXY(plot.x, plot.y); }) : []);
+      road.waypoints.forEach(function (point, i) { points[keyXY(point[0], point[1])] = i + 1; });
+      paths.forEach(function (path) {
+        if (path.waypoints.length < 2) return;
+        try {
+          var cells = window.GGMaps.expandWaypoints(path.waypoints, path.closed);
+          cells.forEach(function (point, i) {
+            var key = keyXY(point[0], point[1]), next = cells[i + 1] || (path.closed ? cells[0] : null);
+            if (!routes[key]) routes[key] = new Set();
+            if (next && next[0] !== point[0]) routes[key].add(next[0] > point[0] ? '→' : '←');
+            else if (next && next[1] !== point[1]) routes[key].add(next[1] > point[1] ? '↓' : '↑');
+          });
+        } catch (error) { /* The validation message is shown next to the editor actions. */ }
+      });
+      return { checkpoints: c, routes: routes, points: points, plots: plots };
+    }, [built, paths, road, cps]);
+
+    function flash(text, error) { setFeedback({ text: text, error: !!error }); }
+    function changeRoad(update) {
+      setPaths(function (all) { return all.map(function (path, i) { return i === active ? update(path) : path; }); });
+    }
+    function moveCursor(x, y, center) {
+      wanted.current = keyXY(x, y);
+      setCursor([x, y]);
+      setOrigin(function (old) {
+        function limit(value, offset) {
+          if (center) return value - Math.floor(EDITOR_SIZE / 2);
+          if (value < offset) return value;
+          return Math.max(offset, value - EDITOR_SIZE + 1);
+        }
+        return [limit(x, old[0]), limit(y, old[1])];
+      });
+    }
+    React.useLayoutEffect(function () {
+      if (wanted.current == null) return;
+      var cell = board.current.querySelector('[data-cell="' + wanted.current + '"]');
+      wanted.current = null;
+      if (!cell) return;
+      cell.focus({ preventScroll: true });
+      var cellRect = cell.getBoundingClientRect(), boardRect = board.current.getBoundingClientRect();
+      if (cellRect.x < boardRect.x || cellRect.right > boardRect.right) board.current.scrollLeft += cellRect.x - boardRect.x - boardRect.width / 2;
+      if (cellRect.y < boardRect.y || cellRect.bottom > boardRect.bottom) board.current.scrollTop += cellRect.y - boardRect.y - boardRect.height / 2;
+    }, [cursor, origin]);
+
+    function onGridKey(e) {
+      var speed = e.shiftKey ? 5 : 1;
+      var delta = { ArrowUp: [0, -speed], ArrowDown: [0, speed], ArrowLeft: [-speed, 0], ArrowRight: [speed, 0] }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      moveCursor(cursor[0] + delta[0], cursor[1] + delta[1]);
     }
 
-    // road + plot overlays for the grid
-    var roadSet = {};
-    paths.forEach(function (p) { if (p.waypoints.length >= 2) { try { window.GGMaps.expandWaypoints(p.waypoints, p.closed).forEach(function (c) { roadSet[keyXY(c[0], c[1])] = true; }); } catch (e) {} } });
-    var plotSet = {};
-    if (built) built.plots.forEach(function (pl) { plotSet[keyXY(pl.x, pl.y)] = true; });
-    var cpSet = {}; cps.forEach(function (c) { cpSet[keyXY(c[0], c[1])] = true; });
-    var wpNum = {};   // waypoint order labels for the ACTIVE path
-    (paths[active] ? paths[active].waypoints : []).forEach(function (w, i) { wpNum[keyXY(w[0], w[1])] = i + 1; });
-    // one-way direction arrows: for each road cell, which way the token leaves it (§15.1 UX)
-    var arrow = {};
-    function dirArrow(a, c) { if (c[0] > a[0]) return '→'; if (c[0] < a[0]) return '←'; if (c[1] > a[1]) return '↓'; if (c[1] < a[1]) return '↑'; return ''; }
-    paths.forEach(function (p) {
-      if (p.waypoints.length < 2) return;
-      try {
-        var cells = window.GGMaps.expandWaypoints(p.waypoints, p.closed);
-        for (var i = 0; i < cells.length - 1; i++) arrow[keyXY(cells[i][0], cells[i][1])] = dirArrow(cells[i], cells[i + 1]);
-        if (p.closed && cells.length > 1) arrow[keyXY(cells[cells.length - 1][0], cells[cells.length - 1][1])] = dirArrow(cells[cells.length - 1], cells[0]);
-      } catch (e) {}
-    });
-    var MODE_HINT = { path: 'Click cells to lay a straight one-way road; click a corner to turn.',
-      start: 'Click a road cell to set the 🏁 start (where everyone begins a lap).',
-      checkpoint: 'Click road cells to place ⛳ checkpoints (toggle to remove).',
-      erase: 'Click a road point, start, or checkpoint to remove it.' };
-
-    function setActivePath(fn) { setPaths(paths.map(function (p, i) { return i === active ? fn(p) : p; })); }
     function onCell(x, y) {
+      if (busy.current) return;
+      setFeedback(null);
+      var key = keyXY(x, y);
       if (mode === 'start') { setStart([x, y]); return; }
       if (mode === 'checkpoint') {
-        setCps(cpSet[keyXY(x, y)] ? cps.filter(function (c) { return !(c[0] === x && c[1] === y); }) : cps.concat([[x, y]]));
+        setCps(shape.checkpoints.has(key) ? cps.filter(function (point) { return keyXY(point[0], point[1]) !== key; }) : cps.concat([[x, y]]));
         return;
       }
       if (mode === 'erase') {
-        if (start && start[0] === x && start[1] === y) { setStart(null); return; }
-        if (cpSet[keyXY(x, y)]) { setCps(cps.filter(function (c) { return !(c[0] === x && c[1] === y); })); return; }
-        setActivePath(function (p) { return { waypoints: p.waypoints.filter(function (w) { return !(w[0] === x && w[1] === y); }), closed: p.closed }; });
+        if (start && keyXY(start[0], start[1]) === key) setStart(null);
+        else if (shape.checkpoints.has(key)) setCps(cps.filter(function (point) { return keyXY(point[0], point[1]) !== key; }));
+        else changeRoad(function (path) { return Object.assign({}, path, {
+          waypoints: path.waypoints.filter(function (point) { return keyXY(point[0], point[1]) !== key; })
+        }); });
         return;
       }
-      // path mode: append a waypoint (must stay axis-aligned with the previous point)
-      var cur = paths[active] || { waypoints: [], closed: false };
-      var last = cur.waypoints[cur.waypoints.length - 1];
-      if (last && last[0] === x && last[1] === y) return;                 // ignore repeat
-      if (last && last[0] !== x && last[1] !== y) { setMsg('Points must share a row or column (roads are straight).'); setTimeout(function () { setMsg(null); }, 2200); return; }
-      setActivePath(function (p) { return { waypoints: p.waypoints.concat([[x, y]]), closed: p.closed }; });
+      var last = road.waypoints[road.waypoints.length - 1];
+      if (last && last[0] === x && last[1] === y) return;
+      if (last && last[0] !== x && last[1] !== y) { flash('The new point must share a row or column with the last point.', true); return; }
+      changeRoad(function (path) { return Object.assign({}, path, { waypoints: path.waypoints.concat([[x, y]]) }); });
+    }
+    function newRoad() {
+      if (busy.current) return;
+      setActive(paths.length);
+      setPaths(paths.concat([emptyRoad()]));
+      setMode('path');
+    }
+    function removeRoad() {
+      if (busy.current) return;
+      var kept = paths.filter(function (_, i) { return i !== active; });
+      setPaths(kept.length ? kept : [emptyRoad()]);
+      setActive(Math.max(0, active - 1));
     }
 
-    function newPath() { var np = paths.concat([{ waypoints: [], closed: false }]); setPaths(np); setActive(np.length - 1); setMode('path'); }
-    function undoPoint() { setActivePath(function (p) { return { waypoints: p.waypoints.slice(0, -1), closed: p.closed }; }); }
-    function delActivePath() { if (paths.length <= 1) { setPaths([{ waypoints: [], closed: false }]); setActive(0); return; } var np = paths.filter(function (_, i) { return i !== active; }); setPaths(np); setActive(Math.max(0, active - 1)); }
-    function toggleClosed() { setActivePath(function (p) { return { waypoints: p.waypoints, closed: !p.closed }; }); }
-
-    function loadRecord(rec, owned) {
-      var j = rec.json || {};
-      setPaths((j.paths && j.paths.length ? j.paths.map(function (p) { return { waypoints: (p.waypoints || []).map(function (w) { return [w[0], w[1]]; }), closed: !!p.closed }; }) : [{ waypoints: [], closed: false }]));
+    function applyMap(record, owned, source) {
+      if (busy.current) return;
+      var map = record.json, imported = source === 'import';
+      function cell(value) {
+        if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isSafeInteger)) {
+          throw new Error('Map coordinates must be integer [x, y] cells.');
+        }
+        return [value[0], value[1]];
+      }
+      if (!map || typeof map !== 'object' || Array.isArray(map) || (map.paths != null && !Array.isArray(map.paths))) {
+        throw new Error('Choose a map JSON object with a paths array.');
+      }
+      var nextStart = map.start == null ? null : cell(map.start);
+      var checkpoints = (map.checkpoints || []).map(cell);
+      var mapped = (map.paths || []).map(function (path) {
+        return { closed: !!path.closed, waypoints: (path.waypoints || []).map(cell) };
+      });
+      var mapName = record.name || map.name || 'Imported garden';
+      setPaths(mapped.length ? mapped : [emptyRoad()]);
       setActive(0);
-      setStart(j.start ? [j.start[0], j.start[1]] : null);
-      setCps((j.checkpoints || []).map(function (c) { return [c[0], c[1]]; }));
-      setName(owned ? rec.name : rec.name + ' (copy)');
-      setBlurb(j.blurb || '');
-      setReqCp(j.requireCheckpoints !== false);
-      setEditId(owned ? rec.id : null);          // editing someone else's public map saves a new copy
-      setIsPublic(owned ? !!rec.isPublic : false);
-      setMsg('Loaded “' + rec.name + '”.'); setTimeout(function () { setMsg(null); }, 2000);
+      setStart(nextStart);
+      setCps(checkpoints);
+      setName((owned || imported ? String(mapName) : mapName + ' (copy)').slice(0, 60));
+      setBlurb(typeof map.blurb === 'string' ? map.blurb.slice(0, 120) : '');
+      setRequire(map.requireCheckpoints !== false);
+      setEditId(owned ? record.id : null);
+      setPublic(owned && !!record.isPublic);
+      setDestination(nextStart || (mapped[0] && mapped[0].waypoints[0]) || [0, 0]);
+      setMode('path');
+      flash(imported ? 'Imported map.' : 'Opened ' + mapName + '.');
     }
-    function onPick(id) {
-      if (!id) return;
-      var owned = mine.filter(function (m) { return m.id === id; })[0];
-      if (owned) return loadRecord(owned, true);
-      var p = pubList.filter(function (m) { return m.id === id; })[0];
-      if (p) return loadRecord(p, false);
+    function setDestination(point) {
+      setJump(point.map(String));
+      moveCursor(point[0], point[1], true);
     }
-    function newMap() { setPaths([{ waypoints: [], closed: false }]); setActive(0); setStart(null); setCps([]); setName('My Garden'); setBlurb(''); setReqCp(true); setEditId(null); setIsPublic(false); setMode('path'); }
-
-    function save() {
-      if (!built) { setMsg('Fix the map before saving: ' + error); return; }
-      var body = { name: name, json: json, isPublic: isPublic };
-      if (editId) {
-        api('PATCH', '/maps/' + editId, body).then(function (r) {
-          if (r.status === 200) { setMsg('Saved.'); refresh(); } else setMsg('Save failed: ' + (r.json.msg || r.json.error));
-        });
-      } else {
-        api('POST', '/maps', body).then(function (r) {
-          if (r.status === 201) { setEditId(r.json.map.id); setMsg('Saved “' + r.json.map.name + '”.'); refresh(); } else setMsg('Save failed: ' + (r.json.msg || r.json.error));
-        });
+    function openSaved(e) {
+      var id = e.target.value;
+      e.target.value = '';
+      if (!id || busy.current) return;
+      var mine = records.mine.find(function (item) { return item.id === id; });
+      var record = mine || records.public.find(function (item) { return item.id === id; });
+      if (record) {
+        try { applyMap(record, !!mine); } catch (error) { flash(error.message, true); }
       }
     }
-    function del() {
-      if (!editId) { newMap(); return; }
-      if (!window.confirm('Delete this map permanently?')) return;
-      api('DELETE', '/maps/' + editId).then(function (r) { if (r.status === 200) { setMsg('Deleted.'); newMap(); refresh(); } });
+    function newMap() {
+      if (busy.current) return;
+      draftId.current = slugId();
+      applyMap({ json: { name: 'My Garden', paths: [] } }, false, 'import');
+      setFeedback(null);
+      setDraftJson(null);
+    }
+    function runSave(method, url, body, onSuccess) {
+      if (busy.current) return;
+      busy.current = true; setSaving(true); setFeedback(null);
+      api(method, url, body).then(function (response) {
+        if (response.status >= 200 && response.status < 300) onSuccess(response.json);
+        else flash(response.json.msg || 'Could not save the map.', true);
+      }).catch(function () { flash('Could not reach the map library. Try again.', true); }).finally(function () {
+        busy.current = false; setSaving(false);
+      });
+    }
+    function save() {
+      if (!validation.ok) return;
+      var body = { name: name.trim(), json: json, isPublic: isPublic };
+      runSave(editId ? 'PATCH' : 'POST', editId ? '/maps/' + editId : '/maps', body, function (data) {
+        setEditId(data.map.id);
+        flash('Saved ' + data.map.name + '.');
+        refresh();
+      });
+    }
+    function deleteMap() {
+      if (!editId || !window.confirm('Delete "' + name + '" from your maps?')) return;
+      runSave('DELETE', '/maps/' + editId, null, function () {
+        busy.current = false;
+        newMap();
+        flash('Map deleted.');
+        refresh();
+      });
     }
     function importJson(text) {
-      try { var j = JSON.parse(text); loadRecord({ name: j.name || 'Imported', json: j, isPublic: false }, false); setEditId(null); }
-      catch (e) { setMsg('That is not valid JSON.'); }
-    }
-    // Save the current map to a .json file on disk (share it, back it up, upload it in a room).
-    function downloadJson() {
-      var slug = (name || 'map').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
-      var blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a'); a.href = url; a.download = slug + '.json';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
-      setMsg('Downloaded ' + slug + '.json'); setTimeout(function () { setMsg(null); }, 2000);
+      try { applyMap({ json: JSON.parse(text) }, false, 'import'); }
+      catch (error) { flash(error instanceof SyntaxError ? 'That file is not valid JSON.' : error.message, true); }
     }
     function uploadFile(e) {
-      var f = e.target.files && e.target.files[0]; e.target.value = '';
-      if (!f) return;
-      var r = new FileReader(); r.onload = function () { importJson(String(r.result)); }; r.readAsText(f);
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      file.text().then(importJson).catch(function () { flash('Could not read that map file.', true); });
     }
-    function testPlay() { if (!built) { setMsg('Fix the map before test-playing.'); return; } props.onTestPlay(json); }
+    function downloadJson() {
+      var filename = (name || 'map').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
+      var url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }));
+      var a = document.createElement('a'); a.href = url; a.download = filename + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+      flash('Downloaded ' + filename + '.json');
+    }
 
-    var rows = [];
-    for (var yy = MM_Y0; yy <= MM_Y1; yy++) rows.push(yy);
-    var cols = [];
-    for (var xx = MM_X0; xx <= MM_X1; xx++) cols.push(xx);
-
-    return html`<div class="setup mapmaker">
-      <div class="mm-head">
-        <h1 class="title">🛠 Map maker</h1>
-        <button class="btn-ghost small" onClick=${props.onBack}>← Back to menu</button>
-      </div>
-      <div class="mm-help">
-        <button class="mm-help-toggle" onClick=${function () { setHelp(!help); }}>${help ? '▾' : '▸'} How to use the map maker</button>
-        ${help ? html`<ol class="mm-steps">
-          <li><strong>Place the start.</strong> Click <em>🏁 Start</em>, then click a cell — that is where every lap begins.</li>
-          <li><strong>Draw a road.</strong> Click <em>✏️ Draw road</em>, then click cells one by one. Each click adds a point; the road runs <em>straight</em> between points, so click a cell in the same row or column, and click a corner to turn. Roads are <strong>one-way</strong> in the order you click (arrows show the flow).</li>
-          <li><strong>Make it a loop.</strong> To race, the track must return to the start. Either end a road back on the start cell, or tick <em>“Loop back to first point”</em>.</li>
-          <li><strong>Branch (optional).</strong> Click <em>+ New road</em> to start another road. Two roads that leave the same cell make a <em>fork</em>; keep both lanes the same length so neither is a shortcut.</li>
-          <li><strong>Add checkpoints.</strong> Click <em>⛳ Checkpoint</em> and click road cells. A lap only counts once every checkpoint is visited.</li>
-          <li><strong>Check & play.</strong> The status turns green when the map is valid. <em>💾 Save</em> it, <em>▶️ Test play</em> locally, or tick <em>🌍 Share publicly</em> so friends can pick it online.</li>
-        </ol>` : null}
-      </div>
-      ${msg ? html`<div class="note small mm-msg">${msg}</div>` : null}
-      <div class="mm-body">
-        <div class="mm-tools op-panel">
-          <div class="mm-modes">
-            ${[['path', '✏️ Draw road'], ['start', '🏁 Start'], ['checkpoint', '⛳ Checkpoint'], ['erase', '🧽 Erase']].map(function (m) {
-              return html`<button key=${m[0]} class=${'btn-ghost small' + (mode === m[0] ? ' on' : '')} onClick=${function () { setMode(m[0]); }}>${m[1]}</button>`;
+    return html`<main class="setup mapmaker">
+      <${ScreenHeader} title="Map Maker" onBack=${props.onBack} />
+      <div class="editor-layout">
+        <section class="editor-board" aria-label="Track editor">
+          <div class="editor-toolbar" role="group" aria-label="Map tools">
+            ${EDITOR_TOOLS.map(function (option) {
+              return html`<button key=${option[0]} class="btn-ghost" disabled=${saving} aria-pressed=${mode === option[0]}
+                onClick=${function () { setMode(option[0]); setFeedback(null); }}>${option[1]}</button>`;
             })}
           </div>
-          <div class="mm-path-row">
-            <label class="op-label">Roads (${paths.length})</label>
-            <select class="txt" value=${active} onChange=${function (e) { setActive(Number(e.target.value)); setMode('path'); }}>
-              ${paths.map(function (p, i) { return html`<option key=${i} value=${i}>Road ${i + 1} — ${p.waypoints.length} pts${p.closed ? ' (loop)' : ''}</option>`; })}
-            </select>
-            <div class="mm-path-btns">
-              <button class="btn-ghost small" onClick=${newPath}>+ New road</button>
-              <button class="btn-ghost small" onClick=${undoPoint}>↩ Undo point</button>
-              <button class="btn-ghost small" onClick=${delActivePath}>🗑 Road</button>
-              <label class="cfg-toggle mini"><input type="checkbox" checked=${paths[active] ? paths[active].closed : false} onChange=${toggleClosed} /><span>Loop back to first point</span></label>
+          <div class="editor-caption">
+            <span>${EDITOR_TOOLS.find(function (option) { return option[0] === mode; })[2]}</span>
+            <output aria-label="Current cell">(${cursor[0]}, ${cursor[1]})</output>
+          </div>
+          <div class="mm-grid-wrap" ref=${board}>
+            <div role="group" aria-label="Map cells" class="mm-grid" onKeyDown=${onGridKey}>
+              ${grids(origin[1]).flatMap(function (y) { return grids(origin[0]).map(function (x) {
+                var key = keyXY(x, y), directions = shape.routes[key];
+                var isStart = !!start && keyXY(start[0], start[1]) === key, isCheckpoint = shape.checkpoints.has(key);
+                var plot = shape.plots.has(key), point = shape.points[key];
+                var cls = 'mm-cell' + (x === 0 || y === 0 ? ' mm-axis' : '') + (plot ? ' mm-plot' : '') +
+                  (directions ? ' mm-road' : '') + (isStart ? ' mm-start' : isCheckpoint ? ' mm-cp' : '') + (point ? ' mm-wp' : '');
+                var arrows = directions ? Array.from(directions).join('') : '';
+                var label = isStart ? 'Start' : isCheckpoint ? 'Checkpoint' : point ? 'Waypoint ' + point : directions ? 'Road' : plot ? 'Plot' : 'Empty';
+                return html`<button type="button" key=${key} class=${cls} data-cell=${key} aria-label=${'Cell ' + x + ', ' + y + ' · ' + label}
+                  tabIndex=${x === cursor[0] && y === cursor[1] ? 0 : -1}
+                  onFocus=${function () { if (x !== cursor[0] || y !== cursor[1]) setCursor([x, y]); }}
+                  onClick=${function () { onCell(x, y); }}>
+                  <span aria-hidden="true">${isStart ? '🏁' : isCheckpoint ? '⚑' : point || arrows}</span>
+                  ${directions && directions.size > 1 ? html`<small class="mm-branch" title=${'Fork ' + arrows}>${arrows}</small>` : null}
+                </button>`;
+              }); })}
             </div>
           </div>
-          <div class="mm-meta">
-            <label class="op-label">Name</label>
-            <input class="txt" value=${name} maxLength=${60} onInput=${function (e) { setName(e.target.value); }} />
-            <label class="op-label">Blurb</label>
-            <input class="txt" value=${blurb} maxLength=${120} onInput=${function (e) { setBlurb(e.target.value); }} />
-            <label class="cfg-toggle mini"><input type="checkbox" checked=${reqCp} onChange=${function (e) { setReqCp(e.target.checked); }} /><span>A lap needs every checkpoint</span></label>
-            <label class="cfg-toggle mini"><input type="checkbox" checked=${isPublic} onChange=${function (e) { setIsPublic(e.target.checked); }} /><span>🌍 Share publicly (others can play it)</span></label>
-          </div>
-          <div class="mm-status ${built ? 'ok' : 'bad'}">
-            ${built ? html`✓ Valid — ${built.tiles.length} tiles · ${built.plots.length} plots · ${built.checkpoints.length} ⛳` : html`⚠️ ${error}`}
-          </div>
-          <div class="mm-save-row">
-            <button class="btn-primary" disabled=${!built} onClick=${save}>💾 ${editId ? 'Save' : 'Save new'}</button>
-            <button class="btn-ghost small" onClick=${testPlay} disabled=${!built}>▶️ Test play</button>
-            <button class="btn-ghost small" onClick=${newMap}>✨ New</button>
-            <button class="btn-ghost small" onClick=${del}>🗑 Delete</button>
-          </div>
-          <div class="mm-load-row">
-            <label class="op-label">Open a saved map</label>
-            <select class="txt" value="" onChange=${function (e) { onPick(e.target.value); e.target.value = ''; }}>
-              <option value="">Choose a map…</option>
-              ${mine.length ? html`<optgroup label="My maps">${mine.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}${m.isPublic ? ' 🌍' : ''}</option>`; })}</optgroup>` : null}
-              ${pubList.length ? html`<optgroup label="Community">${pubList.map(function (m) { return html`<option key=${m.id} value=${m.id}>${m.name}${m.ownerName ? ' · ' + m.ownerName : ''}</option>`; })}</optgroup>` : null}
-            </select>
-          </div>
-          <div class="mm-file-row">
-            <button class="btn-ghost small" onClick=${downloadJson}>⬇ Download .json</button>
-            <label class="btn-ghost small mm-upload" title="Load a map .json file from your computer"><input type="file" accept=".json,application/json" onChange=${uploadFile} />⬆ Upload .json</label>
-            <button class="btn-ghost small" onClick=${function () { setShowJson(!showJson); }}>${showJson ? 'Hide JSON' : '{ } JSON'}</button>
-          </div>
-          <p class="note small mm-file-note">Download your map to a file to back it up or share it, then <strong>Upload map file</strong> in a room lobby to play it — no account save needed.</p>
-          ${showJson ? html`<textarea class="txt mm-json" spellcheck="false" onInput=${function (e) { e.target._v = e.target.value; }}
-              onBlur=${function (e) { if (e.target.value && e.target.value !== JSON.stringify(json)) importJson(e.target.value); }}>${JSON.stringify(json, null, 1)}</textarea>` : null}
-        </div>
-        <div class="mm-grid-col">
-          <div class="mm-hint"><strong>${mode === 'path' ? '✏️ Draw road' : mode === 'start' ? '🏁 Start' : mode === 'checkpoint' ? '⛳ Checkpoint' : '🧽 Erase'}:</strong> ${MODE_HINT[mode]}</div>
-          <div class="mm-grid-wrap">
-            <div class="mm-grid" style=${{ gridTemplateColumns: 'repeat(' + cols.length + ', 22px)' }}>
-              ${gridCells(rows, cols, function (x, y) {
-                var k = keyXY(x, y);
-                var isStart = start && start[0] === x && start[1] === y;
-                // NB: cell-state classes are namespaced (mm-*) so they never collide with the game
-                // board's generic classes (.plot/.tile are position:absolute — that shears the grid).
-                var cls = 'mm-cell';
-                if (x === 0 || y === 0) cls += ' mm-axis';
-                if (x === 0 && y === 0) cls += ' mm-origin';
-                if (roadSet[k]) cls += ' mm-road';
-                if (plotSet[k]) cls += ' mm-plot';
-                if (isStart) cls += ' mm-start';
-                else if (cpSet[k]) cls += ' mm-cp';
-                if (wpNum[k]) cls += ' mm-wp';
-                var isArrow = !isStart && !cpSet[k] && !wpNum[k] && roadSet[k] && arrow[k];
-                if (isArrow) cls += ' mm-arrow';
-                var label = isStart ? '🏁' : (cpSet[k] ? '⛳' : (wpNum[k] ? wpNum[k] : (isArrow ? arrow[k] : '')));
-                return html`<div key=${k} class=${cls} title=${x + ',' + y} onClick=${function () { onCell(x, y); }}>${label}</div>`;
-              })}
+          <div class="editor-actions">
+            <div id="editor-validation" role="status" class=${'note ' + (validation.ok ? '' : 'warn')}>
+              ${validation.ok ? html`Ready to play · <${MapStats} map=${built} />` : validation.error}
             </div>
-            ${(!start && okPaths.length === 0) ? html`<div class="mm-empty">Pick <strong>🏁 Start</strong>, then click a cell to begin.<br/>Then <strong>✏️ Draw road</strong> and click cells to lay your track.</div>` : null}
+            ${feedback ? html`<p class=${'note ' + (feedback.error ? 'error' : '')} role=${feedback.error ? 'alert' : 'status'}>${feedback.text}</p>` : null}
+            <div class="editor-toolbar">
+              <button class="btn-primary" disabled=${!validation.ok || saving} aria-describedby="editor-validation" onClick=${save}>
+                ${saving ? 'Saving…' : editId ? 'Save map' : 'Save new map'}</button>
+              <button class="btn-ghost" disabled=${!validation.ok || saving} aria-describedby="editor-validation"
+                onClick=${function () { props.onTestPlay(json); }}>Test play</button>
+            </div>
           </div>
-          <div class="mm-legend">
-            <span><span class="lg sw-start"></span> start</span>
-            <span><span class="lg sw-cp"></span> checkpoint</span>
-            <span><span class="lg sw-road"></span> road (arrows = one-way)</span>
-            <span><span class="lg sw-plot"></span> buildable plot</span>
+          <div class="editor-road-settings">
+            <label class="field"><span class="field-label">Current road</span>
+              <select class="txt" value=${active} disabled=${saving} onChange=${function (e) { setActive(Number(e.target.value)); setMode('path'); }}>
+                ${paths.map(function (path, i) { return html`<option key=${i} value=${i}>Road ${i + 1} · ${path.waypoints.length} points</option>`; })}
+              </select>
+            </label>
+            <div class="editor-toolbar">
+              <button class="btn-ghost" onClick=${newRoad} disabled=${saving}>New road</button>
+              <button class="btn-ghost" disabled=${saving || !road.waypoints.length} onClick=${function () {
+                changeRoad(function (path) { return Object.assign({}, path, { waypoints: path.waypoints.slice(0, -1) }); });
+              }}>Undo point</button>
+              <button class="btn-ghost" onClick=${removeRoad} disabled=${saving || (!road.waypoints.length && paths.length === 1)}>Remove road</button>
+            </div>
+            <label class="cfg-toggle"><input type="checkbox" checked=${road.closed} disabled=${saving}
+              onChange=${function () { changeRoad(function (path) { return Object.assign({}, path, { closed: !path.closed }); }); }} />Loop back to first point</label>
+            <details class="settings-disclosure"><summary>Jump to coordinates</summary>
+              <form class="editor-jump" onSubmit=${function (e) {
+                e.preventDefault();
+                var point = jump.map(Number);
+                if (point.every(Number.isSafeInteger)) setDestination(point);
+              }}>
+                ${['X', 'Y'].map(function (label, i) {
+                  return html`<label class="field" key=${label}>${label}<input class="txt" type="number" value=${jump[i]} required
+                    onInput=${function (e) { setJump(jump.map(function (value, j) { return i === j ? e.target.value : value; })); }} /></label>`;
+                })}
+                <button class="btn-ghost" type="submit">Go to cell</button>
+              </form>
+            </details>
           </div>
-        </div>
+        </section>
+
+        <aside class="editor-controls">
+          <section class="op-panel editor-map-settings">
+            <h2>Map details</h2>
+            <label class="field"><span class="field-label">Name</span><input class="txt" value=${name} maxlength="60" disabled=${saving}
+              onInput=${function (e) { setName(e.target.value); }} /></label>
+            <label class="field"><span class="field-label">Description (optional)</span><textarea class="txt" rows="2" value=${blurb} maxlength="120" disabled=${saving}
+              onInput=${function (e) { setBlurb(e.target.value); }}></textarea></label>
+            <label class="cfg-toggle"><input type="checkbox" checked=${requireCheckpoints} disabled=${saving}
+              onChange=${function (e) { setRequire(e.target.checked); }} /> Require every checkpoint to complete a lap</label>
+            <label class="cfg-toggle"><input type="checkbox" checked=${isPublic} disabled=${saving}
+              onChange=${function (e) { setPublic(e.target.checked); }} /> Share in Community</label>
+
+          </section>
+          <section class="op-panel editor-library">
+            <h2>Map library</h2>
+            ${!records && !listError ? html`<p class="field-note" role="status">Loading maps…</p>` : null}
+            ${listError ? html`<p class="note error" role="alert">${listError}</p><button class="btn-ghost" onClick=${refresh}>Retry</button>` : null}
+            ${records ? html`<label class="field"><span class="field-label">Open saved map</span>
+              <select class="txt" disabled=${saving} onChange=${openSaved}>
+                <option value="">Choose a saved map</option>
+                <optgroup label="My maps">${records.mine.map(function (map) {
+                  return html`<option key=${map.id} value=${map.id}>${map.name}</option>`;
+                })}</optgroup>
+                <optgroup label="Community">${records.public.map(function (map) {
+                  return html`<option key=${map.id} value=${map.id}>${map.name} · ${map.ownerName || 'Community'}</option>`;
+                })}</optgroup>
+              </select>
+            </label>` : null}
+            <div class="editor-toolbar">
+              <button class="btn-ghost" onClick=${newMap} disabled=${saving}>New map</button>
+              ${editId ? html`<button class="btn-ghost danger" onClick=${deleteMap} disabled=${saving}>Delete map</button>` : null}
+              <input type="file" hidden accept=".json,application/json" ref=${upload} onChange=${uploadFile} />
+              <button class="btn-ghost" disabled=${saving} onClick=${function () { upload.current.click(); }}>Upload JSON</button>
+              <button class="btn-ghost" onClick=${downloadJson}>Download JSON</button>
+            </div>
+            <details class="settings-disclosure" onToggle=${function (e) {
+              if (e.currentTarget.open) setDraftJson(JSON.stringify(json, null, 2));
+            }}>
+              <summary>Edit JSON</summary>
+              <textarea class="txt mm-json" aria-label="Map JSON" spellcheck="false" value=${draftJson == null ? '' : draftJson}
+                onInput=${function (e) { setDraftJson(e.target.value); }}></textarea>
+              <button class="btn-ghost" onClick=${function () { importJson(draftJson); }} disabled=${saving}>Apply JSON</button>
+            </details>
+          </section>
+        </aside>
       </div>
-    </div>`;
+    </main>`;
   }
 
   // Spectator flow (§15.2): own connection, but no seat — enter a code, then render the shared
@@ -2205,22 +3066,27 @@
       var net = new window.GGNet();
       netRef.current = net;
       var leaving = false, retry = null;
-      function tryConnect() { net.connect().catch(function () { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 1500); }); }
+      function retryConnection() {
+        if (leaving || retry !== null) return;
+        setConn('offline');
+        retry = setTimeout(function () { retry = null; tryConnect(); }, 1200);
+      }
+      function tryConnect() { net.connect().catch(retryConnection); }
       var off = net.on(function (msg) {
         if (msg.t === '_open') {
-          setConn('online');
+          setConn(watchRef.current.watching ? 'syncing' : 'online');
           var acc = loadAuth(); if (acc && acc.accessToken) net.send({ t: 'auth', token: acc.accessToken });
           if (watchRef.current.watching && watchRef.current.code) net.spectate({ code: watchRef.current.code });
           return;
         }
-        if (msg.t === '_closed') { setConn('offline'); if (!leaving) retry = setTimeout(tryConnect, 900); return; }
-        if (msg.t === 'room') { setRoom(msg); setErr(null); return; }
-        if (msg.t === 'state' || msg.t === 'step') { setGame(msg.game); return; }
+        if (msg.t === '_closed') { retryConnection(); return; }
+        if (msg.t === 'room') { setRoom(msg); setErr(null); if (msg.status === 'lobby') setConn('online'); return; }
+        if (msg.t === 'state' || msg.t === 'step') { setGame(function (previous) { return roomGame(previous, msg.game, msg.seq); }); setConn('online'); return; }
         if (msg.t === 'ended') { return; }
         if (msg.t === 'error') {
           setErr(msg.msg || msg.code);
           if (['no_such_room', 'not_watchable', 'spectate_disabled', 'room_closed'].indexOf(msg.code) >= 0) {
-            watchRef.current = { watching: false, code: watchRef.current.code }; setWatching(false); setRoom(null); setGame(null);
+            watchRef.current = { watching: false, code: watchRef.current.code }; setWatching(false); setRoom(null); setGame(null); setConn('online');
           }
           return;
         }
@@ -2232,12 +3098,13 @@
     function watch() {
       var c = code.trim().toUpperCase(); if (c.length < 5) return;
       setErr(null); watchRef.current = { watching: true, code: c }; setWatching(true);
+      setConn('syncing');
       netRef.current.spectate({ code: c });
     }
     function stop() { if (netRef.current) netRef.current.unspectate(); watchRef.current = { watching: false, code: '' }; props.onQuit(); }
 
     if (watching && room && room.status !== 'lobby' && game) {
-      return html`<${Game} net=${netRef.current} game=${hydrateAvatars(game, room)} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
+      return html`<${Game} net=${netRef.current} connection=${conn} room=${room} game=${hydrateAvatars(game, room)} youPlayerId=${null} spectator=${true} spectators=${room.spectators} roomCode=${room.code} onQuit=${stop} />`;
     }
     var connecting = conn !== 'online';
     return html`<div class="setup online-setup spectate-setup">
@@ -2261,33 +3128,19 @@
   }
 
   function HomeMenu(props) {
-    var auth = loadAuth(); var me = (auth && auth.user) || {};
-    var choices = [
-      { mode: 'local', icon: '🛋️', label: 'Local hotseat', blurb: 'Pass one device around the table.', primary: true },
-      { mode: 'online', icon: '🌐', label: 'Online multiplayer', blurb: 'Play from separate devices with a room code.', primary: true },
-      { mode: 'watch', icon: '👁', label: 'Watch a game', blurb: 'Spectate a live game with its code.' },
-      { mode: 'maker', icon: '🛠', label: 'Map maker', blurb: 'Build & share your own boards.' }
-    ];
-    return html`<div class="setup home">
-      <div class="home-topbar">
-        <button class="acc-chip" onClick=${function () { props.onPick('account'); }} title="Your account">
-          <span class="acc-avatar tiny" style=${{ background: 'var(--primary-tint)' }}>${avatarInner(me.avatar || '🌱')}</span>
-          <span>${me.displayName || 'Account'}</span>
+    var auth = loadAuth(), me = (auth && auth.user) || {};
+    return html`<main class="setup home">
+      <${ScreenHeader} title="Garden Gauntlet" />
+      <${PlayEntries} onPick=${props.onPick} />
+      <nav class="home-links" aria-label="More options">
+        <button class="btn-ghost" onClick=${function () { props.onPick('watch'); }}>Watch a game</button>
+        <button class="btn-ghost" onClick=${function () { props.onPick('maker'); }}>Map Maker</button>
+        <button class="btn-ghost" onClick=${props.onHelp}>How to play</button>
+        <button class="btn-ghost account-link" onClick=${function () { props.onPick('account'); }}>
+          <span class="acc-avatar tiny">${avatarInner(me.avatar || '🌱')}</span> <span>Account${me.displayName ? ' · ' + me.displayName : ''}</span>
         </button>
-        <button class="acc-chip home-help" onClick=${props.onHelp} title="How to play">❓ How to play</button>
-      </div>
-      <h1 class="title">🌱 Garden Gauntlet</h1>
-      <p class="subtitle">Race your sprout through a gauntlet of rival plant-forts.</p>
-      <div class="home-choices">
-        ${choices.map(function (c) {
-          return html`<button key=${c.mode} class=${'home-card' + (c.primary ? ' primary' : '')} onClick=${function () { props.onPick(c.mode); }}>
-            <span class="hc-icon">${c.icon}</span>
-            <span class="hc-label">${c.label}</span>
-            <span class="hc-blurb">${c.blurb}</span>
-          </button>`;
-        })}
-      </div>
-    </div>`;
+      </nav>
+    </main>`;
   }
 
   // ===================================================================
@@ -2301,6 +3154,11 @@
     // resume straight into the online flow if a live session token is saved (refresh mid-game)
     var _mode = useState(loadSession() ? 'online' : 'home'); var mode = _mode[0], setMode = _mode[1];   // home | local | online | account
     var _guide = useState(false); var showGuide = _guide[0], setShowGuide = _guide[1];
+    useEffect(function () {
+      if (!loaded || showGuide) return;
+      var title = document.querySelector('main.setup .title');
+      if (title && document.activeElement === document.body) title.focus({ preventScroll: true });
+    }, [loaded, mode, authTick, showGuide]);
     useEffect(function () {
       window.GGMaps.loadMaps().then(function () { setLoaded(true); })
         .catch(function (e) { setErr(String(e && e.message || e)); });
@@ -2327,18 +3185,18 @@
       var built = window.GGMaps.buildMap(json); built.id = '__draft'; D.MAPS['__draft'] = built;
       var players = [0, 1].map(function (i) { var b = D.PLAYERS[i]; return { name: b.name, color: b.color, accent: b.accent, avatar: b.avatar, kind: 'human' }; });
       start('__draft', players, D.CONFIG.defaultTargetLaps);
-      setMode('local');
+      setMode('maker-test');
     }
     if (err) return html`<div class="setup boot"><h1 class="title">🌱 Garden Gauntlet</h1>
-      <div class="op-panel"><div class="note warn">Could not load maps: ${err}<br /><br />
+      <div class="op-panel"><div class="note error" role="alert">Could not load maps: ${err}<br /><br />
       Map data lives in <strong>public/maps/*.json</strong> and is fetched over HTTP —
       start the server with <strong>npm start</strong> and open http://localhost:3000
       (opening index.html straight from disk blocks the fetch).</div></div></div>`;
     if (!loaded) return html`<div class="setup boot"><h1 class="title">🌱 Garden Gauntlet</h1>
-      <p class="subtitle loading-dots">Loading maps<span>.</span><span>.</span><span>.</span></p></div>`;
+      <p class="subtitle loading-dots" role="status">Loading maps<span>.</span><span>.</span><span>.</span></p></div>`;
 
     // Login is required up front (§8). Everything else is behind it.
-    if (!loadAuth()) return html`<${AuthGate} onAuthed=${function () { setAuthTick(authTick + 1); setMode('home'); }} />`;
+    if (!loadAuth()) return html`<${AuthGate} onAuthed=${function (destination) { setAuthTick(authTick + 1); setMode(destination); }} />`;
 
     // Account page: edit profile, view history, log out.
     if (mode === 'account') return html`<${AccountPage} onBack=${function () { setMode('home'); }}
@@ -2352,7 +3210,12 @@
     if (mode === 'watch') return html`<${SpectateGame} onQuit=${function () { setMode('home'); }} />`;
 
     // Map maker (§15.1): build a board, then optionally test-play it locally.
-    if (mode === 'maker') return html`<${MapMaker} onBack=${function () { setMode('home'); }} onTestPlay=${testPlayMap} />`;
+    if (mode === 'maker' || mode === 'maker-test') return html`<${React.Fragment}>
+      <div class="editor-route" hidden=${mode === 'maker-test'}>
+        <${MapMaker} onBack=${function () { setMode('home'); }} onTestPlay=${testPlayMap} />
+      </div>
+      ${mode === 'maker-test' ? html`<${Game} initial=${game} onQuit=${function () { setGame(null); setMode('maker'); }} />` : null}
+    <//>`;
 
     // Local hotseat: setup screen, then the Game driven by the in-browser engine.
     if (mode === 'local') {
@@ -2361,7 +3224,9 @@
     }
     return html`<${React.Fragment}>
       <${HomeMenu} onPick=${function (m) { setMode(m); }} onHelp=${function () { setShowGuide(true); }} />
-      ${showGuide ? html`<${HowToPlay} onClose=${closeGuide} />` : null}
+      ${showGuide ? html`<${HowToPlay} onClose=${closeGuide} restoreFocus=${function () {
+        var choice = document.querySelector('.home-choices button'); if (choice) choice.focus();
+      }} />` : null}
     <//>`;
   }
 

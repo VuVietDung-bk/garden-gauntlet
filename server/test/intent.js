@@ -98,6 +98,9 @@ function toIntent(act) {
   const bSaw = await b.next((m) => m.t === 'state' && m.seq === rolled.seq);
   assert(bSaw.game.dice === rolled.game.dice, 'B received the same authoritative dice');
   console.log('roll: dice=' + rolled.game.dice + ', seq=' + rolled.seq + ', mirrored to B');
+  a.send({ t: 'intent', a: 'roll' });
+  const duplicate = await a.next('error');
+  assert(duplicate.code === 'rejected', 'A cannot roll again before moving');
   g = rolled.game;
 
   // ---- play the whole game through intents until someone wins ----

@@ -130,6 +130,11 @@ function goodMap(name) {
 
   // a map the stranger does NOT own and is private -> refused
   var priv2 = await req('POST', '/maps', { name: 'Locked', json: goodMap('Locked') }, ta);   // A's private map
+  var privateHost = Client(); await privateHost.open();
+  privateHost.send({ t: 'auth', token: ta }); await privateHost.next('authed');
+  privateHost.send({ t: 'create_room', mapId: 'small' }); await privateHost.next('room');
+  privateHost.send({ t: 'lobby_config', mapId: 'custom:' + priv2.json.map.id });
+  await privateHost.next((m) => m.t === 'room' && m.mapId === 'custom:' + priv2.json.map.id);
   var h2 = Client(); await h2.open();
   h2.send({ t: 'auth', token: tb }); await h2.next('authed');   // B, not the owner
   h2.send({ t: 'create_room', mapId: 'small' }); await h2.next('room');
@@ -149,6 +154,10 @@ function goodMap(name) {
   var ur = await hu.next(function (m) { return m.t === 'room' && m.mapId && m.mapId.indexOf('upload:') === 0; });
   assert(ur.mapName === 'Inline Map', 'uploaded map is used for the room (' + ur.mapName + ')');
   console.log('upload: inline map validated + used (bad rejected, good applied as ' + ur.mapId + ')');
+
+  h2.send({ t: 'lobby_config', mapId: ur.mapId });
+  assert((await h2.next('error')).code === 'bad_map', 'a room cannot select another room’s uploaded map');
+  console.log('scope: cached private map and another room’s upload remain unavailable');
 
   // ---- public presets ----
   var pp = await req('POST', '/presets', { name: 'Blitz', config: { maxHp: 30 }, isPublic: true }, ta);

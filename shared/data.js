@@ -5,6 +5,30 @@
 (function (root) {
   'use strict';
 
+  var AI_LEVEL_LABELS = { baby: 'Baby', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  var KNOWN_AI_LEVELS = Object.keys(AI_LEVEL_LABELS);
+  var DEFAULT_AI_LEVEL = 'medium';
+  // Selectable levels share one contract in the local client and online lobby.
+  var EASY_RELEASED = true;
+  var AI_LEVELS = EASY_RELEASED ? ['baby', 'easy', 'medium', 'hard'] : ['baby', 'medium', 'hard'];
+  function normalizeAiLevel(level, fallback) {
+    return KNOWN_AI_LEVELS.includes(level) ? level : fallback;
+  }
+  function migrateAiLevel(level, version, fallback) {
+    if ((version == null || version === 0) && level === 'hard') return 'medium';
+    if ((version == null || version < 2) && level === 'easy') return 'baby';
+    return normalizeAiLevel(level, fallback || DEFAULT_AI_LEVEL);
+  }
+  function migrateAiGame(game, version) {
+    if (!game || !Array.isArray(game.players)) return game;
+    var from = game.aiLevelVersion == null ? version : game.aiLevelVersion;
+    if (from != null && (!Number.isInteger(from) || from < 0 || from > 2)) throw new Error('Unsupported AI level version');
+    if (from === 2) return game;
+    return Object.assign({}, game, { aiLevelVersion: 2, players: game.players.map(function (p) {
+      return p.kind === 'ai' ? Object.assign({}, p, { aiLevel: migrateAiLevel(p.aiLevel, from) }) : p;
+    }) });
+  }
+
   // ===== PLAYER CUSTOMISATION — tweak the whole starting loadout here =====
   var CONFIG = {
     maxHp: 300,            // starting & maximum HP for every player
@@ -122,7 +146,7 @@
     { id: 'witch', name: 'Witch Hazel', sprite: '🪄', cost: 100, category: 'attack',
       directional: true, range: 4, damage: 0, cooldown: 4, recharge: 2,
       fx: { kind: 'status', effect: 'unlucky', turns: 3 },
-      desc: 'Long straight line. Makes anyone who crosses it unlucky for 3 turns — their gifts give half value.' },
+      desc: 'Long straight line. Makes anyone who crosses it unlucky for 3 turns — hazard tiles draw twice.' },
     { id: 'chard', name: 'Chard Guard', sprite: '🥬', cost: 300, category: 'attack',
       directional: true, range: 1, damage: 0, cooldown: 1, recharge: 20, uses: 3,
       fx: { kind: 'knockback', amount: 5 },
@@ -573,7 +597,10 @@
 
   // MAPS / MAP_LIST are populated by game/maps.js from public/maps/*.json
   var DATA = {
-    CONFIG: CONFIG, PLAYERS: PLAYERS, FACINGS: FACINGS, FACING_ORDER: FACING_ORDER,
+    CONFIG: CONFIG, PLAYERS: PLAYERS, AI_LEVELS: AI_LEVELS, AI_LEVEL_LABELS: AI_LEVEL_LABELS,
+    DEFAULT_AI_LEVEL: DEFAULT_AI_LEVEL, AI_LEVEL_VERSION: 2, EASY_RELEASED: EASY_RELEASED,
+    normalizeAiLevel: normalizeAiLevel, migrateAiLevel: migrateAiLevel, migrateAiGame: migrateAiGame,
+    FACINGS: FACINGS, FACING_ORDER: FACING_ORDER,
     FORTRESSES: FORTRESSES, SUPPORT_ITEMS: SUPPORT_ITEMS, EFFECTS: EFFECTS,
     TILE_KINDS: TILE_KINDS, GIFTS: GIFTS, DEBUFFS: DEBUFFS, META_EVENTS: META_EVENTS, MAPS: {}, MAP_LIST: []
   };

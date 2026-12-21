@@ -87,12 +87,12 @@ function ready() {
   // ---- host adds an AI seat + sets the map ----
   host.send({ t: 'lobby_set', targetSlot: 2, seatKind: 'ai', slot: { aiLevel: 'hard' } });
   const withAi = await host.next((m) => m.t === 'room' && m.seats[2].kind === 'ai');
-  assert(withAi.seats[2].kind === 'ai' && withAi.seats[2].aiLevel === 'hard' && withAi.seats[2].ready,
-    'host added a ready hard-AI in seat 2');
+  assert(withAi.seats[2].kind === 'ai' && withAi.seats[2].aiLevel === 'medium' && withAi.seats[2].ready,
+    'legacy host added a ready Medium AI in seat 2');
   host.send({ t: 'lobby_config', mapId: 'medium', config: { targetLaps: 4 } });
   const cfg = await host.next((m) => m.t === 'room' && m.mapId === 'medium');
   assert(cfg.mapId === 'medium' && cfg.targetLaps === 4, 'host set map=medium, targetLaps=4');
-  console.log('host: added hard AI (seat 2), map=medium, laps=4');
+  console.log('host: legacy hard command selected Medium AI (seat 2), map=medium, laps=4');
 
   // ---- non-host cannot configure / start ----
   guest.send({ t: 'lobby_config', mapId: 'small' });

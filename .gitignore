@@ -8,10 +8,12 @@ node_modules/
 /public/game/engine.js
 /public/game/maps.js
 /public/game/ai.js
+/public/game/ai-hard.js
 /node_modules
-# local persistence (JSON db store)
+docs/
+
 /server/.data/
-# secrets — keep .env local; commit only .env.example
+
 .env
 .env.local
 !.env.example

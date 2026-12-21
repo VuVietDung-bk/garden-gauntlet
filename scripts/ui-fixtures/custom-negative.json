@@ -1,0 +1,14 @@
+{
+  "id": "b02-negative",
+  "name": "West Bank Test Loop",
+  "blurb": "A one-way loop crossing both axes with a split at (-4, -2).",
+  "requireCheckpoints": true,
+  "start": [-8, 4],
+  "checkpoints": [[-8, 0], [5, 1]],
+  "paths": [
+    { "closed": false, "waypoints": [[-8, 4], [-8, -2], [-4, -2]] },
+    { "closed": false, "waypoints": [[-4, -2], [-4, -5], [2, -5], [2, -2]] },
+    { "closed": false, "waypoints": [[-4, -2], [-4, 1], [2, 1], [2, -2]] },
+    { "closed": false, "waypoints": [[2, -2], [5, -2], [5, 4], [-8, 4]] }
+  ]
+}

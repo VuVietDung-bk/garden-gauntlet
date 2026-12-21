@@ -1,164 +1,251 @@
-# 🌱 Garden Gauntlet
+# Garden Gauntlet
 
-A local hotseat board game for **up to 4 players**. Roll the die, race your sprout
-around a branching garden track, survive the surprises on each tile, and build a
-network of **plant fortresses** to slow your rivals down. First player to finish
-their laps wins.
+A turn-based strategy board game for **2–4 players**, with local hotseat, online
+multiplayer, and **Baby / Easy / Medium / Hard AI**. Race through a branching garden,
+build an economy, and defend strategic routes with plant formations.
 
-Built as a self-contained static web app (React + htm loaded via CDN, no bundler),
-published to Netlify from `public/`.
+The browser uses React + htm without a bundler. A Node server serves the client,
+account API, and authoritative WebSocket games. React and htm load from a CDN;
+fonts, board artwork, and original SVG plant/item/bot illustrations are included in `public/`.
+
+## Run locally
+
+Requires **Node.js 18+** and npm.
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+Open **http://localhost:3000**, create an account or log in, then choose **Local**
+or **Online**. You can select either destination before signing in. Local passes
+one device between players; both modes use the account screen.
+
+`npm start` syncs `shared/` into `public/game/` before starting the server.
+`PORT` overrides the default port. Environment files are **not loaded
+automatically**. To load a `.env` file with Node.js 20.6+:
+
+```bash
+npm run build
+node --env-file=.env server/index.js
+```
+
+`npm run serve:static` serves static files on the same default port. It does not
+provide the account API or online games; use `npm start` for normal play. Opening
+`public/index.html` directly also cannot provide the HTTP API and map requests.
 
 ## How to play
 
-1. **Setup** — pick a map (Small / Medium / Large), 2–4 players, and how many laps win.
-2. **Roll & move** — roll the die, then move. Roads are **one-way** — follow the arrows.
-   At a **fork** you choose your lane; both lanes of a split are **exactly the same
-   length**, so the choice is *which gauntlet of enemy plants do I run*, not which is
-   shorter. You may **reroll** if you hold a lucky clover.
-3. **Laps need checkpoints** — crossing START only counts as a lap once you have
-   visited every ⛳ checkpoint that lap (your card shows ⛳ 2/3). No cutting corners.
-4. **Tiles** — you may land on a **gift** 🎁, a **hazard** ☣️, a **mixed** 🎭 tile
-   (gift *and* hazard), a **shop** 🛒 (a support item), a **checkpoint** ⛳, or the
-   **start** 🏁. Gifts and hazards are drawn from big, varied tables; gifts can hand
-   you support items and hazards can steal them.
-5. **Build** — spend gold to plant a fortress on any buildable cell near a road (not
-   just roadside — long-range plants can sit further back). **Attack plants fire in a
-   straight line** along the facing you choose; the line is previewed on the board.
-   Each plant type then **recharges** for a few turns before you can plant it again.
-6. **Snipe** — if you own a ready **Cactus Sniper**, target any opponent anywhere.
-   Every sniper you already own makes the next one **25 gold dearer**.
-7. **Support items** — at most **one per turn** (antidote, heal, swap, mine, rocket).
-8. **Shovel** — buy it once (1000 gold) to dig up your **own** plants for a partial
-   refund. It has 5 upgrades (500 → 1000 → 2000 → 4000 → 8000 gold), each adding +10%
-   refund up to **50%** of a plant's cost (e.g. a 100-gold plant refunds 50 at max).
-9. **Get hit** — enemy plants fire the moment you **cross** their line — you do not
-   have to stop in it — dealing damage and effects (slow, root, poison, knockback…).
-   Drop to 0 HP and you respawn at your last checkpoint — a setback, not elimination.
-10. **Win** — first to the target number of laps takes the garden.
+Choose a map, game mode, and players. Each seat can be Human, Baby, Easy, Medium, or
+Hard. Built-in maps are **Acorn Patch (Tiny)**, **Clover Court (Mini)**,
+**Sprout Yard (Small)**, **Twin Groves (Medium)**, and **Three Orchards (Large)**.
 
-### Fortresses
-| Plant | Cost | Recharge | Role |
-|-------|------|----------|------|
-| 🌱 Pea Turret | 20 | 1 | Straight line 3, solid damage |
-| ❄️ Snow Sprout | 26 | 2 | Straight line 2, **slows** whoever crosses |
-| 🎋 Cattail Catapult | 34 | 2 | Straight line 4, **knocks back** along their path |
-| 🌵 Bramble Trap | 24 | 2 | Radius 1, **roots** (skips their move) |
-| 🏹 Cactus Sniper | 46 **+25 each owned** | 4 | Global target, high damage, long cooldown |
-| 🌻 Sunbud | 22 | 3 | No attack — generates 6 gold every turn |
-| 🔥 Torchwood Booster | 30 | 3 | Buffs adjacent friendly attack plants |
+| Mode | Players | Win condition |
+| --- | --- | --- |
+| Race | 2–4 | First player to reach the lap goal |
+| 2v2 | Exactly 4 | First finisher wins for their team; seats 1+4 face seats 2+3 |
+| Survival | 2–4 | Last player alive; losing all HP eliminates you |
+
+1. **Roll and move.** Follow the arrows on one-way roads and choose a route at
+   forks. A lucky clover lets you reroll. Built-in split lanes have equal lengths,
+   so route choices depend on tiles and enemy defenses.
+2. **Visit checkpoints.** On maps requiring checkpoints, a lap counts only after
+   visiting every checkpoint before crossing Start. Race and 2v2 default to two laps.
+3. **Resolve tiles.** Gifts, hazards, mixed tiles, item tiles, and global events
+   can change your resources, HP, items, and effects.
+4. **Build during the action phase.** Spend **sun** on empty plots. Directional
+   plants preview their firing line; other plants provide economy, protection,
+   area effects, or special abilities. Planting recharge and firing cooldown are
+   separate limits. You can build multiple plants when funds, plots, and recharge allow.
+5. **Use items and abilities.** Fire ready Banana Launchers, manage your items,
+   or unlock the Item Shop for **500 sun**. Shop stock replenishes over your own
+   turns; item tiles can award items without unlocking the shop.
+6. **Survive enemy coverage.** Many plants trigger as you cross their area;
+   some activate only when you stop. In Race and 2v2, reaching zero HP returns you
+   to your last checkpoint, restores HP, and raises maximum HP by 25 by default.
+   Survival eliminates you instead.
+7. **Rebuild with the shovel.** Unlock it for **25 sun** to remove your own plants.
+   Five upgrades cost **10 / 20 / 40 / 80 / 160 sun**, raising refunds from zero
+   to 50% in 10% increments.
+
+Default starting resources are **300 HP, 50 sun, one clover, one Antidote, and one
+First-Aid Berry**, plus **5 passive sun per own turn**. Advanced settings can
+change starting resources, income, lap goals, and other game parameters.
+
+### Plants
+
+Some useful building blocks, at their default prices:
+
+| Plant | Sun | Role |
+| --- | ---: | --- |
+| Sunflower | 50 | Produces 10 sun each upkeep |
+| Twin Sunflower | 125 | Produces 20 sun each upkeep |
+| Peashooter | 100 | 20 damage along a three-cell firing line |
+| Repeater | 250 | 40 damage along a four-cell firing line |
+| Torchwood | 175 | Doubles adjacent friendly attack plants' damage and adds one range |
+| Wall-nut | 50 | Sacrifices itself to save one nearby owned plant from destruction |
+| Tall-nut | 125 | Two shield hits; one hit protects all nearby owned plants from a mine blast |
+| Bamboo Shoot | 275 | Damage and two-tile knockback along a four-cell firing line |
+| Chard Guard | 300 | Five-tile knockback, with three uses |
+| Banana Launcher | 400 + 400 per owned | Manually targets an opponent anywhere for 120 damage |
+| Puff-shroom | 5 | Temporarily claims a plot; withers after ten of your rounds |
+
+The in-game **Almanac** covers all plants, recharge times, effects, and targeting
+rules. Current definitions live in [shared/data.js](shared/data.js).
 
 ### Support items
-💊 Antidote (cleanse all debuffs) · 🍓 First-Aid Berry (+6 HP) · 🌀 Warp Whistle (swap
-places) · 💣 Spore Mine (3-turn fuse, 3×3 blast, destroys fortresses) · 🚀 Seeker
-Rocket (destroy one fortress). The in-game **📖 Almanac** documents everything.
+
+| Item | Sun | Effect and timing |
+| --- | ---: | --- |
+| Antidote | 50 | Removes **one chosen** negative effect |
+| First-Aid Berry | 75 | Restores 60 HP |
+| Blind Box | 100 | Opens into a random support item; sold only in the shop |
+| Aegis Charm | 125 | Before rolling: blocks effects through the next move; stack a second to block damage too |
+| Calculated Gamble | 200 | Before rolling: choose 1–6 instead of rolling |
+| Seeker Rocket | 200 | Targets an enemy plant; defensive plants can intercept it |
+| Spore Mine | 300 | Explodes after two of your turns, damaging players and destroying plants in a 3×3 area |
+| Warp Whistle | 500 | After rolling: swaps positions with an opponent; requires a map with checkpoints |
+
+By default, items costing **less than 125 sun** can be used repeatedly in a turn.
+More expensive items share **one use per turn**, with an exception allowing a
+second Aegis to stack on the first. Individual items also have phase and target
+restrictions. The UI shows which items are currently usable.
+
+## Online multiplayer
+
+Create a room, choose its map and mode, and share the five-letter room code. The
+host can set AI levels, edit game settings, arrange seats for teams, and load
+configuration presets. Players ready up before the host starts.
+
+The server owns dice, events, movement, and legal actions. Reconnect or refresh to
+resume the same seat. If the host enables AI takeover, a disconnected human is
+temporarily played by **Medium**; otherwise the game waits for them. Reclaiming
+the seat returns control to the player.
+
+**Watch a game** joins as a read-only spectator when the host permits it. Action
+confirmation is a per-device preference. **Account** lets you change your display
+name and avatar, view match history, and log out.
+
+## AI difficulties
+
+- **Baby** preserves the original Easy policy, including its random builds and item decisions.
+- **Easy** keeps planting income like Medium, then spends on random affordable plants
+  facing the road. It uses basic Berry healing and occasional random legal items;
+  it does not plan formations, routes, combos, or shop purchases.
+- **Medium** retains the previous Hard policy.
+- **Hard** evaluates routes and action sequences, builds economy toward a
+  400-sun income target, and places defended formations around map objectives.
+  It separates lasting strategic threats from immediate opportunities and plans
+  item use, plant removal, and finishing moves using public game state.
+
+Easy was evaluated on **2,000 fresh-seed games** across Race 1v1/FFA, 2v2, and
+Survival 1v1/FFA. Within the agreed Race/team duration window (all games for
+Survival), Easy beat Baby **83.5–92.8%**, while Medium beat Easy **97.2–100%**.
+Race FFA Easy–Baby had 71/200 turn-limit outcomes, retained in the full results;
+its in-window rate is 88/104, compared with 108/200 wins across all games.
+[Results, confidence intervals, plant counts, and limits](docs/ai/easy/README.md).
+
+The current Hard revision spaces Snow Pea, Goo Peashooter, and Witch Hazel
+firing regions at least six road steps apart, uses a four-step gap for Bramble,
+and requires Tall-nut cover for
+Repeater/Torchwood formations. Ordinary Peashooters are reserved for Mine
+blocking plans. See the [measurements and the human-replay comparison](docs/ai/hard/bramble-spacing/README.md)
+for the earlier spacing experiment. In Race and 2v2, Snow Pea and Bramble now
+wait until an opponent completes the first lap in games with two or more laps;
+one-lap games use 60% of the checkpoint route. Bamboo and Witch remain available
+earlier. Survival has no lap timing restriction. See the
+[current measurements and remaining weaknesses](docs/ai/hard/random-scale-20261221/README.md).
+The current policy was measured on 1,000 games using 100 fresh map/seed groups:
+Race and Survival each used one Hard against three Medium bots, and 2v2 used
+two Hard against two Medium bots.
+
+The earlier release policy (`021aa930…`) was evaluated against Medium on **1,000 games using 500
+random seed pairs**, with original engine RNG on built-in Medium/Large maps.
+The following results describe that earlier policy, not the current revision.
+
+| Mode | Wins within the agreed duration window | Wins across all games |
+| --- | ---: | ---: |
+| Race 1v1 | 157/187 (84.0%) | 165/200 (82.5%) |
+| FFA: two Hard and two Medium players | 111/143 (77.6%) | 155/200 (77.5%) |
+| 2v2: Hard team vs Medium team | 148/171 (86.5%) | 169/200 (84.5%) |
+
+The duration window is 0.5–2× a recorded human game, normalized for player count
+and route length. Short and long games remain in the full-sample results; seven
+FFA Large games hit the turn limit. Survival was measured separately without
+that duration filter: **167/200 (83.5%)** in 1v1 and **156/200 (78.0%)** with four
+players. These results do not establish performance on custom maps or against humans.
+
+[Evaluation method and limits](docs/ai/hard/random-evaluation.md) ·
+[Hard design and research](docs/ai/hard/README.md)
 
 ## Custom maps
 
-**In the app:** pick **🛠 Map maker** from the title screen to draw your own board — click cells
-to lay one-way roads, drop a start and checkpoints, watch it validate live (tiles / plots /
-checkpoints, or the exact error), then **save** it to your account, **▶️ Test play** it in local
-hotseat, and optionally **🌍 share it publicly**. You can also **⬇ download** a map to a `.json`
-file and **⬆ upload** one back. In an online lobby the host can pick any built-in, personal, or
-community map, or **⬆ upload a map file** to use just for that room (no account save needed). Saved
-and uploaded maps are validated server-side with the same builder the engine uses, so a shared map
-is always playable.
+Open **Map Maker** to draw roads, place Start and checkpoints, validate the map,
+save it, and test it in Local. Maps can be shared publicly or downloaded and
+uploaded as JSON. Online hosts can select built-in, personal, or community maps,
+or upload a map for that room. User maps are validated server-side.
 
-**By hand:** maps are also plain JSON in **`public/maps/`** — edit them or add your own; no code
-changes. List your files in `public/maps/index.json`, then each file looks like:
+Built-in map JSON lives in `public/maps/`; add its ID to
+[public/maps/index.json](public/maps/index.json) to include a new map. For example:
 
-```jsonc
+```json
 {
-  "id": "small",
-  "name": "Sprout Yard",
-  "blurb": "shown on the setup card",
-  "requireCheckpoints": true,      // a lap only counts once every checkpoint is visited
-  "start": [1, 9],
-  "checkpoints": [[1, 5], [17, 1], [17, 9]],
-  "paths": [                       // roads are ONE-WAY, in waypoint order
-    { "waypoints": [[1, 9], [1, 1], [5, 1]], "closed": false },
-    { "waypoints": [[5, 1], [5, -1], [11, -1], [11, 1]], "closed": false },
-    { "waypoints": [[5, 1], [5, 3], [11, 3], [11, 1]], "closed": false }
+  "id": "example",
+  "name": "Split Garden",
+  "blurb": "Two routes through a small garden",
+  "requireCheckpoints": true,
+  "start": [0, 6],
+  "checkpoints": [[0, 3], [11, 3]],
+  "paths": [
+    { "waypoints": [[0, 6], [0, 0], [3, 0]], "closed": false },
+    { "waypoints": [[3, 0], [3, -2], [8, -2], [8, 0]], "closed": false },
+    { "waypoints": [[3, 0], [3, 2], [8, 2], [8, 0]], "closed": false },
+    { "waypoints": [[8, 0], [11, 0], [11, 6], [0, 6]], "closed": false }
   ]
 }
 ```
 
-Rules of the format:
-- Consecutive waypoints must **share a row or column**; the loader fills in every cell.
-- The **order** of waypoints is the direction of travel. A cell must never be driven in
-  two directions — build alternate lanes instead of reusing a road backwards.
-- Two paths that **share a cell** join there: a cell with 2 outgoing roads is a **fork**,
-  with 2 incoming roads a **merge**.
-- Keep both lanes of a split the **same number of steps** so neither is a free shortcut
-  (the example above: 2+6+2 = 10 each).
-- `start` and every `checkpoint` must sit on a road. Buildable plots are generated
-  automatically around the roads (`CONFIG.plotReach` in `game/data.js`).
+Consecutive waypoints must share a row or column. Their order defines travel
+direction; shared cells connect paths into forks and merges. Start and checkpoints
+must lie on roads, and every road tile must have an outgoing edge. Keep alternative
+lanes equally long when designing a race without shortcuts. Buildable plots are
+generated around roads using `CONFIG.plotReach`.
 
-## Run locally (Node in WSL)
+## Build and deploy
 
-```bash
-npm start            # online server (static + WebSocket) at http://localhost:3000
-npm run serve:static # static-only dev server (no WebSocket), same port
-```
+`npm run build` copies shared code and checks required assets and map JSON. It
+does not bundle the frontend or deploy the application.
 
-`npm start` runs `server/index.js` — one process serving the static client over HTTP **and**
-the realtime game over WebSocket (`/ws`) on the same origin (see `ONLINE_PLAN.md`). Both
-commands first sync `shared/` → `public/game/`. Use a server (or any static host) rather than
-opening `public/index.html` from disk — map JSON is fetched over HTTP, which `file://` blocks.
-
-### Play online
-
-From the title screen pick **🌐 Online multiplayer**. One player **creates a room** (picks the
-map & laps) and shares the 5-letter code — there's a **📋 Copy** button in the lobby and on the
-in-game board; others **join** with it. The host can fill empty
-seats with **AI** and tune the **full game settings** (everyone in the lobby can see them;
-only the host edits). The host also chooses whether a **disconnected player is covered by AI**
-(keeps the game moving) or the game **waits** for them. Then everyone readies up and the host starts. The server is authoritative:
-it owns the dice/draws (seeded RNG), drives the token walk, and only accepts a move from the
-player whose turn it is — so every tab stays perfectly in sync. If someone drops or refreshes,
-they **rejoin the same seat** (their turn is played by the AI meanwhile, so the game never
-stalls). The **“Ask to confirm my actions”** setting is per-player — each device decides for
-itself. Anyone can also **👁 watch a game** read-only with its room code (the host can turn
-spectators off in the lobby). **🛋️ Local hotseat** (pass one device around) still works exactly
-as before.
-
-**Accounts.** The app opens on a **login screen** — sign up or log in first, then choose Local
-or Online. A dedicated **account page** (chip in the top-right of the menu) lets you edit your
-**display name and avatar** (emoji or an uploaded photo), see your **match history**, and log
-out. Your profile and history are saved server-side; config **presets** can be saved and loaded
-by the host in the lobby. Auth and storage are self-contained (scrypt + signed tokens); the store runs on a **JSON file** by
-default (no database to install) or on **Postgres** (set `GG_PG_URL` — e.g. a free Supabase/Neon
-DB) so it can be deployed on a free host with no persistent disk. See [DEPLOY.md](DEPLOY.md). The server also **rate-limits** login/register (per IP) and gameplay intents (per
-connection) and caps WebSocket frame size, to blunt brute-force and spam (tunable via the
-`GG_RL_*` / `GG_WS_MAX` env vars).
-
-## Build & deploy
-
-```bash
-npm run build      # verifies public/ is publishable
-```
-
-Netlify config (`netlify.toml`): build command `npm run build`, publish directory `public`.
+The full app needs **one persistent Node process**, with HTTP, REST, and `/ws`
+served on the same origin. A static-only Netlify deployment cannot provide the
+account and multiplayer APIs. Use `npm ci` to install dependencies and `npm start`
+to launch the service. See [DEPLOY.md](DEPLOY.md) for deployment instructions.
 
 ## Project layout
-The **rules code lives in `shared/`** — the single source of truth, shared verbatim by
-the browser client and (later) an authoritative server. `npm run build` / `npm start`
-copy `shared/*.js` into `public/game/` via `scripts/sync-shared.js`; those copies are
-build artifacts (gitignored), so **edit `shared/`, never `public/game/`**.
 
-- `shared/data.js` — fortress/item/gift/hazard tables and tuning (pure data).
-- `shared/maps.js` — map JSON loader + graph builder.
-- `shared/engine.js` — pure game logic (no DOM; also runnable under Node; deterministic from a seed).
-- `shared/ai.js` — pure AI (`AI.decide` / `AI.apply`).
-- `public/index.html` — entry; loads React + htm (CDN) and the game scripts from `/game/`.
-- `public/game/*.js` — **generated** copies of `shared/*` (do not edit; `npm run sync` refreshes them).
-- `public/maps/*.json` — the maps (edit these to make your own board).
-- `public/app.js` — React UI (home menu, setup, pannable board, controls, online lobby, map maker).
-- `public/net.js` — browser WebSocket client for online play (loaded before `app.js`).
-- `public/styles.css` — all styling and plant animations.
-- `server/` — online server: `index.js` (HTTP static + REST + WS), `rooms.js` (RoomManager +
-  lobby + AI-takeover), `gameloop.js` (intent → engine), `protocol.js`, `maps-loader.js`,
-  `db.js` (portable JSON store), `auth.js` (scrypt + signed tokens), `rest.js` (auth/me/matches/
-  presets/maps), `maps-loader.js` (loads built-in maps + `validateMap` for user maps),
-  `ratelimit.js` (auth/WS abuse guards), plus `test/` (headless).
-- `server.js` — tiny static-only dev server (`npm run serve:static`).
-- `scripts/build.js` — Netlify build (sync + verify). `scripts/sync-shared.js` — `/shared` → `public/game`.
+Edit rules in **`shared/`**, the source used by both browser and server.
+`public/game/` is generated and gitignored; refresh it with `npm run sync`.
+
+| Path | Purpose |
+| --- | --- |
+| `shared/data.js` | Plant, item, effect, event, and configuration definitions |
+| `shared/maps.js` | Map validation and graph construction |
+| `shared/engine.js` | Game rules and seeded state transitions |
+| `shared/ai.js` | AI dispatch, Baby, Easy, and Medium policies |
+| `shared/ai-hard.js` | Hard strategy and action search |
+| `shared/appearance.js` | Stable bot portrait IDs and asset paths |
+| `public/app.js` | React screens, board, controls, lobby, and Map Maker |
+| `public/net.js` | Browser WebSocket client |
+| `public/styles.css`, `public/fonts/`, `public/board-marks.png` | Visual design and assets |
+| `public/maps/` | Built-in maps and map index |
+| `public/art/` | Plant, item, bot, and interface SVGs with an asset manifest |
+| `art/garden.js`, `scripts/build-art.js` | Editable original vector illustrations and export |
+| `server/index.js` | HTTP, REST, and WebSocket entry point |
+| `server/rooms.js`, `server/gameloop.js` | Room lifecycle, AI takeover, and intent handling |
+| `server/test/` | Headless server checks |
+| `scripts/ai-hard/` | AI experiments, simulations, and diagnostics |
+| `scripts/ui-fixtures/` | Reproducible UI scenes and browser checks |
+| `scripts/build.js`, `scripts/sync-shared.js` | Build verification and shared-code sync |
+
+[Development checklist](ROADMAP.md)
