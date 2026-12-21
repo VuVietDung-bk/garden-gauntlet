@@ -1,0 +1,2 @@
+const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+module.exports=function rulesVersion(){const root=path.resolve(__dirname,'..'),files={};for(const file of ['shared/data.js','shared/maps.js','shared/engine.js','shared/ai.js','shared/ai-hard.js','server/gameloop.js'])files[file]=createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex');return{id:createHash('sha256').update(JSON.stringify(files)).digest('hex'),files};};

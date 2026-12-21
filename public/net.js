@@ -73,6 +73,11 @@
     return true;
   };
   GGNet.prototype.spectate = function (opts) { this.send(Object.assign({ t: 'spectate' }, opts)); };
+  GGNet.prototype.exportMatch = function () {
+    if (this.status !== 'open' || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify({ t: 'export_match' }));
+    return true;
+  };
   GGNet.prototype.unspectate = function () { this.send({ t: 'unspectate' }); };
   GGNet.prototype.leave = function () { this.send({ t: 'leave' }); };
   GGNet.prototype.kick = function (opts) { this.send(Object.assign({ t: 'kick' }, opts)); };

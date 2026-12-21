@@ -17,6 +17,8 @@ const M = require('../shared/maps.js');
 const { validateMap } = require('./maps-loader');
 const { performance } = require('node:perf_hooks');
 const createAiObserver = require('./ai-observer');
+const Replay = require('../shared/replay');
+const rulesVersion = require('../scripts/rules-version')();
 
 var MAX_SEATS = 4;
 // Room-code alphabet: base32 without look-alikes (no 0/O/1/I) — easy to read out loud.
@@ -162,6 +164,7 @@ RoomManager.prototype.handle = function (ws, msg) {
     case 'lobby_config': return this.lobbyConfig(ws, msg);
     case 'start': return this.start(ws, msg);
     case 'intent': return this.intent(ws, msg);
+    case 'export_match': return this.exportMatch(ws);
     case 'spectate': return this.spectate(ws, msg);
     case 'unspectate': this.stopSpectating(ws); return true;
     case 'leave': return this.leave(ws);
@@ -518,6 +521,7 @@ RoomManager.prototype.start = function (ws, msg) {
   room.seed = this.newSeed();
   var overrides = Object.assign({}, room.config, { seed: room.seed });
   room.game = this.E.runUpkeep(this.E.createGame(room.mapId, playerConfigs, room.targetLaps, overrides));
+  room.replay = this.newReplay(room);
   room.status = 'playing';
   room.seq = 0;
   this.touch(room);
@@ -525,6 +529,32 @@ RoomManager.prototype.start = function (ws, msg) {
   this.broadcastRoom(room);                                   // status -> playing
   this.broadcast(room, 'state', { game: room.game, seq: 0 }); // initial full state (Buoc 4 increments seq)
   this.drive(room);                                           // if seat 0 is an AI, it starts now
+  return true;
+};
+
+// The recording belongs to the live room, never to match-history rows or broadcast states.
+RoomManager.prototype.newReplay = function (room) {
+  return Replay.create(room.game, { runtime: 'online', aiLevelVersion: this.D.AI_LEVEL_VERSION,
+    rulesAtStart: rulesVersion, catalog: Replay.catalog(this.D), hardEnabled: this.hardEnabled,
+    seed: room.seed, seats: room.seats.filter(function (s) { return s.playerId != null; })
+      .map(function (s) { return { slot: s.slot, playerId: s.playerId }; }) });
+};
+RoomManager.prototype.recordReplay = function (room, before, captured, info) {
+  if (!room.replay) room.replay = this.newReplay(room);
+  Replay.record(room.replay, before, captured.state, Object.assign({}, info, { logs: captured.logs, combat: captured.combat }));
+};
+RoomManager.prototype.exportMatch = function (ws) {
+  var room = this.roomOf(ws);
+  if (!room && ws.spectateCode) {
+    var watched = this.rooms[ws.spectateCode];
+    if (watched && watched.spectators && watched.spectators.get(ws.connId) === ws) room = watched;
+  }
+  if (!room || !room.game || room.game.winner === null) {
+    protocol.send(ws, 'match_export_error', { msg: 'The current match must finish before it can be downloaded.' });
+    return true;
+  }
+  if (!room.replay) room.replay = this.newReplay(room);
+  protocol.send(ws, 'match_export', { data: Replay.exportMatch(room.replay, room.game, { rulesAtExport: rulesVersion }) });
   return true;
 };
 
@@ -542,9 +572,12 @@ RoomManager.prototype.intent = function (ws, msg) {
   if (!seat || seat.playerId === null) { protocol.error(ws, 'no_seat', 'you are not a player in this game'); return true; }
   if (seat.playerId !== room.game.current) { protocol.error(ws, 'not_your_turn', 'wait for your turn'); return true; }
 
-  var next = gameloop.applyIntent(room.game, msg);
+  var before = room.game;
+  var captured = Replay.capture(this.E, function () { return gameloop.applyIntent(before, msg); });
+  var next = captured.state;
   if (next === room.game) { protocol.error(ws, 'rejected', 'that action is not allowed right now'); return true; }
 
+  this.recordReplay(room, before, captured, { source: 'human', action: msg });
   room.game = next;
   room.seq += 1;
   room.actionLog.push({ slot: seat.slot, playerId: seat.playerId, action: gameloop.loggableIntent(msg), at: Date.now() });
@@ -595,15 +628,18 @@ RoomManager.prototype.recordMatch = function (room) {
 // per STEP_DELAY, broadcasting {t:'step'} each time, until it reaches a fork (pause for the
 // player's choice), the action phase, or a win. Guarded by room.pumping against re-entry.
 RoomManager.prototype.pumpMovement = function (room) {
-  if (room.pumping || !room.game || room.game.phase !== 'move') return;
+  if (this.shuttingDown || room.pumping || !room.game || room.game.phase !== 'move') return;
   room.pumping = true;
   var self = this;
   var tick = function () {
     // Bail if the room went away or the game ended/left the move phase between ticks.
-    if (self.rooms[room.code] !== room || room.status !== 'playing' || room.game.phase !== 'move') {
+    if (self.shuttingDown || self.rooms[room.code] !== room || room.status !== 'playing' || room.game.phase !== 'move') {
       room.pumping = false; return;
     }
-    var next = self.E.advanceMove(room.game, null);
+    var before = room.game;
+    var captured = Replay.capture(self.E, function () { return self.E.advanceMove(before, null); });
+    var next = captured.state;
+    self.recordReplay(room, before, captured, { source: 'automatic', action: { type: 'advanceMove' } });
     room.game = next;
     room.seq += 1;
     self.touch(room);
@@ -637,6 +673,7 @@ RoomManager.prototype.needsAI = function (room) {
 // Central "what happens next" after any state change: walk a pending move, else let the AI act
 // if the current seat has no live human, else wait for that human's intent.
 RoomManager.prototype.drive = function (room) {
+  if (this.shuttingDown) return;
   if (this.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
   if (room.conns.size === 0) return;    // nobody watching — pause AI/pump until someone (re)joins
   if (room.pumping) return;
@@ -645,23 +682,24 @@ RoomManager.prototype.drive = function (room) {
 };
 
 RoomManager.prototype.scheduleAi = function (room) {
+  if (this.shuttingDown) return;
   if (room.aiTimer) return;              // one pending AI tick at a time
   var self = this;
   room.aiTimer = setTimeout(function () {
     room.aiTimer = null;
-    if (self.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
+    if (self.shuttingDown || self.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
     if (room.pumping) return;
     if (room.game.phase === 'move') { self.drive(room); return; }
     if (!self.needsAI(room)) return;     // a human reconnected and took the seat back
 
     // budget per turn so a wedged AI can never loop forever
     if (room.aiTurn !== room.game.turn) { room.aiTurn = room.game.turn; room.aiActs = 0; }
-    var g = room.game, next;
+    var g = room.game, next, captured, chosen = { type: 'endTurn' }, attempted;
     var seat = self.seatOfPlayer(room, g.current);
     var level = seat.kind === 'human' ? self.D.DEFAULT_AI_LEVEL : g.players[g.current].aiLevel;
     var event = { mode: g.gameMode, level: level, ms: 0, decision: false };
     if (room.aiActs >= AI_MAX_ACTIONS) {
-      next = self.E.endTurn(g);
+      captured = Replay.capture(self.E, function () { return self.E.endTurn(g); }); next = captured.state;
       event.cap = true; event.fallback = true; event.reason = 'turn-cap';
     } else {
       room.aiActs += 1;
@@ -671,17 +709,22 @@ RoomManager.prototype.scheduleAi = function (room) {
         if (level === 'hard' && !self.hardEnabled) { event.fallback = true; event.reason = 'hard-disabled'; }
         var act = self.AI.decide(g, options);
         event.ms = performance.now() - started; event.action = act.type;
-        next = self.AI.apply(g, act);
+        chosen = act;
+        captured = Replay.capture(self.E, function () { return self.AI.apply(g, act); }); next = captured.state;
         if (next === g && act.type !== 'endTurn') {
-          next = self.E.endTurn(g); event.rejected = true; event.fallback = true; event.reason = 'engine-rejected';
+          attempted = act; chosen = { type: 'endTurn' };
+          captured = Replay.capture(self.E, function () { return self.E.endTurn(g); }); next = captured.state; event.rejected = true; event.fallback = true; event.reason = 'engine-rejected';
         }
       } catch (error) {
         event.ms = performance.now() - started; event.errors = true; event.fallback = true;
         event.reason = 'policy-error'; event.error = error.name;
-        next = self.E.endTurn(g);
+        attempted = chosen; chosen = { type: 'endTurn' };
+        captured = Replay.capture(self.E, function () { return self.E.endTurn(g); }); next = captured.state;
       }
     }
     self.aiObserver.record(event);
+    self.recordReplay(room, g, captured, { source: seat.kind === 'human' ? 'takeover' : 'ai',
+      action: chosen, attemptedAction: attempted, aiLevel: options ? options.level : level, reason: event.reason });
     room.game = next;
     room.seq += 1;
     room.actionLog.push({ slot: self.slotOfPlayer(room, g.current), ai: true, at: Date.now() });
@@ -819,6 +862,7 @@ RoomManager.prototype.destroyRoom = function (room) {
 };
 
 RoomManager.prototype.onClose = function (ws) {
+  if (this.shuttingDown) return;
   if (ws.spectateCode) { this.stopSpectating(ws); return; }   // viewers hold no seat
   var room = this.roomOf(ws);
   if (room) this.detach(ws, room);
@@ -842,7 +886,7 @@ function serializeRoom(D, room) {
       return seat;
     }),
     game: room.game || null, seed: (room.seed == null ? null : room.seed),
-    actionLog: room.actionLog || [], seq: room.seq || 0,
+    replay: room.replay || null, actionLog: room.actionLog || [], seq: room.seq || 0,
     createdAt: room.createdAt, lastActivity: room.lastActivity
   };
   // a custom/upload map lives only in RAM (D.MAPS) — carry its definition so a restored LOBBY
@@ -853,6 +897,7 @@ function serializeRoom(D, room) {
 
 // Debounced: snapshot every non-ended room at most once per persistMs.
 RoomManager.prototype.schedulePersist = function () {
+  if (this.shuttingDown) return;
   if (!this.db || !this.db.saveRooms || this._persistTimer) return;
   var self = this;
   this._persistTimer = setTimeout(function () {
@@ -863,6 +908,15 @@ RoomManager.prototype.schedulePersist = function () {
     });
   }, this.persistMs);
   if (this._persistTimer.unref) this._persistTimer.unref();   // never keep the process alive just to snapshot
+};
+RoomManager.prototype.shutdown = function () {
+  this.shuttingDown = true;
+  if (this._persistTimer) { clearTimeout(this._persistTimer); this._persistTimer = null; }
+  Object.values(this.rooms).forEach(function (room) {
+    if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
+    if (room.reapTimer) { clearTimeout(room.reapTimer); room.reapTimer = null; }
+  });
+  return this.persistNow();
 };
 RoomManager.prototype.persistNow = function () {
   if (!this.db || !this.db.saveRooms) return Promise.resolve();
@@ -909,7 +963,7 @@ RoomManager.prototype._restoreOne = function (data) {
         aiLevel: s.kind === 'ai' ? restoredLevel(s.aiLevel) : s.aiLevel, playerId: (s.playerId == null ? null : s.playerId), resumeToken: s.resumeToken || null };
     }),
     game: game, seed: (data.seed == null ? null : data.seed),
-    actionLog: data.actionLog || [], seq: data.seq || 0,
+    replay: data.replay || null, actionLog: data.actionLog || [], seq: data.seq || 0,
     conns: new Map(), spectators: new Map(),
     createdAt: data.createdAt || Date.now(), lastActivity: Date.now()
   };

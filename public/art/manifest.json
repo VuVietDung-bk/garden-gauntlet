@@ -68,7 +68,7 @@
       "name": "Repeater",
       "src": "/art/plants/repeater.svg",
       "directional": true,
-      "bytes": 1044
+      "bytes": 1088
     },
     {
       "kind": "plants",

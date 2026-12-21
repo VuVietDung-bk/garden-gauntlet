@@ -9,8 +9,15 @@ node_modules/
 /public/game/maps.js
 /public/game/ai.js
 /public/game/ai-hard.js
+/public/game/replay.js
+/public/game/rules.js
 /node_modules
 docs/
+!docs/
+docs/*
+!docs/replays/
+docs/replays/*
+!docs/replays/README.md
 
 /server/.data/
 

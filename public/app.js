@@ -8,6 +8,7 @@
   var D = window.GGData;
   var E = window.GGEngine;
   var AI = window.GGAI;
+  var Replay = window.GGReplay;
   var Appearance = window.GGAppearance;
   var AI_DELAY = 600;        // fixed pace for computer turns, so they stay watchable
   // Safety valve against a hang, NOT a rule — it must sit above the longest honest turn or
@@ -1171,7 +1172,13 @@
         </div>
         <div class="board-messages">${props.notice ? html`<div class="board-notice note warn" role="alert">${props.notice}</div>` : null}${props.result ? html`<${EventReveal} result=${props.result} />` : null}</div>
       </div>
-      <ul class="board-legend" aria-label="Map legend"><li><span class="tile-mark mark-gift"></span>Gift</li><li><span class="tile-mark mark-debuff"></span>Hazard</li><li><span class="tile-mark mark-checkpoint"></span>Checkpoint</li><li><span class="legend-plot"></span>Build plot</li></ul>
+      <div class="board-footer">
+        <ul class="board-legend" aria-label="Map legend"><li><span class="tile-mark mark-gift"></span>Gift</li><li><span class="tile-mark mark-debuff"></span>Hazard</li><li><span class="tile-mark mark-checkpoint"></span>Checkpoint</li><li><span class="legend-plot"></span>Build plot</li></ul>
+        <label class="cfg-toggle mini board-confirm" title="Only affects your device">
+          <input type="checkbox" checked=${props.confirmActions} onChange=${props.onToggleConfirm} />
+          <span>Confirm actions</span>
+        </label>
+      </div>
       ${props.controlsHost ? ReactDOM.createPortal(fields, props.controlsHost) : null}
       ${props.actionsHost ? ReactDOM.createPortal(actions, props.actionsHost) : null}
     </section>`;
@@ -1599,7 +1606,64 @@
     var _sending = useState(false), sending = _sending[0], setSending = _sending[1];
     var _notice = useState(null), notice = _notice[0], setNotice = _notice[1];
     useEffect(function () { return function () { clearInterval(rollTimer.current); }; }, []);
-    function setGame(g) { if (!online) setLocalGame(g); }
+    var recording = useRef(null);
+    if (!online && !recording.current) recording.current = Replay.create(game, {
+      runtime: 'local', aiLevelVersion: D.AI_LEVEL_VERSION, rulesAtStart: window.GGReplayRules,
+      catalog: Replay.catalog(D)
+    });
+    function setGame(g, captured, info) {
+      if (online) return;
+      var before = latestGame.current;
+      Replay.record(recording.current, before, g, Object.assign({}, info, captured && { logs: captured.logs, combat: captured.combat }));
+      latestGame.current = g;
+      setLocalGame(g);
+    }
+    function applyLocal(action, apply, source, extra) {
+      var before = latestGame.current;
+      var captured = Replay.capture(E, function () { return apply(before); });
+      if (captured.state !== before) setGame(captured.state, captured, Object.assign({ action: action, source: source || 'automatic' }, extra));
+      return captured.state;
+    }
+    var exportPending = useRef(false), exportTimer = useRef(null);
+    var _exportBusy = useState(false), exportBusy = _exportBusy[0], setExportBusy = _exportBusy[1];
+    var _exportNote = useState(null), exportNote = _exportNote[0], setExportNote = _exportNote[1];
+    function saveMatch(data) {
+      var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url;
+      link.download = 'garden-gauntlet-' + (data.finalState.gameMode || 'race') + '-' + data.startedAt.replace(/[^0-9TZ]/g, '-') + '.json';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      setExportNote(data.complete ? 'JSON downloaded.' : 'JSON downloaded. Earlier turns are unavailable for this match.');
+    }
+    function finishExport(message) {
+      exportPending.current = false; clearTimeout(exportTimer.current); setExportBusy(false);
+      if (message) setExportNote(message);
+    }
+    function downloadMatch() {
+      if (exportPending.current || latestGame.current.winner === null) return;
+      setExportNote(null);
+      if (!online) {
+        try { saveMatch(Replay.exportMatch(recording.current, latestGame.current, { rulesAtExport: window.GGReplayRules })); }
+        catch (error) { setExportNote('Could not prepare JSON. Please try again.'); }
+        return;
+      }
+      exportPending.current = true; setExportBusy(true);
+      if (!props.net.exportMatch()) { finishExport('Connection lost. Reconnect and try again.'); return; }
+      exportTimer.current = setTimeout(function () { finishExport('Download timed out. Please try again.'); }, 30000);
+    }
+    useEffect(function () {
+      if (!online) return;
+      var off = props.net.on(function (msg) {
+        if (!exportPending.current) return;
+        if (msg.t === 'match_export') {
+          finishExport();
+          try { saveMatch(msg.data); } catch (error) { setExportNote('Could not save JSON. Please try again.'); }
+        } else if (msg.t === 'match_export_error') finishExport(msg.msg);
+        else if (msg.t === '_closed' || msg.t === '_error') finishExport('Connection lost. Reconnect and try again.');
+      });
+      return function () { off(); clearTimeout(exportTimer.current); };
+    }, []);
     var _ui = useState({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null });
     var ui = _ui[0], setUi = _ui[1];
     var _tab = useState('build'); var tab = _tab[0], setTab = _tab[1];
@@ -1717,7 +1781,7 @@
     useEffect(function () {
       if (online) return;
       if (game.phase !== 'move') return;
-      var t = setTimeout(function () { setGame(E.advanceMove(game, null)); }, STEP_DELAY);
+      var t = setTimeout(function () { applyLocal({ type: 'advanceMove' }, function (g) { return E.advanceMove(g, null); }); }, STEP_DELAY);
       return function () { clearTimeout(t); };
     }, [game]);
 
@@ -1727,7 +1791,7 @@
       if (online) return;   // online: the current player presses Move (or the server-side AI does)
       if (game.phase === 'rolled' && !rolling && game.winner === null &&
           (game.players[game.current].rerolls <= 0 || game.chosenRoll)) {
-        var t = setTimeout(function () { setGame(E.commitMove(game)); }, 550);
+        var t = setTimeout(function () { applyLocal({ type: 'move' }, E.commitMove); }, 550);
         return function () { clearTimeout(t); };
       }
     }, [game, rolling]);
@@ -1746,14 +1810,13 @@
       if (game.phase === 'rolled' && (p.rerolls <= 0 || game.chosenRoll)) return; // auto-commit effect has it
       if (aiTurn.current !== game.turn) { aiTurn.current = game.turn; aiActs.current = 0; resetUi(); }
       var t = setTimeout(function () {
-        if (aiActs.current >= AI_MAX_ACTIONS) { setGame(E.endTurn(game)); return; }
+        if (aiActs.current >= AI_MAX_ACTIONS) { applyLocal({ type: 'endTurn' }, E.endTurn, 'ai', { reason: 'turn-cap' }); return; }
         aiActs.current += 1;
         var act = AI.decide(game);
         if (act.type === 'roll') { doRoll(act); return; }      // keep the dice animation and AI turn memory
-        var next = AI.apply(game, act);
-        // engine rejected the action -> end the turn rather than retry it forever
-        if (next === game && act.type !== 'endTurn') next = E.endTurn(game);
-        setGame(next);
+        var next = applyLocal(act, function (g) { return AI.apply(g, act); }, 'ai');
+        // Keep the accepted fallback distinct from the attempted action.
+        if (next === game && act.type !== 'endTurn') applyLocal({ type: 'endTurn' }, E.endTurn, 'ai', { reason: 'engine-rejected', attemptedAction: act });
       }, AI_DELAY);
       return function () { clearTimeout(t); };
     }, [game, rolling, confirm]);
@@ -1767,9 +1830,8 @@
     function act(intent, localFn) {
       setNotice(null);
       if (!online) {
-        var before = latestGame.current, next = localFn(before);
+        var before = latestGame.current, next = applyLocal(intent, localFn, 'human');
         if (next === before) rejectSelection('That action is no longer available.');
-        else setGame(next);
         return;
       }
       if (pending.current) return;
@@ -1784,9 +1846,10 @@
     function doRoll(aiAction) {
       if (rollingNow.current || latestGame.current.phase !== 'roll') return;
       if (online) { act({ a: 'roll' }); return; }
-      var next = aiAction && aiAction.type === 'roll'
-        ? AI.apply(latestGame.current, aiAction) : E.rollDice(latestGame.current);
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setGame(next); return; }
+      var isAI = aiAction && aiAction.type === 'roll';
+      var captured = Replay.capture(E, function () { return isAI ? AI.apply(latestGame.current, aiAction) : E.rollDice(latestGame.current); });
+      var next = captured.state, info = { action: isAI ? aiAction : { type: 'roll' }, source: isAI ? 'ai' : 'human' };
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setGame(next, captured, info); return; }
       rollingNow.current = true;
       setRolling(true);
       var spins = 0;
@@ -1797,7 +1860,7 @@
           rollingNow.current = false;
           setRolling(false);
           setFace(next.dice);
-          setGame(next);
+          setGame(next, captured, info);
         }
       }, 65);
     }
@@ -1975,7 +2038,7 @@
         }
         if (control || e.repeat) return;
         if (!canAct) return;
-        if (e.key === ' ' || e.key === 'Spacebar') { if (!online && phase === 'move') { e.preventDefault(); setGame(E.advanceMove(game, null)); } return; }
+        if (e.key === ' ' || e.key === 'Spacebar') { if (!online && phase === 'move') { e.preventDefault(); applyLocal({ type: 'advanceMove' }, function (g) { return E.advanceMove(g, null); }); } return; }
         if (e.key === 'Enter') {
           if (phase === 'action' && ui.mode === 'idle') { e.preventDefault(); endTurn(); }
           else if (phase === 'rolled' && (online || (p.rerolls > 0 && !game.chosenRoll))) { e.preventDefault(); doMove(); }
@@ -2046,17 +2109,13 @@
                 targetable=${canAct && playerTargetAllowed(game, ui, pl)} onTarget=${function (pid) { onBoardTarget('player-' + pid); }} />`;
             })}
           </div>
-          <label class="cfg-toggle mini" title="Only affects your device">
-            <input type="checkbox" checked=${confirmActions} onChange=${toggleConfirm} />
-            <span>Confirm actions</span>
-          </label>
           <details class="turn-history"><summary>Turn history</summary><${LogPanel} log=${game.log} shown=${sheet === 'info'} /></details>
-          <button class="btn-ghost small quit" onClick=${askQuit}>${props.spectator ? 'Stop watching' : 'Quit to menu'}</button>
+          ${props.spectator ? html`<button class="btn-ghost small quit" onClick=${askQuit}>Stop watching</button>` : null}
         </aside>
 
         <${Board} game=${game} ui=${invalidSelection ? { mode: 'idle' } : ui} canAct=${canAct} floaters=${feedback.floaters} result=${feedback.result}
           onForkClick=${onForkClick} onTarget=${onBoardTarget} onUnavailable=${rejectSelection} notice=${notice}
-          controlsHost=${narrow ? dockHost : toolHost} actionsHost=${actionsHost}
+          controlsHost=${narrow ? dockHost : toolHost} actionsHost=${actionsHost} confirmActions=${confirmActions} onToggleConfirm=${toggleConfirm}
           onFacing=${onFacing} onConfirmBuild=${function () { onBoardTarget(ui.plotId); }} onCancel=${exitBoardChoice} />
 
         <section class="sidebar match-tools" id="match-tools" aria-label="Match tools" data-open=${sheet === 'tools'}>
@@ -2126,6 +2185,8 @@
             <h2 id="match-result-title">${title}</h2>
             <p>${sub}</p>
             <button class="btn-primary big" onClick=${leaveMatch}>${props.spectator ? 'Back to menu' : 'Play again'}</button>
+            <button class="btn-ghost" onClick=${downloadMatch} disabled=${exportBusy}>${exportBusy ? 'Preparing JSON…' : 'Download match JSON'}</button>
+            ${exportNote ? html`<p role="status">${exportNote}</p>` : null}
             <button class="btn-ghost" onClick=${leaveResults}>View final board</button>
           </div>
         <//>`;

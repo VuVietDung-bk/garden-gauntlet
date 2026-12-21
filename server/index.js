@@ -39,15 +39,19 @@ const mapCount = loadMaps(D, M);
 const db = new Db();                         // §8 persistence (portable JSON store)
 const rest = createRest(db);                 // §8/§9 REST endpoints
 const rooms = new RoomManager({ D: D, E: E, AI: AI, db: db });
+let shuttingDown = false;
 // Operators request aggregate diagnostics locally; no public metrics/admin endpoint.
-process.on('SIGUSR2', () => console.log(JSON.stringify(rooms.aiReport())));
+process.on('SIGUSR2', () => console.log(JSON.stringify({ ...rooms.aiReport(), trigger: 'signal' })));
+const aiReportMs = Number(process.env.GG_AI_REPORT_MS === undefined ? 60000 : process.env.GG_AI_REPORT_MS);
+const aiReportTimer = aiReportMs > 0 ? setInterval(() => console.log(JSON.stringify({ ...rooms.aiReport(), trigger: 'interval' })), aiReportMs) : null;
+if (aiReportTimer) aiReportTimer.unref();
 
 const server = http.createServer((req, res) => {
   var url = req.url.split('?')[0];
   // /health for uptime checks / deploy probes.
   if (url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, conns: wss ? wss.clients.size : 0 }));
+    res.writeHead(shuttingDown ? 503 : 200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: !shuttingDown, conns: wss ? wss.clients.size : 0 }));
     return;
   }
   if (rest.owns(url)) { rest.handle(req, res); return; }   // REST (auth / me / matches / presets)
@@ -78,6 +82,7 @@ wss.on('connection', (ws) => {
 // Message router: health ping, then the RoomManager (lobby lifecycle + protocol). Intent →
 // engine routing (Bước 4) will attach here too. Anything unhandled gets a clean error.
 function onMessage(ws, msg) {
+  if (shuttingDown) { protocol.error(ws, 'server_restarting', 'The server is restarting. Reconnect shortly.'); return; }
   if (msg.t === 'ping') { protocol.send(ws, 'pong', { at: Date.now() }); return; }
   if (msg.t === 'auth') { handleWsAuth(ws, msg); return; }
   // Spend an intent token before touching game state (§15.4): a wedged/malicious client can't
@@ -126,5 +131,24 @@ db.init()
     console.error('Database init failed:', e && e.message || e);
     process.exit(1);
   });
+
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const deadline = setTimeout(() => process.exit(1), 25000); deadline.unref();
+  server.close(); clearInterval(heartbeat); if (aiReportTimer) clearInterval(aiReportTimer);
+  try {
+    await rooms.shutdown();
+    console.log(JSON.stringify({ ...rooms.aiReport(), trigger: 'shutdown' }));
+    wss.clients.forEach(ws => ws.close(1012, 'Service restart'));
+    if (db.close) await db.close();
+    process.exit(0);
+  } catch (error) {
+    console.error('Shutdown snapshot failed:', error.code || error.name);
+    process.exit(1);
+  }
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 module.exports = { server: server, wss: wss, rooms: rooms };

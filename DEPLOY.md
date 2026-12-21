@@ -5,8 +5,8 @@ static client over HTTP **and** the realtime game over WebSocket, plus a small R
 accounts / maps / match history. So it must run on a host that keeps a **long-lived Node process**
 (not a pure static/CDN host, and not serverless functions).
 
-> **Netlify / static hosts no longer work for the full app.** The app opens on a required login
-> screen that calls `POST /auth/*`, and online play needs the WebSocket — both need this server.
+> **Netlify / static hosts no longer work for the full app.** Local/Online play uses the account API
+> at `POST /auth/*`, and online play needs the WebSocket — both need this server.
 > (`npm run serve:static` still serves just the board for offline tinkering, but login/online are
 > disabled there.)
 
@@ -42,6 +42,10 @@ Good hosts: **Render** (free web service + Supabase/Neon), **Fly.io** (volume or
 | `GG_PG_SSL` | `true` (default) | SSL for Postgres. Keep default for Supabase/Neon; set `false` only for a local non-TLS DB. |
 | `GG_STEP_MS` | (default 300) | ms between token-walk steps (animation pace). |
 | `GG_AI_MS` | (default 500) | ms between AI actions. |
+| `GG_AI_SLOW_MS` | `1500` | Log a slow decision; this does not stop the AI thinking. |
+| `GG_AI_REPORT_MS` | `60000` | Aggregate AI log interval; `0` disables periodic summaries. |
+| `GG_HARD_ENABLED` | `true` | `false` hides new online Hard choices and runs stored Hard via Medium, retaining its saved ID. Local bots are unaffected. |
+| `GG_RELEASE` | Optional | Operator release label; otherwise a fingerprint of runtime sources is logged. |
 | `GG_REAP_MS` | (default 120000) | grace period a playing room survives with nobody connected. |
 | `GG_ROOM_PERSIST_MS` | (default 3000) | debounce before snapshotting live rooms for restart-resume. |
 | `GG_RESTORE_GRACE_MS` | (default 600000) | how long a room restored after a restart waits for players to return. |
@@ -126,7 +130,7 @@ create a separate empty legacy store.
 2. Render dashboard → **New → Web Service** → connect the repo.
 3. Settings:
    - **Runtime:** Node
-   - **Build command:** `npm ci`
+   - **Build command:** `npm ci && npm run build`
    - **Start command:** `npm start`
    - **Instance type:** Free is fine (it sleeps when idle, but your data lives in Supabase, so
      nothing is lost). Upgrade later if you want it always-on.

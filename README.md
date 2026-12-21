@@ -73,6 +73,15 @@ Default starting resources are **300 HP, 50 sun, one clover, one Antidote, and o
 First-Aid Berry**, plus **5 passive sun per own turn**. Advanced settings can
 change starting resources, income, lap goals, and other game parameters.
 
+At the end of a Local or Online match, choose **Download match JSON** on the
+result screen before leaving. The file contains the map and configuration,
+initial/final states, actions by players and bots, state changes, and full logs
+for later analysis or AI training. This downloads the match you just played;
+past matches in account history do not have a download button.
+
+The versioned format and reconstruction example are documented in
+[docs/replays/README.md](docs/replays/README.md).
+
 ### Plants
 
 Some useful building blocks, at their default prices:
@@ -220,7 +229,9 @@ does not bundle the frontend or deploy the application.
 The full app needs **one persistent Node process**, with HTTP, REST, and `/ws`
 served on the same origin. A static-only Netlify deployment cannot provide the
 account and multiplayer APIs. Use `npm ci` to install dependencies and `npm start`
-to launch the service. See [DEPLOY.md](DEPLOY.md) for deployment instructions.
+to launch the service. On Render, use build `npm ci && npm run build`, start
+`npm start`, and health path `/health`; [render.yaml](render.yaml) is an optional
+Blueprint. See [DEPLOY.md](DEPLOY.md) for deployment and restart instructions.
 
 ## Project layout
 
@@ -235,6 +246,7 @@ Edit rules in **`shared/`**, the source used by both browser and server.
 | `shared/ai.js` | AI dispatch, Baby, Easy, and Medium policies |
 | `shared/ai-hard.js` | Hard strategy and action search |
 | `shared/appearance.js` | Stable bot portrait IDs and asset paths |
+| `shared/replay.js` | Versioned match recording, JSON export, and state reconstruction |
 | `public/app.js` | React screens, board, controls, lobby, and Map Maker |
 | `public/net.js` | Browser WebSocket client |
 | `public/styles.css`, `public/fonts/`, `public/board-marks.png` | Visual design and assets |
@@ -244,6 +256,7 @@ Edit rules in **`shared/`**, the source used by both browser and server.
 | `server/index.js` | HTTP, REST, and WebSocket entry point |
 | `server/rooms.js`, `server/gameloop.js` | Room lifecycle, AI takeover, and intent handling |
 | `server/test/` | Headless server checks |
+| `scripts/release/` | Integration, restart, browser acceptance, and release evidence |
 | `scripts/ai-hard/` | AI experiments, simulations, and diagnostics |
 | `scripts/ui-fixtures/` | Reproducible UI scenes and browser checks |
 | `scripts/build.js`, `scripts/sync-shared.js` | Build verification and shared-code sync |

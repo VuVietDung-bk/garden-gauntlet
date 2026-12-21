@@ -1,0 +1,21 @@
+# Optional Blueprint for a new Render Web Service; the user triggers deployment.
+# Existing services can use the same build/start/health settings in the dashboard.
+services:
+  - type: web
+    name: garden-gauntlet
+    runtime: node
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: "off"
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: GG_PG_URL
+        sync: false
+      - key: GG_SECRET
+        sync: false
+      - key: GG_HARD_ENABLED
+        value: "true"
+      - key: GG_AI_SLOW_MS
+        value: "1500"

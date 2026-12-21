@@ -9,7 +9,7 @@ const path = require('path');
 
 const sharedDir = path.join(__dirname, '..', 'shared');
 const gameDir = path.join(__dirname, '..', 'public', 'game');
-const FILES = ['data.js', 'engine.js', 'maps.js', 'ai-hard.js', 'ai.js', 'appearance.js'];
+const FILES = ['data.js', 'engine.js', 'maps.js', 'ai-hard.js', 'ai.js', 'appearance.js', 'replay.js'];
 
 function syncShared() {
   if (!fs.existsSync(gameDir)) fs.mkdirSync(gameDir, { recursive: true });
@@ -18,7 +18,8 @@ function syncShared() {
     if (!fs.existsSync(src)) { console.error('Missing shared/' + f); process.exit(1); }
     fs.copyFileSync(src, path.join(gameDir, f));
   });
-  return FILES.length;
+  fs.writeFileSync(path.join(gameDir, 'rules.js'), 'window.GGReplayRules=' + JSON.stringify(require('./rules-version')()) + ';\n');
+  return FILES.length + 1;
 }
 
 if (require.main === module) {

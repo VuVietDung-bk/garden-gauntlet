@@ -25,7 +25,7 @@ const plants={
  potato:base()+path('M12 75Q15 48 38 45Q58 36 77 60L81 76Q48 90 12 75Z',C.brown)+path('M38 45L37 34L45 30L49 44',C.cream)+circle(40,25,9,C.clay)+line('M22 66l6 -4m26 7l7 -4m7 9l4 -3'),
  snow:pea(C.blue)+path('M26 18L22 9L35 13L40 4L45 16L57 13L54 24Z',C.cream)+path('M65 18L77 12L82 23L92 26L86 36L91 47L78 52L69 44L61 43Z','#bdd9d4')+ellipse(80,34,7,10,'#638e91')+line('M76 27L84 40M84 27L76 40'),
  chomper:base()+leaves()+stem()+path('M43 54C23 55 14 38 20 21Q33 6 51 16L72 9L80 18L55 35L83 43L75 54L52 44Q53 51 43 54Z',C.violet)+path('M54 20L56 28L65 22L66 15M58 42L64 48L66 40M37 32L48 34',C.cream),
- repeater:base()+leaves()+stem()+path('M20 34C20 14 47 9 61 23L72 18L83 23L83 40L60 44Q37 65 23 49Z',C.dark)+path('M63 38L76 35L86 41L85 57L64 59L55 50Z',C.leaf)+ellipse(81,30,9,12,C.leaf)+ellipse(83,30,4,7,C.ink)+ellipse(83,48,9,12,C.dark)+ellipse(85,48,4,7,C.ink)+path('M27 25Q37 18 46 21','none','stroke="#c1ce9c" stroke-width="5"'),
+ repeater:path('M31 25C18 26 12 18 17 8C22 16 29 14 34 20Z',C.dark)+path('M28 35C14 37 6 29 8 18C16 24 22 20 31 27Z',C.leaf)+path('M29 46C15 54 6 46 7 34C16 39 21 31 30 37Z',C.dark)+pea(),
  puff:puff(),
  torch:base()+path('M25 78L22 43Q47 35 70 43L68 79Q47 88 25 78Z',C.brown)+ellipse(46,43,24,9,C.cream)+ellipse(46,43,14,4,'#6a583d')+path('M31 44C15 29 44 22 36 7C60 13 51 24 64 20C80 34 63 48 49 48Z',C.clay)+path('M40 43C32 32 50 28 48 18C63 31 59 39 52 46Z',C.gold)+line('M30 55L34 70M56 53L52 66L58 76'),
  tallnut:nut(true),

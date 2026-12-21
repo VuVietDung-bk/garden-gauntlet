@@ -16,7 +16,7 @@ console.log('Synced ' + synced + ' shared file(s) -> public/game/');
 const required = [
   'index.html', 'app.js', 'styles.css', 'board-marks.png',
   'game/appearance.js', 'art/manifest.json', 'game/data.js', 'game/maps.js', 'game/engine.js', 'game/ai-hard.js', 'game/ai.js',
-  'maps/index.json'
+  'game/replay.js', 'game/rules.js', 'maps/index.json'
 ];
 
 if (!fs.existsSync(publicDir)) {

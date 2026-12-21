@@ -11,6 +11,15 @@
   var KEEP_FORTRESS_RECORDS = { keepFortressRecords: true };
   var KEEP_OTHER_PLAYERS = { keepOtherPlayers: true };
   var combatObserver;
+  var logObserver;
+
+  // Observe official transitions without raising the bounded on-screen log limit.
+  function observeLog(observer, apply) {
+    var previous = logObserver;
+    logObserver = observer;
+    try { return apply(); }
+    finally { logObserver = previous; }
+  }
 
   // Offline replays can observe a single official action without adding fields
   // to snapshots or changing the log used by the client.
@@ -141,6 +150,7 @@
     if (s.simulatedKnockouts) return;
     s.logSeq = (s.logSeq || 0) + 1;
     s.log.push({ text: text, kind: kind || 'info', seq: s.logSeq });
+    if (logObserver) logObserver(s.log[s.log.length - 1]);
     if (s.log.length > LOG_CAP) s.log.splice(0, s.log.length - LOG_CAP);
   }
   function cur(s) { return s.players[s.current]; }
@@ -1327,6 +1337,7 @@
   }
 
   var ENGINE = {
+    observeLog: observeLog, observeCombat: observeCombat,
     createGame: createGame, runUpkeep: runUpkeep, rollDice: rollDice, useReroll: useReroll,
     commitMove: commitMove, advanceMove: advanceMove, buildFortress: buildFortress,
     fireSniper: fireSniper, useItem: useItem, endTurn: endTurn,
@@ -1351,6 +1362,6 @@
   };
   root.GGEngine = ENGINE;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = Object.assign({}, ENGINE, { observeCombat: observeCombat });
+    module.exports = Object.assign({}, ENGINE, { observeCombat: observeCombat, observeLog: observeLog });
   }
 })(typeof self !== 'undefined' ? self : this);
