@@ -372,6 +372,11 @@ h1, h2, h3 { margin: 0; }
   padding: var(--sp-2); overflow-y: auto; font-size: 13px; line-height: 1.4; overscroll-behavior: contain;
 }
 .logline { padding-block: 2px; border-bottom: 1px solid var(--line); }
+.tab-body[data-tool="history"] { display: flex; flex-direction: column; overflow: hidden; }
+.tab-body[data-tool="history"] .log {
+  flex: 1; min-height: 0; max-height: none; padding: 0;
+  border: 0; border-radius: 0; background: transparent;
+}
 .lk-lap { color: var(--primary-d); font-weight: 700; }
 .lk-hit, .lk-reset { color: var(--danger); }
 .lk-debuff { color: var(--warn); }
@@ -1062,9 +1067,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .ls-details { display: block; font-size: 13px; color: var(--muted); }
 .ls-tag { padding: var(--sp-1) var(--sp-2); border-radius: var(--radius); }
 .ls-tag.wait { background: var(--warn-bg); }
-.seat-controls { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; min-width: 0; }
-.seat-level { flex: 1 1 122px; min-width: 112px; }
-.seat-controls .ls-reorder .icon { min-height: var(--touch-target); }
+.seat-controls { display: flex; flex-wrap: nowrap; gap: var(--sp-1); align-items: center; min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.seat-level { flex: 0 1 150px; width: 150px; min-width: 0; }
+.seat-controls .ls-reorder { flex: none; }
+.seat-controls .ls-reorder .icon { width: var(--touch-target); min-height: var(--touch-target); padding-inline: 0; }
 .lobby .cfg-toggle { justify-content: start; margin: 0; }
 .lobby-config { margin: 0; }
 .lobby-actions { padding: var(--sp-3); border-top: 1px solid var(--control-line); justify-content: start; }
@@ -1193,9 +1199,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .pcard-stats { margin-left: 37px; gap: 7px; font-size: 11px; }
 .pcard .effects { margin-left: 37px; }
 .pcard .effects .eff { padding: 0; background: transparent; border: 0; font-size: 11px; }
-.turn-history { border-top: 1px solid var(--line); padding-top: 12px; }
-.turn-history > summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 14px; }
-.turn-history .log { margin-top: 10px; border: 0; padding: 0; max-height: 260px; background: transparent; }
 .match-info .quit { order: 3; margin-top: auto; }
 .board-area { display: flex; flex-direction: column; padding: 10px 10px 6px; }
 .board-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin-bottom: 8px; min-width: 0; }
@@ -1349,7 +1352,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .pcard > summary::-webkit-details-marker { display: none; }
 .pcard .pname { font-weight: 650; }
 .pcard .seat-number { display: block; margin-top: 3px; }
-.rival-score { color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.player-stat-setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.player-stat-setting select { flex: 1; min-width: 0; max-width: 110px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; }
+.rival-score { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .rival-data { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 0 37px; font-size: 12px; color: var(--muted); }
 .rival-data > span { display: inline-flex; align-items: center; gap: 3px; }
 .rival-data .art { width: 17px; height: 17px; }
@@ -1383,15 +1388,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Keep board hit areas reachable as the camera zooms out, without enlarging ink. */
 .board-target[data-board-target]::before, .token.targetable::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, calc(44px / var(--camera-scale, 1))); height: max(100%, calc(44px / var(--camera-scale, 1))); transform: translate(-50%, -50%); pointer-events: auto; }
-.turn-history > summary { min-height: 44px; display: flex; align-items: center; }
 
 .book-sechead { min-height: 44px; }
 
 .current-controller { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
 .mobile-turn-details { display: none; }
-.turn-history > summary::before { content: '▸'; margin-right: 7px; }
-.turn-history[open] > summary::before { content: '▾'; }
 @media (max-width: 840px) {
   .game-hud .turn-statuses { display: none; }
   .mobile-turn-details { display: block; }

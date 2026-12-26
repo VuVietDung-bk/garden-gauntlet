@@ -68,6 +68,14 @@
   // so online each player picks their own; it lives in localStorage, read by every Game.
   function loadConfirmPref() { try { var v = window.localStorage.getItem('gg_confirm'); return v === null ? true : v === '1'; } catch (e) { return true; } }
   function saveConfirmPref(b) { try { window.localStorage.setItem('gg_confirm', b ? '1' : '0'); } catch (e) {} }
+  // Summary stats are a device preference, kept separately for each game mode.
+  function loadPlayerStatPref(mode) {
+    try {
+      var value = window.localStorage.getItem('gg_player_stat_' + mode);
+      if (['hp', 'sun', 'laps'].indexOf(value) >= 0) return value;
+    } catch (e) {}
+    return mode === 'survival' ? 'hp' : 'sun';
+  }
   // Whether the player has already seen the "How to Play" guide — it auto-opens once on the very
   // first visit, then only on demand from the ❓ buttons.
   function loadSeenGuide() { try { return window.localStorage.getItem('gg_seen_guide') === '1'; } catch (e) { return true; } }
@@ -126,9 +134,10 @@
   function artIcon(value) { var art = value && value.kind && value.id ? [value.kind, value.id] : typeof value === 'string' && iconAssets[value]; return art ? html`<${Art} kind=${art[0]} id=${art[1]} />` : value; }
   function sunText(text) { return String(text).split('☀️').map(function (part, index) { return html`${index ? html`<${Art} id="sun" />` : null}${part}`; }); }
   function avatarInner(av, player) {
+    if (isImgAvatar(av)) return html`<img class="av-img" src=${av} alt="" />`;
     var id = Appearance.botId(av);
     if (!id && player && player.kind === 'ai') id = Appearance.botId(Appearance.botAvatar(player.slot == null ? player.id : player.slot));
-    return id ? html`<${Art} kind="bots" id=${id} />` : isImgAvatar(av) ? html`<img class="av-img" src=${av} alt="" />` : av;
+    return id ? html`<${Art} kind="bots" id=${id} />` : av;
   }
   // Read an uploaded image, crop to square and downscale to 64px -> a tiny JPEG data-URL (kept
   // small because it lives in game state / the account record). Calls cb(dataUrl).
@@ -441,11 +450,15 @@
     function setName(i, v) { var n = names.slice(); n[i] = v; setNames(n); }
     function setAvatar(i, v) { var a = avatars.slice(); a[i] = v; setAvatars(a); }
     function onFile(i, file) { cropImageFile(file, function (url) { setAvatar(i, url); }); }
+    function seatAvatar(i) {
+      return isImgAvatar(avatars[i]) || seats[i] === 'human' ?
+        (avatars[i] || D.PLAYERS[i].avatar) : Appearance.botAvatar(i);
+    }
     function start() {
       var players = [];
       for (var i = 0; i < count; i++) players.push({
         name: names[i] || D.PLAYERS[i].name, color: D.PLAYERS[i].color, accent: D.PLAYERS[i].accent,
-        avatar: seats[i] === 'human' ? (avatars[i] || D.PLAYERS[i].avatar) : Appearance.botAvatar(i),
+        avatar: seatAvatar(i),
         kind: seats[i] === 'human' ? 'human' : 'ai',
         aiLevel: seats[i] === 'human' ? 'easy' : seats[i]
       });
@@ -472,13 +485,13 @@
               var custom = isImgAvatar(avatars[i]);
               return html`<div class=${'player-setup-row' + (is2v2 ? ' team-' + teamTag(i).toLowerCase() : '')} key=${i}>
                 ${is2v2 ? html`<span class=${'team-tag t-' + teamTag(i).toLowerCase()} title=${'Team ' + teamTag(i)}>${teamTag(i)}</span>` : null}
-                <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(seats[i] === 'human' ? avatars[i] : Appearance.botAvatar(i))}</span>
+                <span class="avatar-badge" style=${{ background: p.color }}>${avatarInner(seatAvatar(i))}</span>
                 <input class="name-input" aria-label=${'Seat ' + (i + 1) + ' name'} value=${names[i]} maxLength="12" onInput=${function (e) { setName(i, e.target.value); }} />
                 <input type="file" accept="image/*" style=${{ display: 'none' }}
                   ref=${function (el) { fileRefs.current[i] = el; }}
                   onChange=${function (e) { onFile(i, e.target.files && e.target.files[0]); e.target.value = ''; }} />
-                <button class="btn-ghost small" disabled=${seats[i] !== 'human'} onClick=${function () { fileRefs.current[i] && fileRefs.current[i].click(); }}>⬆ Photo</button>
-                ${custom && seats[i] === 'human' ? html`<button class="btn-ghost small" title="Reset to emoji" onClick=${function () { setAvatar(i, D.PLAYERS[i].avatar); }}>↺</button>` : null}
+                <button class="btn-ghost small" aria-label=${'Upload photo for seat ' + (i + 1)} onClick=${function () { fileRefs.current[i] && fileRefs.current[i].click(); }}>⬆ Photo</button>
+                ${custom ? html`<button class="btn-ghost small" aria-label=${'Reset avatar for seat ' + (i + 1)} title="Reset avatar" onClick=${function () { setAvatar(i, D.PLAYERS[i].avatar); }}>↺</button>` : null}
                 <label class="field seat-pick">
                   <span class="field-label">${'Seat ' + (i + 1) + (is2v2 ? ' · Team ' + teamTag(i) : '')}</span>
                   <select class="txt" aria-label=${'Seat ' + (i + 1) + ' controller'} value=${seats[i]}
@@ -1204,11 +1217,16 @@
     var p = props.p, target = props.targetable, mode = props.mode || 'race';
     var eliminated = mode === 'survival' && p.alive === false;
     var team = mode === '2v2' && p.team != null ? (p.team === 0 ? 'A' : 'B') : null;
+    var stat = props.stat || (mode === 'survival' ? 'hp' : 'sun');
+    var score = stat === 'hp' ? p.hp + ' HP' : stat === 'sun' ? p.gold + ' (+' + props.income + ')' :
+      mode === 'survival' ? p.laps + ' laps' : p.laps + '/' + props.targetLaps;
+    var scoreLabel = eliminated ? 'Eliminated' : stat === 'hp' ? 'HP: ' + p.hp + ' of ' + p.maxHp :
+      stat === 'sun' ? 'Sun: ' + p.gold + ', next turn income: ' + props.income : 'Laps: ' + p.laps + (mode === 'survival' ? '' : ' of ' + props.targetLaps);
     return html`<details class=${'pcard' + (target ? ' targetable' : '') + (eliminated ? ' eliminated' : '')} open=${target || props.expanded || undefined} style=${{ '--pc': seatInk(p) }}>
       <summary class="pcard-head" onClick=${target ? function (event) { event.preventDefault(); props.onTarget(p.id); } : null}>
         <span class="avatar-wrap"><span class="avatar-badge">${avatarInner(p.avatar, p)}</span>${p.kind === 'ai' ? html`<span class=${'ai-dot ' + p.aiLevel} aria-hidden="true">${p.aiLevel === 'hard' ? 'IV' : p.aiLevel === 'medium' ? 'III' : p.aiLevel === 'easy' ? 'II' : 'I'}</span>` : null}</span>
         <span class="pname">${p.name}<small class="seat-number">${p.kind === 'ai' ? difficultyName(p.aiLevel) + ' AI · ' : ''}${team ? 'Team ' + team + ' · ' : ''}Seat ${p.id + 1}</small></span>
-        <span class="rival-score">${eliminated ? 'Out' : mode === 'survival' ? p.hp + ' HP' : p.laps + '/' + props.targetLaps}</span>
+        <span class="rival-score" aria-label=${scoreLabel} title=${scoreLabel}>${eliminated ? 'Out' : score}</span>
       </summary>
       <div class="rival-data"><span>HP <b>${p.hp}/${p.maxHp}</b></span><span>Sun <b>${p.gold}</b> (+${props.income})</span>
         ${p.rerolls ? html`<span><${Art} id="clover" />${p.rerolls}</span>` : null}
@@ -1667,6 +1685,7 @@
     var _ui = useState({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null });
     var ui = _ui[0], setUi = _ui[1];
     var _tab = useState('build'); var tab = _tab[0], setTab = _tab[1];
+    var lastActionTab = useRef('build');
     var _sheet = useState(null); var sheet = _sheet[0], setSheet = _sheet[1];
     var gameRef = useRef(null), sheetOpener = useRef(null), lastGameFocus = useRef(null);
     var _narrow = useState(function () { return window.matchMedia('(max-width: 840px)').matches; });
@@ -1686,12 +1705,26 @@
     // per-player preference (see loadConfirmPref) — each device decides for itself
     var _cpref = useState(loadConfirmPref()); var confirmActions = _cpref[0], setConfirmActions = _cpref[1];
     function toggleConfirm() { var v = !confirmActions; setConfirmActions(v); saveConfirmPref(v); }
+    var _statPrefs = useState(function () {
+      return { race: loadPlayerStatPref('race'), '2v2': loadPlayerStatPref('2v2'), survival: loadPlayerStatPref('survival') };
+    });
+    var statPrefs = _statPrefs[0], setStatPrefs = _statPrefs[1];
+    var playerStat = statPrefs[game.gameMode] || 'sun';
+    function changePlayerStat(event) {
+      var value = event.target.value;
+      if (['hp', 'sun', 'laps'].indexOf(value) < 0) return;
+      var next = Object.assign({}, statPrefs); next[game.gameMode] = value; setStatPrefs(next);
+      try { window.localStorage.setItem('gg_player_stat_' + game.gameMode, value); } catch (e) {}
+    }
     var aiActs = useRef(0);    // actions the AI has taken this turn
     var aiTurn = useRef(-1);   // which turn that budget belongs to
     var STEP_DELAY = 360;
     var resetUi = function () { setUi({ mode: 'idle', typeId: null, plotId: null, facing: 'N', sniperFortId: null, itemId: null }); };
     // switching tabs cancels any in-progress board selection (placing / targeting / etc.)
-    var selectTab = function (t) { resetUi(); setTab(t); };
+    var selectTab = function (t) {
+      resetUi(); setTab(t);
+      if (t !== 'history') lastActionTab.current = t;
+    };
 
     function focusGame(selector) {
       var control = gameRef.current && gameRef.current.querySelector(selector);
@@ -1997,8 +2030,20 @@
     }, [sheet]);
 
     useEffect(function () {
-      if (sheet === 'tools' && !myTurnActive) closeSheet();
-    }, [myTurnActive]);
+      if (sheet === 'tools' && myTurn && !myTurnActive && tab !== 'history') closeSheet();
+    }, [myTurnActive, myTurn, tab]);
+
+    // Follow other players in History, then return to the player's last action tab.
+    // Hotseat treats each human turn as playable; AI turns and spectators follow History.
+    useEffect(function () {
+      if (myTurn) {
+        setTab(lastActionTab.current);
+        if (sheet === 'tools') closeSheet();
+      } else {
+        setTab('history');
+        if (narrow && game.winner === null) setSheet('tools');
+      }
+    }, [myTurn, game.current]);
 
     // CSS and the media query below share the same breakpoint. Only move focus
     // when its control is hidden by the new layout.
@@ -2062,12 +2107,15 @@
       : p.gold >= game.config.shovelCost;
     var snipeDot = readySnipers.length > 0 && !noSniper;
     var tabDefs = [];
-    if (phase === 'action') tabDefs.push({ id: 'build', icon: '🔨', label: 'Build', dot: buildDot });
-    tabDefs.push({ id: 'items', icon: '🎒', label: 'Items', dot: itemsDot });
-    if (phase === 'action') tabDefs.push({ id: 'shovel', icon: '🪏', label: 'Shovel', dot: shovelDot });
-    if (phase === 'action' && ownedGlobals.length) tabDefs.push({ id: 'snipe', icon: '🏹', label: 'Snipe', dot: snipeDot });
+    if (myTurnActive) {
+      if (phase === 'action') tabDefs.push({ id: 'build', icon: '🔨', label: 'Build', dot: buildDot });
+      tabDefs.push({ id: 'items', icon: '🎒', label: 'Items', dot: itemsDot });
+      if (phase === 'action') tabDefs.push({ id: 'shovel', icon: '🪏', label: 'Shovel', dot: shovelDot });
+      if (phase === 'action' && ownedGlobals.length) tabDefs.push({ id: 'snipe', icon: '🏹', label: 'Snipe', dot: snipeDot });
+    }
+    tabDefs.push({ id: 'history', label: 'Turn history' });
     var visibleTabIds = tabDefs.map(function (t) { return t.id; });
-    var activeTab = visibleTabIds.indexOf(tab) >= 0 ? tab : (visibleTabIds[0] || null);
+    var activeTab = !myTurn ? 'history' : visibleTabIds.indexOf(tab) >= 0 ? tab : visibleTabIds[0];
 
     // primary bottom-bar action for the current phase (online: only on your own turn)
     var primaryAction = null;
@@ -2100,16 +2148,20 @@
             <h2>Match information</h2>
             <button class="btn-ghost icon sheet-close" aria-label="Close match information" onClick=${closeSheet}>×</button>
           </div>
-          <div class="mobile-turn-details"><h3>Current turn</h3><${PlayerCard} p=${p} expanded=${true} mode=${game.gameMode} targetLaps=${game.targetLaps} income=${nextIncome(game, p)} /></div>
+          <div class="mobile-turn-details"><h3>Current turn</h3><${PlayerCard} p=${p} expanded=${true} mode=${game.gameMode} stat=${playerStat} targetLaps=${game.targetLaps} income=${nextIncome(game, p)} /></div>
+          <label class="player-stat-setting"><span>Show stat</span>
+            <select aria-label="Player summary stat" value=${playerStat} onChange=${changePlayerStat}>
+              <option value="hp">HP</option><option value="sun">Sun</option><option value="laps">Laps</option>
+            </select>
+          </label>
           <h2 class="sr-only">Other players</h2>
           <div class="players">
             ${game.players.filter(function (pl) { return pl.id !== game.current; }).map(function (pl) {
-              return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current} mode=${game.gameMode}
+              return html`<${PlayerCard} key=${pl.id} p=${pl} active=${pl.id === game.current} mode=${game.gameMode} stat=${playerStat}
                 targetLaps=${game.targetLaps} income=${nextIncome(game, pl)}
                 targetable=${canAct && playerTargetAllowed(game, ui, pl)} onTarget=${function (pid) { onBoardTarget('player-' + pid); }} />`;
             })}
           </div>
-          <details class="turn-history"><summary>Turn history</summary><${LogPanel} log=${game.log} shown=${sheet === 'info'} /></details>
           ${props.spectator ? html`<button class="btn-ghost small quit" onClick=${askQuit}>Stop watching</button>` : null}
         </aside>
 
@@ -2119,21 +2171,22 @@
           onFacing=${onFacing} onConfirmBuild=${function () { onBoardTarget(ui.plotId); }} onCancel=${exitBoardChoice} />
 
         <section class="sidebar match-tools" id="match-tools" aria-label="Match tools" data-open=${sheet === 'tools'}>
-          <div class="phase-heading"><h2>${phaseTitle}</h2><p>${phaseNote}</p></div>
+          <div class="phase-heading"><h2>${activeTab === 'history' ? 'Turn history' : phaseTitle}</h2><p>${phaseNote}</p></div>
           <div class="phase-controls-host" ref=${setToolHost}></div>
-          ${myTurnActive ? html`<div class="sheet-head">
+          <div class="sheet-head">
             <h2>${tabDefs.find(function (t) { return t.id === activeTab; }).label}</h2>
             <button class="btn-ghost icon sheet-close" aria-label="Close tools" onClick=${closeSheet}>×</button>
-          </div>` : null}
-          ${myTurnActive && phase !== 'fork' && tabDefs.length ? html`<div class="tabbar" aria-label="Tools" role="group">
+          </div>
+          <div class="tabbar" aria-label="Tools" role="group">
             ${tabDefs.map(function (t) {
               return html`<button key=${t.id} class=${'tab' + (t.id === activeTab ? ' sel' : '')} data-tool=${t.id} aria-pressed=${t.id === activeTab} onClick=${function () { selectTab(t.id); }}>
-                <span class="tab-icon">${artIcon(t.icon)}</span><span class="tab-label">${t.label}</span>${t.dot ? html`<span class="tab-dot" title="Action available" aria-hidden="true"></span>` : null}
+                ${t.icon ? html`<span class="tab-icon">${artIcon(t.icon)}</span>` : null}<span class="tab-label">${t.label}</span>${t.dot ? html`<span class="tab-dot" title="Action available" aria-hidden="true"></span>` : null}
               </button>`;
             })}
-          </div>` : null}
+          </div>
 
-          ${myTurnActive && phase !== 'fork' ? html`<div class="tab-body" data-tool=${activeTab}>
+          <div class="tab-body" data-tool=${activeTab}>
+            ${activeTab === 'history' ? html`<${LogPanel} log=${game.log} shown=${!narrow || sheet === 'tools'} />` : null}
             ${activeTab === 'build' ? html`<${BuildPanel} game=${game} ui=${ui} onPickType=${onPickType} />` : null}
             ${activeTab === 'items' ? html`<${ItemsPanel} game=${game} ui=${ui} onUseItem=${onUseItem} onBuy=${buyShop} onBuyItem=${buyItem} />` : null}
             ${activeTab === 'shovel' ? html`<${ShovelPanel} game=${game} ui=${ui} onBuy=${buyShovel} onUpgrade=${upgradeShovel} onDig=${startDig} onCancel=${resetUi} />` : null}
@@ -2142,7 +2195,7 @@
               ${!noSniper && readySnipers.length ? html`<div class="snipe-box">${readySnipers.map(function (f) { return html`<button key=${f.id} class="btn-warn" onClick=${function () { startSnipe(f.id); }}><${Art} kind="plants" id="cactus" /> Fire ${E.fortDef(f.type).name}</button>`; })}</div>` : null}
               ${!noSniper && !readySnipers.length ? html`<div class="note small">Your snipers are recharging.</div>` : null}
             </div>` : null}
-          </div>` : null}
+          </div>
 
         </section>
 
@@ -2153,12 +2206,12 @@
           ${primaryAction && !selecting ? html`<div class="action-bar">${primaryAction}</div>` : null}
           ${game.winner !== null && resultView !== 'first' ? html`<button class="btn-ghost result-trigger" onClick=${function () { setResultView('reopened'); }}>Match result</button>` : null}
           <nav class="sheet-switches" aria-label="Match panels">
-            ${myTurnActive ? tabDefs.map(function (t) {
+            ${tabDefs.map(function (t) {
               var expanded = sheet === 'tools' && activeTab === t.id;
               return html`<button key=${t.id} class="btn-ghost sheet-switch" data-tool=${t.id}
                 aria-controls="match-tools" aria-expanded=${expanded}
                 onClick=${function (e) { openSheet('tools', e.currentTarget, t.id); }}>${t.label}</button>`;
-            }) : null}
+            })}
 
           </nav>
         </footer>
