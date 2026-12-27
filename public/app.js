@@ -6,10 +6,12 @@
   var useEffect = React.useEffect;
   var useRef = React.useRef;
   var D = window.GGData;
+  var Profiles=window.GGBotProfiles;
   var E = window.GGEngine;
   var AI = window.GGAI;
   var Replay = window.GGReplay;
   var Appearance = window.GGAppearance;
+  var Campaign = window.GGCampaign;
   var AI_DELAY = 600;        // fixed pace for computer turns, so they stay watchable
   // Safety valve against a hang, NOT a rule — it must sit above the longest honest turn or
   // it silently robs the AI of its last builds. A rich late game on the largest map spends
@@ -134,6 +136,8 @@
   function artIcon(value) { var art = value && value.kind && value.id ? [value.kind, value.id] : typeof value === 'string' && iconAssets[value]; return art ? html`<${Art} kind=${art[0]} id=${art[1]} />` : value; }
   function sunText(text) { return String(text).split('☀️').map(function (part, index) { return html`${index ? html`<${Art} id="sun" />` : null}${part}`; }); }
   function avatarInner(av, player) {
+    var profile=Profiles.get(typeof av==='string'&&av.startsWith('profile:')?av.slice(8):player&&player.profileId);
+    if(profile?.id==='eris'&&!isImgAvatar(av))return html`<img class="av-img" src=${profile.portrait} alt="" draggable="false" decoding="async" />`;
     if (isImgAvatar(av)) return html`<img class="av-img" src=${av} alt="" />`;
     var id = Appearance.botId(av);
     if (!id && player && player.kind === 'ai') id = Appearance.botId(Appearance.botAvatar(player.slot == null ? player.id : player.slot));
@@ -238,7 +242,8 @@
   // ===================================================================
   var PLAY_CHOICES = [
     { id: 'local', label: 'Local hotseat', text: 'Pass one device around the table.' },
-    { id: 'online', label: 'Online multiplayer', text: 'Create or join a room with a code.' }
+    { id: 'online', label: 'Online multiplayer', text: 'Create or join a room with a code.' },
+    { id: 'campaign', label: 'Campaign', text: 'Explore stages, bosses and challenges.' }
   ];
 
   function ScreenHeader(props) {
@@ -249,7 +254,7 @@
   }
 
   function PlayEntries(props) {
-    return html`<div class="home-choices" role="group" aria-label="How to play together">
+    return html`<div class="home-choices" role="group" aria-label="Choose how to play">
       ${PLAY_CHOICES.map(function (entry) {
         return html`<button key=${entry.id} class="play-entry" disabled=${props.disabled} aria-pressed=${props.choice == null ? null : props.choice === entry.id}
           onClick=${function () { props.onPick(entry.id); }}>
@@ -331,6 +336,8 @@
     </div>`;
   }
 
+  function botLabel(player){return player.profileId==='eris'?'Eris':difficultyName(player.aiLevel)+' AI';}
+  function bossLabel(boss){return boss.profileId==='eris'?'Eris':difficultyName(boss.aiLevel);}
   function difficultyName(id) { return D.AI_LEVEL_LABELS[D.normalizeAiLevel(id, 'easy')]; }
 
   // Reusable full game-settings editor (numbers, starting items, tile mix). Shared by the
@@ -436,7 +443,7 @@
     var _avatars = useState(D.PLAYERS.map(function (p) { return p.avatar; })); var avatars = _avatars[0], setAvatars = _avatars[1];
     // Every seat is human until an AI level is selected.
     var _seats = useState(D.PLAYERS.map(function () { return 'human'; })); var seats = _seats[0], setSeats = _seats[1];
-    function setSeat(i, v) { var a = seats.slice(); a[i] = v; setSeats(a); }
+    function setSeat(i, v) { var a = seats.slice(); a[i] = v; setSeats(a); if(v==='eris'&&names[i]===D.PLAYERS[i].name)setName(i,'Eris');else if(v!=='eris'&&names[i]==='Eris')setName(i,D.PLAYERS[i].name); }
     var fileRefs = useRef([]);
     // --- per-game settings (override CONFIG before starting) ---
     var _cfg = useState(loadSettings()); var cfg = _cfg[0], setCfg = _cfg[1];
@@ -444,6 +451,10 @@
     function toggleConfirm(v) { setConfirmActions(v); saveConfirmPref(v); }
     var mode = cfg.gameMode || 'race';
     var is2v2 = mode === '2v2';
+    var _bots=useState({unlocked:[],available:D.AI_LEVELS.map(function(id){return 'builtin-'+id;}),loading:true,error:false}),bots=_bots[0],setBots=_bots[1];
+    useEffect(function(){var live=true;Promise.all([api('GET','/campaign/progress'),api('GET','/campaign/catalog')]).then(function(values){if(values.some(function(v){return v.status!==200;}))throw Error('bots');if(live)setBots({unlocked:values[0].json.unlockedBots.map(function(b){return b.botId;}),available:values[1].json.runtime.profiles,loading:false,error:false});}).catch(function(){if(live)setBots({unlocked:[],available:D.AI_LEVELS.map(function(id){return 'builtin-'+id;}),loading:false,error:true});});return function(){live=false;};},[]);
+    var erisSelectable=bots.unlocked.includes('eris')&&bots.available.includes('eris')&&mode!=='survival';
+    var invalidBot=seats.slice(0,count).some(function(id){return id==='eris'&&!erisSelectable;});
     // 2v2 always needs exactly four players — lock the count while it's selected.
     useEffect(function () { if (is2v2 && count !== 4) setCount(4); }, [is2v2]);
     function teamTag(i) { return (i === 0 || i === 3) ? 'A' : 'B'; }
@@ -452,15 +463,17 @@
     function onFile(i, file) { cropImageFile(file, function (url) { setAvatar(i, url); }); }
     function seatAvatar(i) {
       return isImgAvatar(avatars[i]) || seats[i] === 'human' ?
-        (avatars[i] || D.PLAYERS[i].avatar) : Appearance.botAvatar(i);
+        (avatars[i] || D.PLAYERS[i].avatar) : seats[i]==='eris'?'profile:eris':Appearance.botAvatar(i);
     }
     function start() {
+      if(invalidBot)return;
       var players = [];
       for (var i = 0; i < count; i++) players.push({
         name: names[i] || D.PLAYERS[i].name, color: D.PLAYERS[i].color, accent: D.PLAYERS[i].accent,
         avatar: seatAvatar(i),
         kind: seats[i] === 'human' ? 'human' : 'ai',
-        aiLevel: seats[i] === 'human' ? 'easy' : seats[i]
+        aiLevel: seats[i] === 'human' ? 'easy' : seats[i]==='eris'?'hard':seats[i],
+        ...(seats[i]==='human'?{}:{profileId:seats[i]==='eris'?'eris':'builtin-'+seats[i],profileVersion:1})
       });
       saveSettings(cfg);
       props.onStart(mapId, players, cfg.defaultTargetLaps, cfg);
@@ -497,6 +510,7 @@
                   <select class="txt" aria-label=${'Seat ' + (i + 1) + ' controller'} value=${seats[i]}
                     onChange=${function (e) { setSeat(i, e.target.value); }}>
                     <option value="human">Human</option>
+                    ${bots.unlocked.includes('eris')||seats[i]==='eris'?html`<option value="eris" disabled=${!erisSelectable}>Eris${mode==='survival'?' · unavailable in Survival':!erisSelectable?' · unavailable':''}</option>`:null}
                     ${D.AI_LEVELS.map(function (id) {
                       return html`<option key=${id} value=${id}>${difficultyName(id)} AI${id === D.DEFAULT_AI_LEVEL ? ' (recommended)' : ''}</option>`;
                     })}
@@ -515,7 +529,7 @@
             <span>Confirm actions before building, using items and ending turns</span>
           </label>
         </details>
-        <button class="btn-primary big" onClick=${start}>Start game</button>
+        ${invalidBot?html`<p class="note warn" role="status">Eris cannot play Survival or is unavailable. Choose another controller before starting.</p>`:null}${bots.error?html`<p class="field-note">Could not load special bot unlocks. Reopen setup to retry.</p>`:null}<button class="btn-primary big" disabled=${invalidBot} onClick=${start}>Start game</button>
       </main>`;
   }
 
@@ -717,7 +731,7 @@
   function positionLabel(cell) { return '(' + cell.x + ', ' + cell.y + ')'; }
 
   var BLOCK_REASONS = {
-    unknown: 'Unavailable', frost: 'Blocked by Frost', survival: 'Unavailable in Survival',
+    profile: 'Unavailable for this bot', challenge: 'Unavailable under this challenge', unknown: 'Unavailable', frost: 'Blocked by Frost', survival: 'Unavailable in Survival',
     recharge: 'Recharging', sun: 'Not enough sun', shop_locked: 'Unlock the shop first', stock: 'Out of stock',
     phase: 'Wait until movement finishes', not_owned: 'No copies left', checkpoints: 'Requires a map with checkpoints',
     fog: 'Blocked by Fog', before_roll: 'Use before rolling', after_roll: 'Use after rolling',
@@ -738,7 +752,7 @@
 
   function opponents(game, other) {
     var current = game.players[game.current];
-    return other.id !== current.id && !(game.gameMode === '2v2' && current.team != null && other.team === current.team);
+    return E.targetable(other) && !E.areAllies(game,current,other);
   }
 
   function readySniper(f, owner) {
@@ -787,7 +801,7 @@
       kind = mode; label = 'Plant'; verb = 'Choose plant';
       targets = game.fortresses.filter(function (f) {
         return mode === 'shovel' ? game.phase === 'action' && player.shovelOwned && f.owner === player.id
-          : E.canUseItem(game, ui.itemId) && opponents(game, game.players[f.owner]);
+          : E.canUseItem(game, ui.itemId) && !E.areAllies(game,game.players[game.current],game.players[f.owner]);
       }).map(function (f) {
         return { key: f.id, cell: f, label: E.fortDef(f.type).name + ' · ' + game.players[f.owner].name + ' ' + positionLabel(f) };
       });
@@ -1201,13 +1215,7 @@
   // every income plant they own. Mirrors runUpkeep's income step — disable ticks down first,
   // so a plant with one round of jam left (disabledTurns <= 1) still pays next upkeep.
   function nextIncome(game, p) {
-    var v = game.config.passiveIncome || 0;
-    game.fortresses.forEach(function (f) {
-      if (f.owner !== p.id) return;
-      var def = E.fortDef(f.type);
-      if (def.income && f.disabledTurns <= 1) v += def.income;
-    });
-    return v;
+    return E.incomeOf(game,p,true);
   }
 
   // ===================================================================
@@ -1224,8 +1232,8 @@
       stat === 'sun' ? 'Sun: ' + p.gold + ', next turn income: ' + props.income : 'Laps: ' + p.laps + (mode === 'survival' ? '' : ' of ' + props.targetLaps);
     return html`<details class=${'pcard' + (target ? ' targetable' : '') + (eliminated ? ' eliminated' : '')} open=${target || props.expanded || undefined} style=${{ '--pc': seatInk(p) }}>
       <summary class="pcard-head" onClick=${target ? function (event) { event.preventDefault(); props.onTarget(p.id); } : null}>
-        <span class="avatar-wrap"><span class="avatar-badge">${avatarInner(p.avatar, p)}</span>${p.kind === 'ai' ? html`<span class=${'ai-dot ' + p.aiLevel} aria-hidden="true">${p.aiLevel === 'hard' ? 'IV' : p.aiLevel === 'medium' ? 'III' : p.aiLevel === 'easy' ? 'II' : 'I'}</span>` : null}</span>
-        <span class="pname">${p.name}<small class="seat-number">${p.kind === 'ai' ? difficultyName(p.aiLevel) + ' AI · ' : ''}${team ? 'Team ' + team + ' · ' : ''}Seat ${p.id + 1}</small></span>
+        <span class="avatar-wrap"><span class="avatar-badge">${avatarInner(p.avatar, p)}</span>${p.kind === 'ai' ? html`<span class=${'ai-dot ' + p.aiLevel} aria-hidden="true">${p.profileId==='eris'?'E':p.aiLevel === 'hard' ? 'IV' : p.aiLevel === 'medium' ? 'III' : p.aiLevel === 'easy' ? 'II' : 'I'}</span>` : null}</span>
+        <span class="pname">${p.name}<small class="seat-number">${p.kind === 'ai' ? botLabel(p) + ' · ' : ''}${p.petrified ? 'Petrified · plants active · ' : ''}${p.campaignSide ? (p.campaignSide === 'boss' ? 'Boss · ' : 'Players · ') : ''}${team ? 'Team ' + team + ' · ' : ''}Seat ${p.id + 1}</small></span>
         <span class="rival-score" aria-label=${scoreLabel} title=${scoreLabel}>${eliminated ? 'Out' : score}</span>
       </summary>
       <div class="rival-data"><span>HP <b>${p.hp}/${p.maxHp}</b></span><span>Sun <b>${p.gold}</b> (+${props.income})</span>
@@ -1275,8 +1283,8 @@
       </section>
       <section class="ip-sec ip-shop">
         <h3 class="ip-head">Item shop</h3>
-        ${!p.shopOwned ? html`<button class="btn-ghost shop-buy" disabled=${p.gold < cfg.shopUnlockCost} onClick=${props.onBuy}>
-          Unlock shop · <${Art} id="sun" /> ${cfg.shopUnlockCost}
+        ${!p.shopOwned ? html`<button class="btn-ghost shop-buy" disabled=${!!E.shopUnlockBlock(game)} onClick=${props.onBuy}>
+          ${p.campaignRules && p.campaignRules.bans.shopUnlock ? 'Shop forbidden by challenge' : 'Unlock shop'} · <${Art} id="sun" /> ${cfg.shopUnlockCost}
         </button>
         ${p.gold < cfg.shopUnlockCost ? html`<p class="note small">Need ${cfg.shopUnlockCost - p.gold} more sun to unlock the shop.</p>` : null}`
         : html`<div class="shop-list">
@@ -1557,7 +1565,7 @@
     var active = game.players[game.current];
     if (active.kind === 'ai') {
       var storedHard = room && room.aiLevelVersion && active.aiLevel === 'hard' && room.aiLevels && !room.aiLevels.includes('hard');
-      return 'Bot playing · ' + (storedHard ? 'Hard AI using Medium policy' : difficultyName(active.aiLevel) + ' AI');
+      return 'Bot playing · ' + (active.profileId==='eris'?'Eris':storedHard ? 'Hard AI using Medium policy' : difficultyName(active.aiLevel) + ' AI');
     }
     return room && !myTurn && !spectator ? 'Opponent’s turn' : '';
   }
@@ -1583,7 +1591,7 @@
           <span class="avatar-badge">${avatarInner(p.avatar, p)}</span>
           <div class="turn-heading">
             <strong class="tb-turn">${p.name}</strong>
-            ${p.kind === 'ai' ? html`<span class="current-controller">${difficultyName(p.aiLevel)} AI · Seat ${p.id + 1}</span>` : null}
+            ${p.kind === 'ai' ? html`<span class="current-controller">${botLabel(p)} · Seat ${p.id + 1}</span>` : null}
             <span class="turn-phase">${props.online && props.myTurn ? 'Your turn · ' : ''}${props.rolling ? 'Rolling…' : phaseLabel}
               ${dice != null ? html`<strong class=${'turn-dice' + (props.rolling ? ' rolling' : '')} aria-label=${'Dice ' + dice}> · 🎲 ${dice}</strong>` : null}
               ${steps != null ? html`<strong class="steps-left"> · ${steps} ${steps === 1 ? 'step' : 'steps'} left</strong>` : null}
@@ -1659,7 +1667,7 @@
       if (message) setExportNote(message);
     }
     function downloadMatch() {
-      if (exportPending.current || latestGame.current.winner === null) return;
+      if (exportPending.current || latestGame.current.winner === null && !(props.room && props.room.campaign && props.room.campaign.result)) return;
       setExportNote(null);
       if (!online) {
         try { saveMatch(Replay.exportMatch(recording.current, latestGame.current, { rulesAtExport: window.GGReplayRules })); }
@@ -2011,7 +2019,7 @@
     // Local hotseat: whoever's turn it is sits at the same screen, so controls are always live.
     // Online: only the seat that matches this client (youId) may act.
     var myTurn = online ? !props.spectator && game.current === youId : p.kind !== 'ai';
-    var readyToPlay = !online || props.connection === 'online';
+    var readyToPlay = !online || props.connection === 'online' && !(props.room && props.room.campaign && (props.room.campaign.paused || E.skipsTurn(game)));
     var canAct = myTurn && readyToPlay && game.winner === null && !sending;
     var myTurnActive = myTurn && readyToPlay && game.winner === null && ['roll', 'rolled', 'action'].includes(phase);
     var invalidSelection = selectionIssue(game, ui, myTurn && readyToPlay && game.winner === null);
@@ -2137,8 +2145,9 @@
     return html`
       <div class="game" data-phase=${phase} data-selecting=${selecting} ref=${gameRef} onFocusCapture=${function (e) { lastGameFocus.current = e.target; }}>
         <header class="game-header"><button class="game-brand" onClick=${askQuit}><${Art} kind="plants" id="sunbud" /><span>Garden <b>Gauntlet</b></span></button>
-          ${online && props.roomCode ? html`<div class="header-room">Room <${CopyCode} code=${props.roomCode} /></div>` : null}
+          ${online && props.roomCode ? html`<div class="header-room">${props.room && props.room.campaign ? props.room.campaign.stageName + (props.room.campaign.runType === 'coop' ? ' · Co-op' : ' · Solo') : 'Room'} <${CopyCode} code=${props.roomCode} /></div>` : null}
           <nav aria-label="Game references"><button class="btn-ghost header-players" data-info="true" aria-controls="match-info" aria-expanded=${sheet === 'info'} onClick=${function (e) { openSheet('info', e.currentTarget); }}>Players</button><button class="btn-ghost" aria-label="How to play" onClick=${function () { setGuide(true); }}><${Art} id="help" /><span class="header-guide-label">Guide</span></button><button class="btn-ghost" onClick=${function () { setBook(true); }}>Almanac</button></nav>
+        ${props.room && props.room.campaign ? html`<details class="campaign-active-rules"><summary aria-label=${props.room.campaign.stageName + ' · Active challenges: ' + props.room.campaign.challengeIds.length + '/4'}><span class="campaign-rules-label">Active challenges: </span>${props.room.campaign.challengeIds.length}/4</summary><div class="campaign-rules-popup"><b>${props.room.campaign.stageName} · ${props.room.campaign.runType === 'coop' ? 'Co-op' : 'Solo'} · ${bossLabel(props.room.campaign.boss)} boss</b>${props.room.campaign.challengeIds.length ? html`<ul>${(props.room.campaign.challenges || []).map(function (c) { return html`<li key=${c.id}><b>${c.title}</b> — ${c.description}</li>`; })}</ul>` : html`<p>No active challenges.</p>`}</div></details>` : null}
         </header>
         <${TurnHUD} game=${game} myTurn=${myTurn} online=${online} rolling=${rolling} face=${face}
           spectator=${props.spectator} spectators=${props.spectators} status=${status} connection=${props.connection} />
@@ -2226,7 +2235,7 @@
           var champ = game.players[game.winner];
           var is2v2 = game.gameMode === '2v2' && game.winnerTeam != null;
           var teamMates = is2v2 ? game.players.filter(function (pl) { return pl.team === game.winnerTeam; }) : [champ];
-          var title = is2v2 ? ('Team ' + (game.winnerTeam === 0 ? 'A' : 'B') + ' wins!')
+          var title = game.campaign ? (champ.campaignSide === 'humans' ? (props.spectator ? 'Players win!' : game.campaign.runType === 'coop' ? 'Your team wins!' : 'Stage cleared!') : 'The boss wins!') : is2v2 ? ('Team ' + (game.winnerTeam === 0 ? 'A' : 'B') + ' wins!')
             : game.gameMode === 'survival' ? (champ.name + ' survives!')
             : (champ.name + ' wins!');
           var sub = is2v2 ? ('First team home on ' + game.map.name + '.')
@@ -2237,14 +2246,42 @@
             <div class="win-avatar">${teamMates.map(function (m) { return html`<span key=${m.id} class="win-av-one" style=${{ background: seatInk(m) }}>${avatarInner(m.avatar, m)}</span>`; })}</div>
             <h2 id="match-result-title">${title}</h2>
             <p>${sub}</p>
-            <button class="btn-primary big" onClick=${leaveMatch}>${props.spectator ? 'Back to menu' : 'Play again'}</button>
+            ${props.room && props.room.campaign ? html`<${CampaignAward} campaign=${props.room.campaign} spectator=${props.spectator} onRetry=${props.onRetrySave} />` : null}
+            ${props.onRestart ? html`<${CampaignResultActions} room=${props.room} connection=${props.connection} onRestart=${props.onRestart} onChange=${props.onChangeChallenges} onBack=${leaveMatch} error=${props.campaignError} />` : html`<button class="btn-primary big" onClick=${leaveMatch}>${props.spectator ? 'Back to menu' : 'Play again'}</button>`}
             <button class="btn-ghost" onClick=${downloadMatch} disabled=${exportBusy}>${exportBusy ? 'Preparing JSON…' : 'Download match JSON'}</button>
             ${exportNote ? html`<p role="status">${exportNote}</p>` : null}
             <button class="btn-ghost" onClick=${leaveResults}>View final board</button>
           </div>
         <//>`;
         })() : null}
+        ${game.winner === null && props.room && props.room.campaign && props.room.campaign.result ? html`<${Modal} labelledBy="campaign-result-title" onClose=${leaveMatch}>
+          <div class="win-card"><h2 id="campaign-result-title">${props.room.campaign.result.outcome === 'interrupted' ? 'Stage interrupted' : 'Stage abandoned'}</h2>
+          <p>${({ 'boss-unavailable': 'The selected boss is unavailable. This run cannot award stars.', 'policy-error': 'The boss could not continue with its selected policy. This run cannot award stars.', 'engine-rejected': 'The boss selected an invalid action. This run cannot award stars.', 'turn-cap': 'The boss exceeded its action limit. This run cannot award stars.' })[props.room.campaign.result.reason] || 'This run ended without stars.'}</p><${CampaignAward} campaign=${props.room.campaign} spectator=${props.spectator} onRetry=${props.onRetrySave} />
+          ${props.spectator ? html`<button class="btn-ghost" onClick=${leaveMatch}>Back to menu</button>` : html`<${CampaignResultActions} room=${props.room} connection=${props.connection} onRestart=${props.onRestart} onChange=${props.onChangeChallenges} onBack=${leaveMatch} error=${props.campaignError} />`}
+          <button class="btn-ghost" onClick=${downloadMatch} disabled=${exportBusy}>${exportBusy ? 'Preparing JSON…' : 'Download match JSON'}</button>${exportNote ? html`<p role="status">${exportNote}</p>` : null}</div>
+        <//>` : null}
       </div>`;
+  }
+
+  function CampaignAward(props) {
+    var c = props.campaign, player = c.receipt && c.receipt.players[0];
+    if(props.spectator)return html`<section class="campaign-award"><p role="status">${c.saveStatus==='saved'?'Stage result saved.':c.saveStatus==='error'?'The stage result is waiting to be saved.':'Saving stage result…'}</p><p>Stars belong to the original players of this run.</p></section>`;
+    if (!c.receipt) return html`<div role="status"><p>${c.saveStatus === 'error' ? 'Could not save the result. Retrying…' : 'Saving result…'}</p>${c.saveStatus === 'error' ? html`<button class="btn-ghost" onClick=${props.onRetry}>Retry save</button>` : null}</div>`;
+    var before = player && player.previous, after = player && player.progress;
+    var upgrades = before && Math.max(0, Math.min(before.coopBest, after.soloBest) - before.soloBest);
+    var improved = before && (after.soloBest > before.soloBest || after.coopBest > before.coopBest);
+    return html`<section class="campaign-award" aria-label="Saved campaign result"><p role="status">Result saved.</p>${player ? html`<p>${player.summary.matchText}</p>
+      <div class="campaign-record-change"><div><span>Previous record</span><${CampaignStars} solo=${before.soloBest} coop=${before.coopBest} /></div><span aria-hidden="true">→</span><div><span>Current record</span><${CampaignStars} solo=${after.soloBest} coop=${after.coopBest} /></div></div>
+      <p>${player.summary.recordText}</p><p>${improved ? 'New personal best.' : 'Your previous best is preserved.'}${upgrades ? ' '+upgrades+' Co-op '+(upgrades===1?'star upgraded':'stars upgraded')+' to Solo blue.' : ''}</p>
+      ${player.unlockBotId ? html`<p role="status">Bot unlocked: ${(Profiles.get(player.unlockBotId)||{}).name||player.unlockBotId}</p>` : null}` : null}</section>`;
+  }
+
+  function CampaignResultActions(props) {
+    var c=props.room.campaign,host=c.runType!=='coop'||props.room.youSlot===props.room.hostSlot;
+    return html`<div class="campaign-result-actions"><button class="btn-primary big" disabled=${!c.receipt||props.connection!=='online'||!host} onClick=${props.onRestart}>Restart stage</button>
+      ${!host ? html`<p class="field-note">The host can restart the group. You can also choose another stage.</p>` : null}
+      <button class="btn-ghost" onClick=${props.onChange}>Change challenges</button><button class="btn-ghost" onClick=${props.onBack}>Back to stages</button>
+      ${props.error ? html`<p class="note error" role="alert">${props.error}</p>` : null}</div>`;
   }
 
   // ===================================================================
@@ -2424,7 +2461,7 @@
         var players = match.players || [];
         var me = players.find(function (player) { return player.userId === props.userId; });
         var won = me && me.result === 'win';
-        var map = (D.MAPS[match.mapId] || {}).name ||
+        var map = match.mapName || (D.MAPS[match.mapId] || {}).name ||
           (/^(custom|upload):/.test(match.mapId || '') ? 'Custom map' : (match.mapId || 'Unknown map'));
         var date = new Date(match.createdAt || match.at);
         return html`<li key=${match.id} class=${'hist-row' + (won ? ' win' : '')}>
@@ -2432,7 +2469,7 @@
           <span class="hr-res">${won ? 'Win' : me ? 'Loss' : 'Recorded'}</span>
           <span class="hr-meta">${players.length} players · ${match.turns} turns
             ${players.filter(function (player) { return player.kind === 'ai' && player.aiLevel; }).map(function (player) {
-              return html` · ${difficultyName(D.migrateAiLevel(player.aiLevel, match.aiLevelVersion))} AI`;
+              return player.profileId==='eris'?html` · Eris`:html` · ${difficultyName(D.migrateAiLevel(player.aiLevel, match.aiLevelVersion))} AI`;
             })}
             ${Number.isFinite(date.getTime()) ? html`· <time dateTime=${date.toISOString()}>${date.toLocaleDateString()}</time>` : null}
           </span>
@@ -2610,6 +2647,7 @@
     if (lobbyMode === '2v2' && active.length !== 4) requirements.push('2v2 needs four occupied seats.');
     else if (active.length < 2) requirements.push('Fill at least two seats.');
     if (notReady.length) requirements.push('Waiting for Ready from ' + notReady.map(function (seat) { return seat.name; }).join(', ') + '.');
+    if(room.seats.some(function(s){return s.kind==='ai'&&s.profileId==='eris';})&&!(room.botProfiles||[]).some(function(p){return p.id==='eris';}))requirements.push('Eris is unavailable in this mode or this host has not unlocked her. Choose another bot.');
     var canStart = canEdit && !requirements.length;
     return html`<main class="setup lobby">
       <header class="lobby-header">
@@ -2633,21 +2671,23 @@
                 <strong class="ls-name">${slotName}${you ? ' (you)' : ''}</strong>
                 <span class="ls-details">${label}${host ? ' · Host' : ''}${team ? ' · Team ' + team : ''}
                   ${human ? ' · ' + (seat.connected ? 'Connected' : 'Disconnected') : ''}
-                  ${bot ? ' · ' + difficultyName(seat.aiLevel) + ' AI' : ''}</span>
+                  ${bot ? ' · ' + botLabel(seat) : ''}</span>
               </div>
               ${human ? html`<span class=${'ls-tag' + (seat.ready ? ' ok' : ' wait')}>${seat.ready ? 'Ready' : 'Not ready'}</span>` : null}
               ${isHost ? html`<div class="seat-controls">
                 ${open || bot ? html`<label class="field seat-level">
                   <span class="sr-only">${label} controller</span>
-                  <select class="txt" disabled=${!canEdit} value=${open ? 'open' : seat.aiLevel}
+                  <select class="txt" disabled=${!canEdit} value=${open ? 'open' : seat.profileId==='eris'?'eris':seat.aiLevel}
                     onChange=${function (e) {
                       var id = e.target.value;
                       var update = { targetSlot: seat.slot, seatKind: id === 'open' ? 'open' : 'ai', aiLevelVersion: D.AI_LEVEL_VERSION, clientAiLevelVersion: D.AI_LEVEL_VERSION };
-                      if (id !== 'open') update.slot = { aiLevel: id };
+                      if (id !== 'open') update.slot = { aiLevel: id==='eris'?'hard':id,profileId:id==='eris'?'eris':'builtin-'+id,profileVersion:1 };
                       net.lobbySet(update);
                     }}>
                     <option value="open">Open seat</option>
-                    ${bot && !levels.includes(seat.aiLevel) ? html`<option value=${seat.aiLevel} disabled>${difficultyName(seat.aiLevel)} AI · unavailable</option>` : null}
+                    ${bot && seat.profileId==='eris'&&!(room.botProfiles||[]).some(function(p){return p.id==='eris';})?html`<option value="eris" disabled>Eris · unavailable for this mode/host</option>`:null}
+                    ${(room.botProfiles||[]).some(function(p){return p.id==='eris';})?html`<option value="eris">Eris</option>`:null}
+                    ${bot && seat.profileId!=='eris' && !levels.includes(seat.aiLevel) ? html`<option value=${seat.aiLevel} disabled>${difficultyName(seat.aiLevel)} AI · unavailable</option>` : null}
                     ${levels.map(function (id) { return html`<option key=${id} value=${id}>${difficultyName(id)} AI</option>`; })}
                   </select>
                 </label>` : null}
@@ -2733,12 +2773,13 @@
     var _err = useState(null); var err = _err[0], setErr = _err[1];
     var _pending = useState(false), pending = _pending[0], setPending = _pending[1];
     var request = useRef(false);
+    var campaignSent = useRef(false);
     function finishRequest() { request.current = false; setPending(false); }
 
     useEffect(function () {
       var net = new window.GGNet();
       netRef.current = net;
-      var leaving = false, retry = null;
+      var leaving = false, retry = null, refreshedAuth = false;
       function retryConnection() {
         if (leaving || retry !== null) return;
         setConn('offline');
@@ -2747,20 +2788,35 @@
       function tryConnect() { net.connect().catch(retryConnection); }
       var off = net.on(function (msg) {
         if (msg.t === '_open') {
+          refreshedAuth = false;
           var acc = loadAuth();                          // re-authenticate the socket if signed in
           if (acc && acc.accessToken) net.send({ t: 'auth', token: acc.accessToken });
-          var s = loadSession();                         // refresh / reconnect -> resume the seat
-          setConn(s && s.code && s.token ? 'syncing' : 'online');
-          if (s && s.code && s.token) net.joinRoom({ code: s.code, resumeToken: s.token });
+          setConn('syncing');
+          if (!acc || !acc.accessToken) setConn('online');
+          return;
+        }
+        if (msg.t === 'authed') {
+          var s = loadSession(), matches = s && (props.campaign ? s.mode === 'campaign' : s.mode !== 'campaign');
+          if (props.campaign && props.campaign.request && !campaignSent.current) {
+            campaignSent.current = true; net.createCampaign(props.campaign.request);
+          } else if (props.campaign && props.campaign.joinCode && !campaignSent.current) { campaignSent.current = true; net.joinRoom({code:props.campaign.joinCode});          } else if (matches && s.code && s.token) net.joinRoom({ code: s.code, resumeToken: s.token });
+          else if (props.campaign) net.send({ t: 'resume_campaign' });
+          else setConn('online');
           return;
         }
         if (msg.t === '_closed') { finishRequest(); retryConnection(); return; }
-        if (msg.t === 'room') { finishRequest(); setRoom(msg); setErr(null); if (msg.status === 'lobby') setConn('online'); if (msg.youToken) saveSession({ code: msg.code, token: msg.youToken }); return; }
+        if (msg.t === 'room') { if(msg.campaign && new URLSearchParams(location.search).has('campaign')){var locationUrl=new URL(location.href);locationUrl.searchParams.delete('campaign');history.replaceState(null,'',locationUrl);} finishRequest(); setRoom(msg); setErr(null); if (msg.status === 'lobby') setConn('online'); if (msg.youToken) saveSession({ code: msg.code, token: msg.youToken, mode: msg.campaign ? 'campaign' : 'online', attemptId: msg.campaign && msg.campaign.attemptId }); return; }
         if (msg.t === 'state' || msg.t === 'step') { setGame(function (previous) { return roomGame(previous, msg.game, msg.seq); }); setConn('online'); return; }
         if (msg.t === 'ended') { return; }              // winner is already in the game state
         if (msg.t === 'error') {
           finishRequest();
+          if (msg.code === 'bad_token' && !refreshedAuth) {
+            refreshedAuth = true;
+            api('GET', '/me').then(function (res) { var auth = loadAuth(); if (res.status === 200 && auth && net.status === 'open') net.send({ t: 'auth', token: auth.accessToken }); else { setErr('Sign in again to resume your stage.'); setConn('online'); } }).catch(function(){setErr('Could not reconnect. Check your connection and try again.');setConn('online');});
+            return;
+          }
           setErr(msg.code === 'kicked' ? 'The host removed you from the room.' : (msg.msg || msg.code));
+          if (props.campaign && msg.code === 'campaign_active' && msg.roomCode) { net.joinRoom({ code: msg.roomCode }); return; }
           if (msg.code === 'cannot_resume' || msg.code === 'no_such_room' || msg.code === 'kicked') { clearSession(); setRoom(null); setGame(null); setConn('online'); }
           return;
         }
@@ -2778,17 +2834,20 @@
     }
     function onCreate(opts) { startRequest('createRoom', opts); }
     function onJoin(opts) { startRequest('joinRoom', opts); }
-    function leaveToMenu() { clearSession(); if (netRef.current) { netRef.current.leave(); netRef.current.close(); } props.onQuit(); }
+    function leaveToMenu(focusChallenges) { clearSession(); if(new URLSearchParams(location.search).has('campaign')){var url=new URL(location.href);url.searchParams.delete('campaign');history.replaceState(null,'',url);} if (netRef.current) { netRef.current.leave(); netRef.current.close(); } props.onQuit(room && room.campaign && room.campaign.stageId, focusChallenges === true); }
 
     // playing (or ended): hand the authoritative game to the shared Game view
     if (room && room.status !== 'lobby' && game) {
       var mySeat = room.seats[room.youSlot];
       var youPlayerId = mySeat ? mySeat.playerId : null;
-      return html`<${Game} net=${netRef.current} connection=${conn} room=${room} game=${hydrateAvatars(game, room)} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu} />`;
+      return html`<${Game} key=${room.campaign ? room.campaign.attemptId : room.code} net=${netRef.current} connection=${conn} room=${room} game=${hydrateAvatars(game, room)} youPlayerId=${youPlayerId} roomCode=${room.code} onQuit=${leaveToMenu}
+        onRestart=${room.campaign ? function () { setErr(null); netRef.current.restartCampaign(); } : null} onRetrySave=${function () { netRef.current.retryCampaignResult(); }} onChangeChallenges=${function(){leaveToMenu(true);}} campaignError=${err} />`;
     }
+    if (room && room.status === 'lobby' && room.campaign) return html`<${CampaignLobby} room=${room} net=${netRef.current} conn=${conn} error=${err} onLeave=${leaveToMenu} />`;
     if (room && room.status === 'lobby') {
       return html`<${Lobby} room=${room} net=${netRef.current} conn=${conn} error=${err} onLeave=${leaveToMenu} />`;
     }
+    if (props.campaign) return html`<main class="setup"><${ScreenHeader} title="Campaign" onBack=${leaveToMenu} /><p role="status">${err || (conn === 'offline' ? 'Reconnecting…' : 'Preparing your stage…')}</p><button class="btn-ghost" onClick=${leaveToMenu}>Back to stages</button></main>`;
     return html`<${OnlineSetup} conn=${conn} pending=${pending} error=${err} onCreate=${onCreate} onJoin=${onJoin} onBack=${props.onQuit} />`;
   }
 
@@ -3241,6 +3300,97 @@
     </div>`;
   }
 
+  // The catalogue and running games use the same resolved Campaign rules.
+  function CampaignStars(props) {
+    var d = window.GGCampaignProgress.display(props.solo || 0, props.coop || 0);
+    return html`<span class="campaign-stars" role="img" aria-label=${d.blue + ' Solo blue stars, ' + d.gold + ' Co-op gold stars, ' + d.empty + ' Not earned'}>
+      ${d.slots.map(function (kind, i) { var label = kind === 'blue' ? 'Solo' : kind === 'gold' ? 'Co-op' : 'Not earned'; return html`<span key=${i} class=${'campaign-star ' + kind} title=${'Star ' + (i + 1) + ': ' + label} aria-hidden="true">${kind === 'blue' ? '★' : kind === 'gold' ? '✦' : '☆'}</span>`; })}
+    </span>`;
+  }
+
+  function CampaignLobby(props) {
+    var room=props.room,c=room.campaign,net=props.net,isHost=room.youSlot===room.hostSlot,mine=room.seats[room.youSlot];
+    var _copy=useState(''),copyNote=_copy[0],setCopyNote=_copy[1];
+    var humans=room.seats.filter(function(s){return s.kind==='human';}),connected=props.conn==='online';
+    var reasons=[];if(humans.length<2)reasons.push('Invite at least one friend (2–3 human accounts).');
+    if(humans.some(function(s){return !s.connected;}))reasons.push('All players must be connected.');
+    if(humans.some(function(s){return !s.ready;}))reasons.push('Every player must review the rules and ready.');
+    if(!c.hostQualified)reasons.push('This host must complete the prerequisite stages.');
+    if(!connected)reasons.push('Wait for the connection to sync.');
+    var link=location.origin+location.pathname+'?campaign='+room.code;
+    function toggle(id,checked){net.campaignConfig(c.stageId,checked?c.challengeIds.concat(id):c.challengeIds.filter(function(x){return x!==id;}));}
+    return html`<main class="setup campaign-lobby"><${ScreenHeader} title="Campaign group" onBack=${props.onLeave} />
+      <p>Invite friends to beat one boss. A win earns ${c.challengeIds.length+1} gold ${c.challengeIds.length?'stars':'star'} for every original teammate.</p>
+      <div class="campaign-invite"><span>Room <${CopyCode} code=${room.code} /></span><button class="btn-ghost" onClick=${function(){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(function(){setCopyNote('Invite link copied.');}).catch(function(){setCopyNote('Select the invite link to copy it.');});else setCopyNote('Select the invite link to copy it.');}}>Copy invite link</button></div>
+      <label class="field-note">Invite link<input class="txt" readOnly value=${link} onFocus=${function(e){e.target.select();}} /></label><p class="field-note" role="status">${copyNote}</p>
+      <section class="match-fieldset"><h2>Stage and challenges</h2>
+        <label>Stage<select value=${c.stageId} disabled=${!isHost||!connected} onChange=${function(e){net.campaignConfig(e.target.value,[]);}}>${c.stageOptions.map(function(s){return html`<option key=${s.id} value=${s.id}>${s.name}</option>`;})}</select></label>
+        <p>${c.mapName} · ${room.targetLaps} laps · ${bossLabel(c.boss)} boss</p>
+        <fieldset class="campaign-challenges"><legend>${c.challengeIds.length}/4 challenges · ${c.challengeIds.length+1} stars on a win</legend>
+          ${c.challengeOptions.map(function(ch){return html`<label class="campaign-challenge" key=${ch.id}><input type="checkbox" checked=${c.challengeIds.indexOf(ch.id)>=0} disabled=${!isHost||!connected} onChange=${function(e){toggle(ch.id,e.target.checked);}} /><span><strong>${ch.title}</strong><small>${ch.description}</small><small>Applies to ${Array.from(new Set(ch.modifiers.map(function(m){return m.target==='boss'?'the boss':'all human players';}))).join(' and ')}.</small></span></label>`;})}
+        </fieldset>
+      </section>
+      <section class="campaign-group" aria-label="Campaign players">
+        ${room.seats.filter(function(s){return s.kind==='human'||s.kind==='ai';}).map(function(s){var index=humans.indexOf(s);return html`<div class="campaign-member" key=${s.slot}><span class="avatar-badge">${avatarInner(s.avatar,s)}</span><span><strong>${s.name}</strong><small>${s.kind==='ai'?'Fixed boss':s.connected?(s.ready?'Ready':'Not ready'):'Disconnected'}${s.slot===room.hostSlot?' · Host':''}${s.slot===room.youSlot?' · You':''}</small></span>
+          ${isHost&&s.kind==='human'?html`<span class="campaign-order"><button class="btn-ghost" aria-label=${'Move '+s.name+' earlier'} disabled=${index===0||!connected} onClick=${function(){net.campaignReorder(s.slot,humans[index-1].slot);}}>↑</button><button class="btn-ghost" aria-label=${'Move '+s.name+' later'} disabled=${index===humans.length-1||!connected} onClick=${function(){net.campaignReorder(s.slot,humans[index+1].slot);}}>↓</button></span>`:null}</div>`;})}
+      </section>
+      ${props.error?html`<p class="note error" role="alert">${props.error}</p>`:null}
+      <div class="campaign-play-actions"><button class="btn-ghost" disabled=${!connected} onClick=${function(){net.campaignReady(!mine.ready,c.revision);}}>${mine.ready?'Not ready':'Ready'}</button>
+      ${isHost?html`<button class="btn-primary" disabled=${reasons.length>0} onClick=${function(){net.campaignStart(c.revision);}}>Start stage</button>`:html`<span class="field-note">The host starts when everyone is ready.</span>`}</div>
+      ${reasons.length?html`<ul class="field-note" aria-label="Before starting">${reasons.map(function(r){return html`<li key=${r}>${r}</li>`;})}</ul>`:null}
+      <p class="field-note">Changing the stage, challenges or player order resets Ready. Disconnecting during play petrifies your token; your plants keep working. Five Solo blue stars are required for a special bot reward.</p>
+    </main>`;
+  }
+
+  function CampaignCatalogue(props) {
+    var _loaded=useState(null),loaded=_loaded[0],setLoaded=_loaded[1],_error=useState(false),error=_error[0],setError=_error[1];
+    var _retry=useState(0),retry=_retry[0],setRetry=_retry[1],_stage=useState(null),stageId=_stage[0],setStageId=_stage[1];
+    var _challenges=useState([]),challengeIds=_challenges[0],setChallengeIds=_challenges[1],_progress=useState([]),progress=_progress[0],setProgress=_progress[1];
+    var _join=useState(''),joinCode=_join[0],setJoinCode=_join[1];
+    var focusChallenges=useRef(false);
+    var _run=useState(function(){var code=new URLSearchParams(location.search).get('campaign'),session=loadSession();return code?{joinCode:code.toUpperCase()}:session&&session.mode==='campaign'?{}:null;}),run=_run[0],setRun=_run[1];
+    useEffect(function(){var alive=true;setError(false);setLoaded(null);
+      Promise.all([Campaign.load(),api('GET','/campaign/progress').then(function(r){if(r.status!==200)throw Error('progress');return r.json;})]).then(function(values){if(!alive)return;var result=values[0];setProgress(values[1].progress);setStageId(function(id){return result.catalog.listStages().some(function(s){return s.id===id;})?id:result.catalog.listStages()[0].id;});setChallengeIds([]);setLoaded(result);}).catch(function(){if(alive)setError(true);});
+      return function(){alive=false;};
+    },[retry]);
+    useEffect(function(){if(loaded&&!run){var target=focusChallenges.current?document.querySelector('.campaign-stage-details .campaign-challenge input'):document.getElementById('campaign-stage-title');if(target)target.focus({preventScroll:true});focusChallenges.current=false;}},[loaded,run]);
+    if(run)return html`<${OnlineGame} campaign=${run} onQuit=${function(id,change){if(id)setStageId(id);focusChallenges.current=!!change;setLoaded(null);setRun(null);setRetry(function(n){return n+1;});}} />`;
+    if(!loaded)return html`<main class="setup campaign-catalogue"><${ScreenHeader} title="Campaign" onBack=${props.onBack} />${error?html`<p class="note error" role="alert">Could not load campaign stages.</p><button class="btn-ghost" onClick=${function(){setRetry(retry+1);}}>Try again</button>`:html`<p role="status">Loading stages…</p>`}</main>`;
+    var catalog=loaded.catalog,stages=catalog.listStages(),stage=catalog.getStage(stageId),resolved=catalog.resolve(stageId,challengeIds),map=catalog.maps[stage.mapId];
+    var record=function(id){return progress.find(function(p){return p.stageId===id;})||window.GGCampaignProgress.empty(id);};
+    var locked=function(s){return s.prerequisites.some(function(id){var p=record(id);return Math.max(p.soloBest,p.coopBest)<1;});};
+    var available=loaded.runtime.profiles.includes(stage.boss.profileId);
+    var supported=resolved.selectedChallenges.every(function(c){return c.modifiers.every(function(m){return loaded.runtime.modifiers[m.type]===true;});});
+    var canPlay=!locked(stage)&&available&&supported,total={blue:0,gold:0};stages.forEach(function(s){var p=record(s.id),d=window.GGCampaignProgress.display(p.soloBest,p.coopBest);total.blue+=d.blue;total.gold+=d.gold;});
+    function toggle(id,checked){setChallengeIds(function(ids){return checked?Array.from(new Set(ids.concat(id))):ids.filter(function(x){return x!==id;});});}
+    function play(mode){setRun({request:{stageId:stage.id,challengeIds:challengeIds.slice(),runType:mode}});}
+    function items(v){var names=Object.keys(v).filter(function(id){return v[id]>0;}).map(function(id){return E.itemDef(id).name+' ×'+v[id];});return names.length?names.join(', '):'None';}
+    function notes(role){var a=resolved.actors[role],v=[];if(a.diceStepsOffset)v.push((a.diceStepsOffset>0?'+':'')+a.diceStepsOffset+' tile per dice move');if(a.incomeMultiplier!==1)v.push('Passive and plant income ×'+a.incomeMultiplier+', rounded down per upkeep');if(a.bans.shopUnlock)v.push('Shop unlock unavailable');if(a.bans.plants.length)v.push('Cannot plant: '+a.bans.plants.map(function(id){return E.fortDef(id).name;}).join(', '));if(a.bans.itemUse.length)v.push('Cannot use: '+a.bans.itemUse.map(function(id){return E.itemDef(id).name;}).join(', '));Object.keys(a.plantCostOverrides||{}).forEach(function(id){v.push(E.fortDef(id).name+' base planting price: '+a.plantCostOverrides[id]+' sun');});Object.keys(a.plantRechargeOverrides).forEach(function(id){v.push(E.fortDef(id).name+' planting recharge: '+a.plantRechargeOverrides[id]+' own turns');});a.initialEffects.forEach(function(e){v.push(D.EFFECTS[e.effect].name+': '+e.turns+' own turns from the start');});var cp=map.checkpoints.indexOf(a.startingPosition.tileId);if(cp>=0)v.push('Starts at checkpoint '+(cp+1)+' with '+Object.keys(a.startingPosition.cpVisited).length+'/'+map.checkpoints.length+' checkpoints visited');return v;}
+    return html`<main class="setup campaign-catalogue"><${ScreenHeader} title="Campaign" onBack=${props.onBack} />
+      <p class="campaign-total" role="status">${total.blue+total.gold}/${stages.length*5} stars · ${total.blue} Solo · ${total.gold} Co-op</p>
+      <p class="field-note">Solo records are blue. Co-op wins fill remaining stars in gold. Only five Solo blue stars can unlock a special bot.</p>
+      <div class="campaign-join"><label>Join a friend's group<input class="txt code-input" aria-label="Campaign room code" value=${joinCode} maxLength=${5} onInput=${function(e){setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''));}} /></label><button class="btn-ghost" disabled=${joinCode.length!==5} onClick=${function(){setRun({joinCode:joinCode});}}>Join group</button>${loadSession()&&loadSession().mode==='campaign'?html`<button class="btn-ghost" onClick=${function(){setRun({});}}>Resume stage</button>`:null}</div>
+      <div class="campaign-layout"><nav class="campaign-stages" aria-label="Campaign stages">${stages.map(function(s){var p=record(s.id);return html`<button key=${s.id} class="campaign-stage btn-ghost" data-stage=${s.id} aria-pressed=${s.id===stageId} onClick=${function(){setStageId(s.id);setChallengeIds([]);}}><span class="avatar-badge">${avatarInner(s.boss.profileId==='eris'?'profile:eris':Appearance.botAvatar(D.AI_LEVELS.indexOf(s.boss.aiLevel)))}</span><span><strong>Stage ${s.order} · ${s.name}</strong><small>${catalog.maps[s.mapId].name} · ${s.settings.targetLaps} laps</small><${CampaignStars} solo=${p.soloBest} coop=${p.coopBest} /><small>${locked(s)?'Locked':'Unlocked'}</small></span></button>`;})}</nav>
+      <section class="campaign-stage-details match-fieldset" aria-labelledby="campaign-stage-title" data-stage=${stage.id}>
+        <header><h2 id="campaign-stage-title" tabIndex="-1">Stage ${stage.order} · ${stage.name}</h2><p class="field-note">${map.name} · Race · ${stage.settings.targetLaps} laps · ${bossLabel(stage.boss)}${stage.boss.profileId==='eris'?'':' AI'}</p></header>
+        <${MapThumbnail} map=${map} /><${MapStats} map=${map} /><${CampaignStars} solo=${record(stage.id).soloBest} coop=${record(stage.id).coopBest} />
+        <p class="field-note">${(function(){var p=record(stage.id),d=window.GGCampaignProgress.display(p.soloBest,p.coopBest);return 'Record: '+d.blue+' blue, '+d.gold+' gold, '+d.empty+' empty';})()}</p>
+        ${stage.unlockBotId?html`<p class="note small">${record(stage.id).soloBest===5?'Eris unlocked for Local and Online Race / 2v2.':'Earn five Solo blue stars here to unlock Eris for Local and Online Race / 2v2. Co-op gold stars do not unlock this bot.'} Eris grows Sunflower and Twin Sunflower, protects Chomper with Nuts, and uses the item shop. Unavailable in Survival.</p>`:null}
+        ${stage.prerequisites.length?html`<p class="note small">To host this stage, earn at least one star in: ${stage.prerequisites.map(function(id){return catalog.getStage(id).name;}).join(', ')}. Invited friends may join their host’s stage.</p>`:null}
+        <fieldset class="campaign-challenges"><legend>Challenges</legend>${stage.challenges.map(function(c){var ok=c.modifiers.every(function(m){return loaded.runtime.modifiers[m.type]===true;});return html`<label key=${c.id} class="campaign-challenge"><input type="checkbox" checked=${challengeIds.indexOf(c.id)>=0} disabled=${!ok} onChange=${function(e){toggle(c.id,e.target.checked);}} /><span><strong>${c.title}</strong><small>${c.description}</small><small class="challenge-scope">Applies to ${Array.from(new Set(c.modifiers.map(function(m){return m.target==='boss'?'the boss':'all human players';}))).join(' and ')}.</small>${!ok?html`<small>Currently unavailable.</small>`:null}</span></label>`;})}</fieldset>
+        <p class="campaign-star-preview" role="status" aria-live="polite">${challengeIds.length}/4 challenges selected · ${challengeIds.length+1} ${challengeIds.length?'stars':'star'} on a valid win</p>
+        ${!loaded.runtime.solo&&!loaded.runtime.coop?html`<p class="note" role="status">Campaign is temporarily disabled on this server. Your records and unlocked bots are preserved.</p>`:null}
+        <div class="campaign-play-actions"><button class="btn-primary" disabled=${!canPlay||!loaded.runtime.solo} onClick=${function(){play('solo');}}>Play stage</button><button class="btn-ghost" disabled=${!canPlay||!loaded.runtime.coop} onClick=${function(){play('coop');}}>Invite friends</button></div>
+        ${!canPlay?html`<p class="note small">${locked(stage)?'Complete the prerequisite stages first.':!available?'This boss is currently unavailable.':'The selected challenges are unavailable.'}</p>`:null}
+        <div class="campaign-resources"><table><caption>Starting resources, before the first upkeep</caption><thead><tr><th>Stat</th><th>Each player</th><th>Boss</th></tr></thead><tbody>
+          ${Object.entries({maxHp:'Maximum HP',startGold:'Starting sun',startRerolls:'Rerolls'}).map(function(pair){return html`<tr key=${pair[0]} data-stat=${pair[0]}><th scope="row">${pair[1]}</th><td>${resolved.actors.humans[pair[0]]}</td><td>${resolved.actors.boss[pair[0]]}</td></tr>`;})}
+          <tr data-stat="passiveIncome"><th scope="row">Passive sun / own turn</th><td>${Math.floor(resolved.actors.humans.passiveIncome*resolved.actors.humans.incomeMultiplier)}</td><td>${Math.floor(resolved.actors.boss.passiveIncome*resolved.actors.boss.incomeMultiplier)}</td></tr><tr><th scope="row">Starting items</th><td>${items(resolved.actors.humans.startItems)}</td><td>${items(resolved.actors.boss.startItems)}</td></tr>
+        </tbody></table></div>
+        ${['humans','boss'].map(function(role){var ns=notes(role);return ns.length?html`<section class="campaign-rule-notes" key=${role}><h3>${role==='boss'?'Boss changes':'Player changes'}</h3><ul>${ns.map(function(n){return html`<li key=${n}>${n}</li>`;})}</ul></section>`:null;})}
+        <details class="campaign-world-settings"><summary>Stage rules</summary><dl><div><dt>Maximum HP gain per knockout</dt><dd>${stage.settings.deathHpBonus}</dd></div><div><dt>Item shop unlock</dt><dd>${stage.settings.shopUnlockCost} sun</dd></div><div><dt>Shovel unlock / first upgrade</dt><dd>${stage.settings.shovelCost} / ${stage.settings.shovelUpgradeBase} sun</dd></div><div><dt>Repeat-use item price threshold</dt><dd>Below ${stage.settings.spammableUnder} sun</dd></div><div><dt>Tile mix</dt><dd>${stage.settings.tileMix}</dd></div>${D.TILE_KINDS.map(function(k){return html`<div key=${k.kind}><dt>${TILE_LABELS[k.kind]} weight</dt><dd>${stage.settings.tileWeights[k.kind]}</dd></div>`;})}</dl></details>
+      </section></div></main>`;
+  }
+
   function HomeMenu(props) {
     var auth = loadAuth(), me = (auth && auth.user) || {};
     return html`<main class="setup home">
@@ -3266,7 +3416,7 @@
     var _e = useState(null); var err = _e[0], setErr = _e[1];
     var _auth = useState(0); var authTick = _auth[0], setAuthTick = _auth[1];   // bump to re-read login state
     // resume straight into the online flow if a live session token is saved (refresh mid-game)
-    var _mode = useState(loadSession() ? 'online' : 'home'); var mode = _mode[0], setMode = _mode[1];   // home | local | online | account
+    var _mode = useState(function () { var session = loadSession(); return new URLSearchParams(location.search).has('campaign') ? 'campaign' : session ? session.mode === 'campaign' ? 'campaign' : 'online' : 'home'; }); var mode = _mode[0], setMode = _mode[1];
     var _guide = useState(false); var showGuide = _guide[0], setShowGuide = _guide[1];
     useEffect(function () {
       if (!loaded || showGuide) return;
@@ -3310,7 +3460,7 @@
       <p class="subtitle loading-dots" role="status">Loading maps<span>.</span><span>.</span><span>.</span></p></div>`;
 
     // Login is required up front (§8). Everything else is behind it.
-    if (!loadAuth()) return html`<${AuthGate} onAuthed=${function (destination) { setAuthTick(authTick + 1); setMode(destination); }} />`;
+    if (!loadAuth()) return html`<${AuthGate} onAuthed=${function (destination) { setAuthTick(authTick + 1); setMode(new URLSearchParams(location.search).has('campaign') ? 'campaign' : destination); }} />`;
 
     // Account page: edit profile, view history, log out.
     if (mode === 'account') return html`<${AccountPage} onBack=${function () { setMode('home'); }}
@@ -3319,6 +3469,8 @@
 
     // Online multiplayer flow (own connection + lobby, then the shared Game view).
     if (mode === 'online') return html`<${OnlineGame} onQuit=${function () { setMode('home'); }} />`;
+
+    if (mode === 'campaign') return html`<${CampaignCatalogue} onBack=${function () { setMode('home'); }} />`;
 
     // Spectator flow (own connection, no seat) — watch a live game read-only.
     if (mode === 'watch') return html`<${SpectateGame} onQuit=${function () { setMode('home'); }} />`;

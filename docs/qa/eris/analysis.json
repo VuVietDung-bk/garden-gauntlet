@@ -1,0 +1,581 @@
+{
+  "complete": true,
+  "registered": 624,
+  "recorded": 624,
+  "identity": {
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "shared/ai-eris.js": "2426e1cb205aed271d2c9b2dec822574d48cf95a8cc6fbf7a1e5f61d6caadbd7",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "scripts/campaign/measure-eris.js": "2973bbf8c5d772d14f6f908414ba30b58e0314f10f2d71ef824acb244cad9e1f",
+    "public/maps/medium.json": "9527c3c5a3a568175286dd29dc3e51dcc87844b7026f064fcd39a52f55d3fb45",
+    "public/maps/large.json": "e8ccbcfb66fadc1f5dcef4a85ecb6da04a14f6cc91a7861e8e51da2803148d37"
+  },
+  "currentSourceMatches": false,
+  "changedSource": [
+    {
+      "file": "shared/ai-eris.js",
+      "measured": "2426e1cb205aed271d2c9b2dec822574d48cf95a8cc6fbf7a1e5f61d6caadbd7",
+      "current": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3"
+    }
+  ],
+  "groups": [
+    {
+      "group": "duel",
+      "specialist": {
+        "n": 100,
+        "maps": {
+          "medium": 50,
+          "large": 50
+        },
+        "wins": 78,
+        "winRate": 0.78,
+        "interval95": [
+          0.6892946528499969,
+          0.849988254963442
+        ],
+        "finished": 100,
+        "short": 5,
+        "long": 0,
+        "accepted": 95,
+        "medianTurns": 124,
+        "maxTurns": 171,
+        "shopOpened": 100,
+        "medianShopOwnTurn": 23,
+        "plants": {
+          "sunbud": 18.21,
+          "twinsun": 8.67,
+          "wallnut": 5.79,
+          "tallnut": 1.82,
+          "chomper": 2.46
+        },
+        "itemsBought": {
+          "antidote": 3.64,
+          "heal": 2.87,
+          "blindbox": 3.02,
+          "aegis": 5.55,
+          "swap": 1.25,
+          "mine": 4.58,
+          "rocket": 7.51,
+          "gamble": 2.8
+        },
+        "itemsUsed": {
+          "antidote": 7.47,
+          "heal": 5.51,
+          "blindbox": 3.02,
+          "aegis": 5.81,
+          "swap": 1.03,
+          "mine": 5.29,
+          "rocket": 8.27,
+          "gamble": 3.87
+        },
+        "trapTotal": 246,
+        "guarded": 241,
+        "guardedAtFirstEnd": 245,
+        "exposedAtFirstEnd": 1,
+        "twoRoadCells": 170,
+        "twoUsefulCells": 169,
+        "trapBites": 29,
+        "trapWipes": 28,
+        "lossBeforeFirstBite": 65,
+        "cashWarnings": 6,
+        "maxCash": 5265,
+        "decisionMeanMs": 13.732316058239135,
+        "decisionMaxMs": 278.20900000000256
+      },
+      "control": {
+        "n": 100,
+        "maps": {
+          "medium": 50,
+          "large": 50
+        },
+        "wins": 82,
+        "winRate": 0.82,
+        "interval95": [
+          0.7333246397578691,
+          0.8829986834574896
+        ],
+        "finished": 100,
+        "short": 17,
+        "long": 0,
+        "accepted": 83,
+        "medianTurns": 110,
+        "maxTurns": 176,
+        "shopOpened": 99,
+        "medianShopOwnTurn": 23,
+        "plants": {
+          "sunbud": 17.12,
+          "twinsun": 8.9,
+          "wallnut": 2.4,
+          "tallnut": 0.89,
+          "chomper": 0.55
+        },
+        "itemsBought": {
+          "antidote": 2.23,
+          "heal": 1.85,
+          "blindbox": 0,
+          "aegis": 7.12,
+          "swap": 0.93,
+          "mine": 3.06,
+          "rocket": 5.44,
+          "gamble": 4.22
+        },
+        "itemsUsed": {
+          "antidote": 5.75,
+          "heal": 3.97,
+          "blindbox": 0,
+          "aegis": 7.1,
+          "swap": 1.09,
+          "mine": 3.64,
+          "rocket": 6.18,
+          "gamble": 5.2
+        },
+        "trapTotal": 55,
+        "guarded": 25,
+        "guardedAtFirstEnd": 48,
+        "exposedAtFirstEnd": 7,
+        "twoRoadCells": 11,
+        "twoUsefulCells": 10,
+        "trapBites": 12,
+        "trapWipes": 12,
+        "lossBeforeFirstBite": 8,
+        "cashWarnings": 31,
+        "maxCash": 10483,
+        "decisionMeanMs": 12.533178128219577,
+        "decisionMaxMs": 279.53923300000315
+      },
+      "paired": {
+        "n": 100,
+        "bothWin": 64,
+        "specialistOnly": 14,
+        "controlOnly": 18,
+        "bothLose": 4,
+        "difference": -0.04,
+        "stratifiedPairBootstrap95": [
+          -0.15,
+          0.07
+        ],
+        "bothInWindow": 80
+      }
+    },
+    {
+      "group": "ffa",
+      "specialist": {
+        "n": 100,
+        "maps": {
+          "medium": 52,
+          "large": 48
+        },
+        "wins": 70,
+        "winRate": 0.7,
+        "interval95": [
+          0.6041496156718804,
+          0.7810524613377188
+        ],
+        "finished": 100,
+        "short": 6,
+        "long": 0,
+        "accepted": 94,
+        "medianTurns": 259,
+        "maxTurns": 379,
+        "shopOpened": 100,
+        "medianShopOwnTurn": 22,
+        "plants": {
+          "sunbud": 18.41,
+          "twinsun": 8.64,
+          "wallnut": 5.78,
+          "tallnut": 1.79,
+          "chomper": 2.33
+        },
+        "itemsBought": {
+          "antidote": 7.42,
+          "heal": 5.93,
+          "blindbox": 2.34,
+          "aegis": 6.17,
+          "swap": 1.26,
+          "mine": 4.48,
+          "rocket": 7.14,
+          "gamble": 2.37
+        },
+        "itemsUsed": {
+          "antidote": 11.59,
+          "heal": 8.77,
+          "blindbox": 2.34,
+          "aegis": 6.63,
+          "swap": 1.37,
+          "mine": 5.25,
+          "rocket": 8.25,
+          "gamble": 3.37
+        },
+        "trapTotal": 233,
+        "guarded": 200,
+        "guardedAtFirstEnd": 218,
+        "exposedAtFirstEnd": 15,
+        "twoRoadCells": 171,
+        "twoUsefulCells": 167,
+        "trapBites": 122,
+        "trapWipes": 120,
+        "lossBeforeFirstBite": 41,
+        "cashWarnings": 1,
+        "maxCash": 5725,
+        "decisionMeanMs": 20.977037303750826,
+        "decisionMaxMs": 334.0602709999075
+      },
+      "control": {
+        "n": 100,
+        "maps": {
+          "medium": 52,
+          "large": 48
+        },
+        "wins": 77,
+        "winRate": 0.77,
+        "interval95": [
+          0.6784543514317231,
+          0.841568452531236
+        ],
+        "finished": 100,
+        "short": 21,
+        "long": 0,
+        "accepted": 79,
+        "medianTurns": 206,
+        "maxTurns": 385,
+        "shopOpened": 99,
+        "medianShopOwnTurn": 23,
+        "plants": {
+          "sunbud": 15.9,
+          "twinsun": 8.16,
+          "wallnut": 2.62,
+          "tallnut": 1.29,
+          "chomper": 0.6
+        },
+        "itemsBought": {
+          "antidote": 4.48,
+          "heal": 2.96,
+          "blindbox": 0,
+          "aegis": 6.38,
+          "swap": 1.25,
+          "mine": 2.65,
+          "rocket": 4.57,
+          "gamble": 3.51
+        },
+        "itemsUsed": {
+          "antidote": 7.8,
+          "heal": 5.38,
+          "blindbox": 0,
+          "aegis": 6.56,
+          "swap": 1.54,
+          "mine": 3.07,
+          "rocket": 5.1,
+          "gamble": 4.39
+        },
+        "trapTotal": 60,
+        "guarded": 26,
+        "guardedAtFirstEnd": 59,
+        "exposedAtFirstEnd": 1,
+        "twoRoadCells": 3,
+        "twoUsefulCells": 3,
+        "trapBites": 21,
+        "trapWipes": 21,
+        "lossBeforeFirstBite": 5,
+        "cashWarnings": 27,
+        "maxCash": 9726,
+        "decisionMeanMs": 13.669764633267734,
+        "decisionMaxMs": 159.8423409999814
+      },
+      "paired": {
+        "n": 100,
+        "bothWin": 55,
+        "specialistOnly": 15,
+        "controlOnly": 22,
+        "bothLose": 8,
+        "difference": -0.07,
+        "stratifiedPairBootstrap95": [
+          -0.18,
+          0.04
+        ],
+        "bothInWindow": 75
+      }
+    },
+    {
+      "group": "team",
+      "specialist": {
+        "n": 100,
+        "maps": {
+          "medium": 52,
+          "large": 48
+        },
+        "wins": 76,
+        "winRate": 0.76,
+        "interval95": [
+          0.6676748127670786,
+          0.8330878873454004
+        ],
+        "finished": 100,
+        "short": 10,
+        "long": 0,
+        "accepted": 90,
+        "medianTurns": 255,
+        "maxTurns": 406,
+        "shopOpened": 100,
+        "medianShopOwnTurn": 23,
+        "plants": {
+          "sunbud": 18.97,
+          "twinsun": 9.32,
+          "wallnut": 6.34,
+          "tallnut": 2.92,
+          "chomper": 2.38
+        },
+        "itemsBought": {
+          "antidote": 6.4,
+          "heal": 5.03,
+          "blindbox": 2.23,
+          "aegis": 6.47,
+          "swap": 1.26,
+          "mine": 4.61,
+          "rocket": 7.54,
+          "gamble": 2.46
+        },
+        "itemsUsed": {
+          "antidote": 10.89,
+          "heal": 7.88,
+          "blindbox": 2.23,
+          "aegis": 7.41,
+          "swap": 1.26,
+          "mine": 5.15,
+          "rocket": 8.6,
+          "gamble": 3.67
+        },
+        "trapTotal": 238,
+        "guarded": 225,
+        "guardedAtFirstEnd": 229,
+        "exposedAtFirstEnd": 9,
+        "twoRoadCells": 198,
+        "twoUsefulCells": 194,
+        "trapBites": 62,
+        "trapWipes": 58,
+        "lossBeforeFirstBite": 59,
+        "cashWarnings": 4,
+        "maxCash": 4595,
+        "decisionMeanMs": 24.88363660330466,
+        "decisionMaxMs": 304.01957900007255
+      },
+      "control": {
+        "n": 100,
+        "maps": {
+          "medium": 52,
+          "large": 48
+        },
+        "wins": 82,
+        "winRate": 0.82,
+        "interval95": [
+          0.7333246397578691,
+          0.8829986834574896
+        ],
+        "finished": 100,
+        "short": 20,
+        "long": 0,
+        "accepted": 80,
+        "medianTurns": 210,
+        "maxTurns": 371,
+        "shopOpened": 100,
+        "medianShopOwnTurn": 24,
+        "plants": {
+          "sunbud": 16.61,
+          "twinsun": 8.69,
+          "wallnut": 3.64,
+          "tallnut": 1.7,
+          "chomper": 0.58
+        },
+        "itemsBought": {
+          "antidote": 3.92,
+          "heal": 2.73,
+          "blindbox": 0,
+          "aegis": 6.85,
+          "swap": 1.2,
+          "mine": 2.77,
+          "rocket": 4.85,
+          "gamble": 3.45
+        },
+        "itemsUsed": {
+          "antidote": 7.32,
+          "heal": 5.14,
+          "blindbox": 0,
+          "aegis": 6.92,
+          "swap": 1.43,
+          "mine": 3.23,
+          "rocket": 5.48,
+          "gamble": 4.37
+        },
+        "trapTotal": 58,
+        "guarded": 33,
+        "guardedAtFirstEnd": 54,
+        "exposedAtFirstEnd": 4,
+        "twoRoadCells": 3,
+        "twoUsefulCells": 3,
+        "trapBites": 10,
+        "trapWipes": 9,
+        "lossBeforeFirstBite": 13,
+        "cashWarnings": 24,
+        "maxCash": 9532,
+        "decisionMeanMs": 17.2355020539474,
+        "decisionMaxMs": 181.94876400008798
+      },
+      "paired": {
+        "n": 100,
+        "bothWin": 65,
+        "specialistOnly": 11,
+        "controlOnly": 17,
+        "bothLose": 7,
+        "difference": -0.06,
+        "stratifiedPairBootstrap95": [
+          -0.16,
+          0.04
+        ],
+        "bothInWindow": 72
+      }
+    },
+    {
+      "group": "hard-reference",
+      "specialist": {
+        "n": 12,
+        "maps": {
+          "medium": 8,
+          "large": 4
+        },
+        "wins": 4,
+        "winRate": 0.3333333333333333,
+        "interval95": [
+          0.13811783989736134,
+          0.609382412602386
+        ],
+        "finished": 12,
+        "short": 1,
+        "long": 0,
+        "accepted": 11,
+        "medianTurns": 268,
+        "maxTurns": 437,
+        "shopOpened": 12,
+        "medianShopOwnTurn": 23,
+        "plants": {
+          "sunbud": 18.5,
+          "twinsun": 8.166666666666666,
+          "wallnut": 6,
+          "tallnut": 1.75,
+          "chomper": 2.75
+        },
+        "itemsBought": {
+          "antidote": 3.0833333333333335,
+          "heal": 6.333333333333333,
+          "blindbox": 5.5,
+          "aegis": 7.833333333333333,
+          "swap": 1.5833333333333333,
+          "mine": 5.25,
+          "rocket": 8.833333333333334,
+          "gamble": 3.4166666666666665
+        },
+        "itemsUsed": {
+          "antidote": 8.416666666666666,
+          "heal": 11.166666666666666,
+          "blindbox": 5.5,
+          "aegis": 11.166666666666666,
+          "swap": 1.5833333333333333,
+          "mine": 6.416666666666667,
+          "rocket": 9.5,
+          "gamble": 5.166666666666667
+        },
+        "trapTotal": 33,
+        "guarded": 30,
+        "guardedAtFirstEnd": 30,
+        "exposedAtFirstEnd": 3,
+        "twoRoadCells": 28,
+        "twoUsefulCells": 27,
+        "trapBites": 23,
+        "trapWipes": 14,
+        "lossBeforeFirstBite": 0,
+        "cashWarnings": 3,
+        "maxCash": 7999,
+        "decisionMeanMs": 34.13457994780092,
+        "decisionMaxMs": 421.36525400029495
+      },
+      "control": {
+        "n": 12,
+        "maps": {
+          "medium": 8,
+          "large": 4
+        },
+        "wins": 3,
+        "winRate": 0.25,
+        "interval95": [
+          0.08894003962896138,
+          0.53231033912066
+        ],
+        "finished": 12,
+        "short": 5,
+        "long": 0,
+        "accepted": 7,
+        "medianTurns": 217,
+        "maxTurns": 384,
+        "shopOpened": 11,
+        "medianShopOwnTurn": 24,
+        "plants": {
+          "sunbud": 14.833333333333334,
+          "twinsun": 7.833333333333333,
+          "wallnut": 2.3333333333333335,
+          "tallnut": 0.9166666666666666,
+          "chomper": 0.4166666666666667
+        },
+        "itemsBought": {
+          "antidote": 2.4166666666666665,
+          "heal": 3.5833333333333335,
+          "blindbox": 0,
+          "aegis": 5.916666666666667,
+          "swap": 1.25,
+          "mine": 2.5,
+          "rocket": 4.583333333333333,
+          "gamble": 3.5833333333333335
+        },
+        "itemsUsed": {
+          "antidote": 5.416666666666667,
+          "heal": 6.083333333333333,
+          "blindbox": 0,
+          "aegis": 6.75,
+          "swap": 1.5833333333333333,
+          "mine": 2.9166666666666665,
+          "rocket": 5.416666666666667,
+          "gamble": 4.666666666666667
+        },
+        "trapTotal": 5,
+        "guarded": 2,
+        "guardedAtFirstEnd": 5,
+        "exposedAtFirstEnd": 0,
+        "twoRoadCells": 0,
+        "twoUsefulCells": 0,
+        "trapBites": 2,
+        "trapWipes": 1,
+        "lossBeforeFirstBite": 0,
+        "cashWarnings": 3,
+        "maxCash": 11775,
+        "decisionMeanMs": 13.905000583330665,
+        "decisionMaxMs": 126.69096300005913
+      },
+      "paired": {
+        "n": 12,
+        "bothWin": 0,
+        "specialistOnly": 4,
+        "controlOnly": 3,
+        "bothLose": 5,
+        "difference": 0.08333333333333333,
+        "stratifiedPairBootstrap95": [
+          -0.3333333333333333,
+          0.5
+        ],
+        "bothInWindow": 6
+      }
+    }
+  ],
+  "errors": [],
+  "method": "Native RNG; one OS-random seed shared by each specialist/control map/seat pair; seats balanced across pairs, approximately balanced Medium/Large (actual map counts are reported). All outcomes primary. Per-policy duration bands are descriptive, not a causal comparison. Intervals: 95% Wilson per-policy; difference: 5000 resamples of whole pairs stratified by map, analysis-only PRNG seed 27122026. Hard reference is a separate small descriptive group."
+}

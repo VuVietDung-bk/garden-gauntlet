@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "browser": "159.0.8154.6",
+  "files": {
+    "data": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "maps": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "engine": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "ai": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "ai-hard": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "appearance": "35813c495c67eafc365947ecf66a2472974729c31f199c3bfdf82609c273e053"
+  },
+  "errors": [],
+  "verifiedRows": 68
+}

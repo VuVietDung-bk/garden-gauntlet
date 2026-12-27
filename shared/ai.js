@@ -26,6 +26,8 @@
   var D = (typeof require !== 'undefined') ? require('./data.js') : root.GGData;
   var E = (typeof require !== 'undefined') ? require('./engine.js') : root.GGEngine;
   var Hard = (typeof require !== 'undefined') ? require('./ai-hard.js') : null;
+  var Profiles=(typeof require !== 'undefined')?require('./bot-profiles'):root.GGBotProfiles;
+  var Eris=(typeof require !== 'undefined')?require('./ai-eris'):null;
 
   // Roughly how many more of OUR turns the race has left, from the leader's progress.
   // Sun is the strongest thing in this game, but only if it has time to pay back — near
@@ -133,8 +135,8 @@
     return s.map.plots.filter(function (pl) { return !taken[pl.id]; });
   }
   // Teammates in 2v2 are never foes; eliminated players (survival) are no longer targets.
-  function sameTeam(s, a, b) { return s.gameMode === '2v2' && a.team != null && a.team === b.team; }
-  function isFoe(s, p, x) { return x.id !== p.id && x.alive !== false && !sameTeam(s, p, x); }
+  function sameTeam(s, a, b) { return E.areTeammates(s,a,b); }
+  function isFoe(s, p, x) { return x.id !== p.id && E.targetable(x) && !sameTeam(s, p, x); }
   function opponents(s, p) {
     return s.players.filter(function (x) { return isFoe(s, p, x); });
   }
@@ -411,7 +413,7 @@
     var candidates = walls || s.fortresses;
     for (var i = 0; i < candidates.length; i++) {
       var w = candidates[i];
-      if (w.id === fort.id || w.owner !== fort.owner) continue;
+      if (w.id === fort.id || !E.areAllies(s,w.owner,fort.owner)) continue;
       var wd = E.fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius) continue;
       if (E.shieldLeftOf(w) - (spent[w.id] || 0) <= 0) continue;
@@ -443,14 +445,14 @@
       var wd = E.fortDef(w.type);
       if (wd.category !== 'wall' || !wd.protectRadius || !wd.shieldAll) return;
       if (E.shieldLeftOf(w) <= 0) return;
-      var saves = inBlast.filter(function (f) { return f.owner === w.owner && E.shieldCovers(w, f); });
+      var saves = inBlast.filter(function (f) { return E.areAllies(s,f.owner,w.owner) && E.shieldCovers(w, f); });
       if (!saves.length) return;
       spent[w.id] = 1;
       saves.forEach(function (f) { saved[f.id] = true; });
     });
     inBlast.forEach(function (f) {                               // 2. per-plant nuts
       if (saved[f.id] || E.fortDef(f.type).category === 'wall') return;
-      var w = shieldFor(s, f, spent, analysis && (analysis.byOwner[f.owner] || []));
+      var w = shieldFor(s, f, spent, analysis && analysis.walls);
       if (w) spent[w.id] = (spent[w.id] || 0) + 1; else dead.push(f);
     });
     inBlast.forEach(function (f) {                               // 3. uncovered nuts
@@ -463,7 +465,7 @@
     });
     var enemy = 0, own = 0, kills = 0;
     dead.forEach(function (f) {
-      if (f.owner === p.id) own += paidValue(f);
+      if (E.areAllies(s,f.owner,p.id)) own += paidValue(f);
       else { enemy += paidValue(f); kills++; }
     });
     return { enemy: enemy, own: own, kills: kills };
@@ -640,15 +642,15 @@
 
   // Sun per round this player collects: every income plant plus the passive baseline.
   function incomeOf(s, p) {
-    var v = s.config.passiveIncome || 0;
-    s.fortresses.forEach(function (f) {
-      if (f.owner === p.id) v += (E.fortDef(f.type).income || 0);
-    });
-    return v;
+    if(s.campaign)return E.incomeOf(s,p);
+    var income=E.passiveIncome(s,p);
+    s.fortresses.forEach(function(f){if(f.owner===p.id)income+=E.fortDef(f.type).income||0;});
+    return income;
   }
   function decideShop(s, p) {
     var reserve = 60;                                          // keep enough to keep building
     if (!p.shopOwned) {
+      if (p.campaignRules?.bans.shopUnlock) return null;
       if (incomeOf(s, p) <= SHOP_INCOME_MIN) return null;      // too early — sun belongs in plants
       return (p.gold >= s.config.shopUnlockCost + reserve) ? { type: 'buyShop' } : null;
     }
@@ -1188,6 +1190,7 @@
   function svShop(s, p) {
     var reserve = 60;
     if (!p.shopOwned) {
+      if (p.campaignRules?.bans.shopUnlock) return null;
       // Survival opens the shop EARLY — Berry/Antidote are the difference between living and
       // being eliminated, so it isn't gated behind the race's steep income bar.
       if (incomeOf(s, p) < SV_SHOP_INCOME_MIN) return null;
@@ -1496,7 +1499,7 @@
   }
 
   // ---------------- top level ----------------
-  function decide(s, options) {
+  function decidePolicy(s, options) {
     var p = s.players[s.current];
     var random = options && options.random || Math.random;
     var level = D.normalizeAiLevel(options && options.level || p.aiLevel, 'easy');
@@ -1514,6 +1517,15 @@
     if (s.phase !== 'action') return { type: 'endTurn' };      // 'move' self-paces
 
     return decideAction(s, p, lvl, random);
+  }
+
+  function decide(s, options) {
+    if (s.campaign && E.skipsTurn(s)) return {type:'endTurn'};
+    var actor=s.players[s.current],profile=actor.kind==='ai'?Profiles.resolve(actor):null;
+    var action=profile?.id==='eris'?(options?.erisBaseline?(Hard||root.GGHardAI).decide(s,apply,options?.stats,raceProposal):(Eris||root.GGErisAI).decide(s,apply,options?.stats)):decidePolicy(s,options);
+    if (!s.campaign) return action;
+    if (action.type==='buyShop' && E.shopUnlockBlock(s) || action.type==='build' && E.plantBuildBlock(s,action.typeId) || action.type==='useItem' && E.itemUseBlock(s,action.itemId)) return {type:'endTurn'};
+    return action;
   }
 
   function raceProposal(s, random) {
@@ -1549,6 +1561,7 @@
   }
   function apply(s, act) {
     var next = applyEngine(s, act);
+    if(next!==s&&act.erisMemory){var erisPlayers=next.players.slice();erisPlayers[s.current]={...erisPlayers[s.current],aiEris:act.erisMemory};next={...next,players:erisPlayers};}
     if (!act.easyMemory || next === s) return next;
     var players = next.players.slice();
     players[s.current] = Object.assign({}, players[s.current], { aiEasy: Object.assign({}, act.easyMemory) });

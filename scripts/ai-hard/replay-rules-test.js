@@ -52,8 +52,9 @@ try {
     const { analysePlacement } = require('./study-placement');
     const analysis = report(replay);
     const placement = analysePlacement(replay);
-    const original = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/ai/hard/nguyenlong-placement.json')));
-    assert.equal(hashState(placement), hashState(original), 'Historical spatial evidence changed');
+    const reference = require('../../docs/ai/hard/nguyenlong-plans.json');
+    const {createHash}=require('node:crypto');
+    assert.equal(createHash('sha256').update(JSON.stringify(placement,null,2)+'\n').digest('hex'), reference.placementReportSha256, 'Historical spatial evidence changed');
     assert.equal(analysis.ruleMode, 'archived');
     assert.ok(analysis.verifiedHardDecisions > 0);
     replayEvidence = { sourceReplay: hashState(fs.readFileSync(replay, 'utf8')),

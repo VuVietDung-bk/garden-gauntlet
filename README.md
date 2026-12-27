@@ -10,7 +10,7 @@ fonts, board artwork, and original SVG plant/item/bot illustrations are included
 
 ## Run locally
 
-Requires **Node.js 18+** and npm.
+Use **Node.js 22** (see `.node-version`) and npm.
 
 ```bash
 npm ci
@@ -22,7 +22,21 @@ Open **http://localhost:3000**, create an account or log in, then choose **Local
 or **Online**. You can select either destination before signing in. Local passes
 one device between players; both modes use the account screen.
 
-`npm start` syncs `shared/` into `public/game/` before starting the server.
+**Campaign** offers five Race stages against Baby, Easy, Medium, Hard and Eris. Select
+up to four challenges to earn **1–5 stars** on a win. Play solo for blue stars,
+or invite **2–3 human players** to face one boss for gold stars; one teammate
+finishing wins for the whole group. Records keep the best result, with blue
+replacing gold. Earning a star opens the next standard stage. Earn at least one
+star in all four standard stages to host Eris on **Eris's map, two laps**.
+Defeat Eris alone with all four challenges for **five blue stars** to unlock her
+in Local and Online Race / 2v2. Co-op gold stars do not unlock the bot.
+Refresh resumes your run. In co-op, a disconnected player is petrified and skips
+turns while their plants keep working; the run ends if everyone disconnects.
+After the result is saved, restart, change challenges or download the match JSON.
+Edit each stage in [shared/campaign.json](shared/campaign.json); see the
+[configuration guide](shared/campaign.md) for side overrides, authored maps and validation.
+
+`npm start` generates SVG art and syncs `shared/` into `public/game/` before starting the server.
 `PORT` overrides the default port. Environment files are **not loaded
 automatically**. To load a `.env` file with Node.js 20.6+:
 
@@ -38,7 +52,7 @@ provide the account API or online games; use `npm start` for normal play. Openin
 ## How to play
 
 Choose a map, game mode, and players. Each seat can be Human, Baby, Easy, Medium, or
-Hard. Built-in maps are **Acorn Patch (Tiny)**, **Clover Court (Mini)**,
+Hard, or an unlocked special bot. Built-in maps are **Acorn Patch (Tiny)**, **Clover Court (Mini)**,
 **Sprout Yard (Small)**, **Twin Groves (Medium)**, and **Three Orchards (Large)**.
 
 | Mode | Players | Win condition |
@@ -78,9 +92,12 @@ result screen before leaving. The file contains the map and configuration,
 initial/final states, actions by players and bots, state changes, and full logs
 for later analysis or AI training. This downloads the match you just played;
 past matches in account history do not have a download button.
+Campaign files also include the stage/rule snapshots, challenge parameters,
+boss profile, winning side and committed reward receipt. Shared files use
+in-game player IDs and exclude account/session fields and prior account records.
 
-The versioned format and reconstruction example are documented in
-[docs/replays/README.md](docs/replays/README.md).
+The versioned format and reconstruction helpers live in
+[shared/replay.js](shared/replay.js).
 
 ### Plants
 
@@ -97,6 +114,7 @@ Some useful building blocks, at their default prices:
 | Tall-nut | 125 | Two shield hits; one hit protects all nearby owned plants from a mine blast |
 | Bamboo Shoot | 275 | Damage and two-tile knockback along a four-cell firing line |
 | Chard Guard | 300 | Five-tile knockback, with three uses |
+| Chomper | 350 | Eats an opponent landing in either of the two cells directly ahead; digests for 12 own turns; unavailable in Survival |
 | Banana Launcher | 400 + 400 per owned | Manually targets an opponent anywhere for 120 damage |
 | Puff-shroom | 5 | Temporarily claims a plot; withers after ten of your rounds |
 
@@ -148,45 +166,42 @@ name and avatar, view match history, and log out.
   It separates lasting strategic threats from immediate opportunities and plans
   item use, plant removal, and finishing moves using public game state.
 
+**Eris** is a separate unlockable profile with the supplied portrait. She plants
+only Sunflower, Twin Sunflower, Wall-nut, Tall-nut and Chomper, and uses the item
+shop. Her planner reserves two-road-cell Chomper sites, prepares protection and
+grows an economy before investing in traps and items. It shares Hard's movement
+and item evaluation while choosing its own plant formations. Eris supports Race and
+2v2; Survival requires another bot. Her Campaign challenge bonuses apply only
+to that run. In an Online room, the host must own the unlock; invited players
+do not need it. `GG_ERIS_ENABLED=false` disables the profile independently of
+`GG_HARD_ENABLED`.
+The [Eris strategy guide](shared/ai-eris.md) explains placement, shop planning,
+verification and the limits of the measured results.
+
 Easy was evaluated on **2,000 fresh-seed games** across Race 1v1/FFA, 2v2, and
 Survival 1v1/FFA. Within the agreed Race/team duration window (all games for
 Survival), Easy beat Baby **83.5–92.8%**, while Medium beat Easy **97.2–100%**.
 Race FFA Easy–Baby had 71/200 turn-limit outcomes, retained in the full results;
 its in-window rate is 88/104, compared with 108/200 wins across all games.
-[Results, confidence intervals, plant counts, and limits](docs/ai/easy/README.md).
+[Results, confidence intervals, plant counts, and limits](docs/qa/history/easy/results.md).
 
 The current Hard revision spaces Snow Pea, Goo Peashooter, and Witch Hazel
 firing regions at least six road steps apart, uses a four-step gap for Bramble,
 and requires Tall-nut cover for
 Repeater/Torchwood formations. Ordinary Peashooters are reserved for Mine
-blocking plans. See the [measurements and the human-replay comparison](docs/ai/hard/bramble-spacing/README.md)
-for the earlier spacing experiment. In Race and 2v2, Snow Pea and Bramble now
+blocking plans. See the [Hard strategy notes](docs/ai/hard/README.md). In Race and 2v2, Snow Pea and Bramble now
 wait until an opponent completes the first lap in games with two or more laps;
 one-lap games use 60% of the checkpoint route. Bamboo and Witch remain available
 earlier. Survival has no lap timing restriction. See the
-[current measurements and remaining weaknesses](docs/ai/hard/random-scale-20261221/README.md).
-The current policy was measured on 1,000 games using 100 fresh map/seed groups:
+[historical measurements and limitations](docs/qa/history/hard/results.md).
+The pre-Campaign Hard policy was measured on 1,000 games using 100 fresh map/seed groups:
 Race and Survival each used one Hard against three Medium bots, and 2v2 used
 two Hard against two Medium bots.
 
-The earlier release policy (`021aa930…`) was evaluated against Medium on **1,000 games using 500
-random seed pairs**, with original engine RNG on built-in Medium/Large maps.
-The following results describe that earlier policy, not the current revision.
-
-| Mode | Wins within the agreed duration window | Wins across all games |
-| --- | ---: | ---: |
-| Race 1v1 | 157/187 (84.0%) | 165/200 (82.5%) |
-| FFA: two Hard and two Medium players | 111/143 (77.6%) | 155/200 (77.5%) |
-| 2v2: Hard team vs Medium team | 148/171 (86.5%) | 169/200 (84.5%) |
-
-The duration window is 0.5–2× a recorded human game, normalized for player count
-and route length. Short and long games remain in the full-sample results; seven
-FFA Large games hit the turn limit. Survival was measured separately without
-that duration filter: **167/200 (83.5%)** in 1v1 and **156/200 (78.0%)** with four
-players. These results do not establish performance on custom maps or against humans.
-
-[Evaluation method and limits](docs/ai/hard/random-evaluation.md) ·
-[Hard design and research](docs/ai/hard/README.md)
+These historical measurements use a duration window of 0.5–2× a recorded human
+game, normalized for player count and route length. Short/long games and caps
+remain in full-sample results. They do not establish performance against humans
+or on custom maps. [Evaluation method and retained evidence](docs/qa/README.md).
 
 ## Custom maps
 
@@ -223,7 +238,7 @@ generated around roads using `CONFIG.plotReach`.
 
 ## Build and deploy
 
-`npm run build` copies shared code and checks required assets and map JSON. It
+`npm run build` generates art, copies shared code and checks required assets, map JSON and Campaign data. It
 does not bundle the frontend or deploy the application.
 
 The full app needs **one persistent Node process**, with HTTP, REST, and `/ws`
@@ -245,13 +260,18 @@ Edit rules in **`shared/`**, the source used by both browser and server.
 | `shared/engine.js` | Game rules and seeded state transitions |
 | `shared/ai.js` | AI dispatch, Baby, Easy, and Medium policies |
 | `shared/ai-hard.js` | Hard strategy and action search |
+| `shared/bot-profiles.js`, `shared/ai-eris.js` | Versioned profile registry and Eris strategy |
 | `shared/appearance.js` | Stable bot portrait IDs and asset paths |
 | `shared/replay.js` | Versioned match recording, JSON export, and state reconstruction |
+| `shared/campaign.json`, `shared/campaign.js` | Editable stage catalogue, validation, resolution and immutable attempt plans |
+| `server/campaign-loader.js` | Server catalogue loading and runtime capability gate |
+| `server/profile-rooms.js` | Server checks for special-bot ownership and availability |
+| `server/campaign-rooms.js` | Authoritative solo stages, account-bound resume, results and restart |
 | `public/app.js` | React screens, board, controls, lobby, and Map Maker |
 | `public/net.js` | Browser WebSocket client |
 | `public/styles.css`, `public/fonts/`, `public/board-marks.png` | Visual design and assets |
 | `public/maps/` | Built-in maps and map index |
-| `public/art/` | Plant, item, bot, and interface SVGs with an asset manifest |
+| `public/art/` | Generated SVG art/manifest and the authored Eris portrait |
 | `art/garden.js`, `scripts/build-art.js` | Editable original vector illustrations and export |
 | `server/index.js` | HTTP, REST, and WebSocket entry point |
 | `server/rooms.js`, `server/gameloop.js` | Room lifecycle, AI takeover, and intent handling |
@@ -260,5 +280,8 @@ Edit rules in **`shared/`**, the source used by both browser and server.
 | `scripts/ai-hard/` | AI experiments, simulations, and diagnostics |
 | `scripts/ui-fixtures/` | Reproducible UI scenes and browser checks |
 | `scripts/build.js`, `scripts/sync-shared.js` | Build verification and shared-code sync |
+
+`npm test` runs fast deterministic checks. Full browser/server validation and
+reproduction instructions are in [QA documentation](docs/qa/README.md).
 
 [Development checklist](ROADMAP.md)

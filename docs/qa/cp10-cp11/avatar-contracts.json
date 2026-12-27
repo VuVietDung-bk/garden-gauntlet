@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checks": [
+    "Three online bots have distinct botanical IDs",
+    "Reorder preserves character while palette remains on slot",
+    "Difficulty change preserves avatar",
+    "Forced turn-order shuffle preserves slot-to-player portrait",
+    "Save/restore preserves complete game and human photo",
+    "Spectator sees same identities",
+    "Medium takeover retains human identity",
+    "Legacy emoji bots receive unique portraits without changing gameplay fields",
+    "Four same-level local bots can have four unique portraits"
+  ],
+  "portraits": {
+    "Berry": "bot:cap",
+    "Sprout": "bot:reed",
+    "Sunny": "bot:thorn"
+  }
+}

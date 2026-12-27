@@ -1,0 +1,10 @@
+{
+  "source": "server/test/evidence/cp12-final/eris-five-blue-full-match.json.gz",
+  "sha256": "e9e8d54a4dc088a4038582ba775f2b974d9c4e17aa7a5906166fc68f7f9f22fd",
+  "verifiedBy": "scripts/campaign/review-acceptance.js",
+  "complete": true,
+  "fixtures": 0,
+  "exactReconstruction": true,
+  "privateExportFields": 0,
+  "retention": "Generated replay retired after verification; regenerate via npm run test:release."
+}

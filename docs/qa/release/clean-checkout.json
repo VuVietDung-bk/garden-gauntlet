@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "node": "v22.12.0",
+  "source": "git checkout-index export of staged release; no ignored evidence, generated art or public/game supplied",
+  "install": {
+    "command": "npm ci --offline --ignore-scripts",
+    "exitCode": 0
+  },
+  "build": {
+    "command": "npm run build",
+    "exitCode": 0,
+    "maps": 5,
+    "campaignStages": 5
+  },
+  "quickTests": {
+    "command": "npm test",
+    "exitCode": 0,
+    "suites": 13
+  },
+  "start": {
+    "command": "npm start",
+    "passed": true,
+    "generatedArt": true,
+    "syncedShared": true,
+    "health": true,
+    "campaignSolo": true,
+    "campaignCoop": true,
+    "erisCapability": true,
+    "database": ":memory: (test only)"
+  },
+  "frozenSources": {
+    "campaign": {
+      "filesVerified": 24,
+      "previousOutputProtected": true
+    },
+    "eris": {
+      "filesVerified": 10,
+      "previousOutputProtected": true
+    }
+  },
+  "initialFailure": "First clean export exposed missing report-directory creation in eris-budget/finish/gaps. Fixed in each test; final fresh export above passed."
+}

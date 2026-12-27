@@ -1,0 +1,599 @@
+{
+  "complete": true,
+  "passed": true,
+  "at": "2026-12-27T03:23:14.090Z",
+  "node": "v22.12.0",
+  "rules": {
+    "id": "f612bdf7068f2a03d59eae4d422220f71414cf3eb23dce68fc87f2d2d1d0e877",
+    "files": {
+      "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+      "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+      "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+      "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+      "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+      "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+      "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+      "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+      "server/campaign-rooms.js": "3056687516c15832666f81f75aa268fa9ff59069170f2d8bceb818dd0d1d184c",
+      "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+      "server/campaign-lobby.js": "234206a6eff05ccb73a8fb312dc83efc61cc19e9d94717930696ca5a38f78bda",
+      "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+      "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3"
+    }
+  },
+  "files": {
+    "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/appearance.js": "35813c495c67eafc365947ecf66a2472974729c31f199c3bfdf82609c273e053",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+    "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+    "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/replay.js": "ca9e62ba1cbbd7d35e907be1940cf6823b69f21b261572dd835e62558cf865b3",
+    "server/ai-observer.js": "9ce8a92e2a931601fc36af60f3c7cd1cbf264a40324e498c68e816f9ab8609d4",
+    "server/auth.js": "9c161ddd1993146f638ce1434686ed50f37495534295293ad0baf2ca124c8532",
+    "server/campaign-export.js": "3f6d9a6ccb9ffa5e60539e8dc76b12e1747d2089949e6f1fdf66ed37b42b3d5e",
+    "server/campaign-file.js": "938f8c0273c6a5c4bb698038f9873527141f01e0e5c5eb517ab6acf016f01e45",
+    "server/campaign-loader.js": "b3eed5d5f6f2e2846e4f1e05fe0ec59893ef1f45be18ac0090b5271c08ca4f3e",
+    "server/campaign-lobby.js": "234206a6eff05ccb73a8fb312dc83efc61cc19e9d94717930696ca5a38f78bda",
+    "server/campaign-postgres.js": "8ca326a08ffad88931bec5905a87809b53e772d3b11705f3fb5208a5f7781cf5",
+    "server/campaign-records.js": "0d0f0b22a997c25c01ae70424f162dbd24dd2deab6059f9ac18375ccb002f5bf",
+    "server/campaign-rooms.js": "3056687516c15832666f81f75aa268fa9ff59069170f2d8bceb818dd0d1d184c",
+    "server/db-postgres.js": "84d38aeed71693ab11e69c248daed32ab75a1e43dd085f3f2d65b35a2aa887a4",
+    "server/db.js": "7572b9f4519a20797dee1e14d8456631986c858000456e4d8e8b8760557c104b",
+    "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+    "server/index.js": "168397e8da5e59383c4111163b94af938520c936bdc5b6de08a4a62323a40b09",
+    "server/maps-loader.js": "c52a9912f08dfaf93efb50259446459f1fe3f82c71a6bdd371a462b354f4dd04",
+    "server/migrations.js": "6ec5473ff2ad0ae4d62d8f0657d63a594039ff654cff1092f2fc1b2734b9d406",
+    "server/pg-utils.js": "be75dc45a06bf4c550ba4421575c3a246fa7a5f7f066daa8bfa587c717b4ac23",
+    "server/profile-rooms.js": "23359baa14842d08b97a7d4b69d33ff22d1c1a696f0c2b780a674cbeed796d45",
+    "server/protocol.js": "7095d0684e400098280ee95173317b3235e3424a24f5aa4c91282ad46a1d2c2e",
+    "server/ratelimit.js": "5bf939e75c4a17b69f98c3f4b4b41aed7c876cc96477939511d24ef65a1d0cc5",
+    "server/rest.js": "130f7aec2904ce1920551fb71f5f1680c15c9a6d071b9a0d18df92b9501cbe2d",
+    "server/rooms.js": "6c9cf4b599abfb2c877102d2f3387de5f9e8cb553e6291ccd7fe67fb674f98f2",
+    "server/static.js": "a8a0b87236ef4f44c167add3c304609bf38259fdba6a76a6f75cd0b16d2c00ff",
+    "public/game/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+    "public/game/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "public/game/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "public/game/appearance.js": "35813c495c67eafc365947ecf66a2472974729c31f199c3bfdf82609c273e053",
+    "public/game/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "public/game/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+    "public/game/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+    "public/game/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+    "public/game/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "public/game/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "public/game/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "public/game/replay.js": "ca9e62ba1cbbd7d35e907be1940cf6823b69f21b261572dd835e62558cf865b3",
+    "public/game/rules.js": "1680a2fe44272057420903ddd3fc7176b240f6be259c1464bca8ea5bd09317fd",
+    "public/app.js": "343027bf09a636e3a9403d563dbccbe0c843fb63804c309a7ccb63d39ce3527d",
+    "public/index.html": "213b48e0b3e9d52e31ef3f6c1a1d840faf51b66754662fd8fe738f4024383b7d",
+    "public/styles.css": "51dd1961c18171a0b4c31c0abdae96ef9cbdf121ef7f401152e560d2d1a68652",
+    "public/net.js": "2543ce5cb4b3e783ab9a72b19a9655ca431eb1373b7b658d041e49de7b59aa43",
+    "shared/campaign.json": "d79c61e61d7eb8f9a18d3d5b9e9e32c0ac63681239d68883778a0e83471f8146",
+    "public/maps/eris-map.json": "c0639030fa654dfc09bac51c6402b66d2f2ae78c8a296d4817eb0e9dc5a84d5e",
+    "public/art/eris.webp": "02e826477760bc87c8867c10e426f8dcd307185798fa8c77fdc5f590170b63ae"
+  },
+  "results": [
+    {
+      "name": "build",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "scripts/build.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 88
+    },
+    {
+      "name": "campaign-progress",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-progress.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 33
+    },
+    {
+      "name": "campaign",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 458
+    },
+    {
+      "name": "campaign-export",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-export.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 3294
+    },
+    {
+      "name": "campaign-replay",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-replay.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 229
+    },
+    {
+      "name": "campaign-challenges",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-challenges.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 926
+    },
+    {
+      "name": "campaign-rooms",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-rooms.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 917
+    },
+    {
+      "name": "campaign-restore",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-restore.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 410
+    },
+    {
+      "name": "campaign-coop",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-coop.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 266
+    },
+    {
+      "name": "campaign-file",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-file.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 5219
+    },
+    {
+      "name": "campaign-http",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-http.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 198
+    },
+    {
+      "name": "eris",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 328
+    },
+    {
+      "name": "eris-budget",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-budget.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 249
+    },
+    {
+      "name": "eris-expiry",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-expiry.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 77
+    },
+    {
+      "name": "eris-finish",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-finish.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 55
+    },
+    {
+      "name": "eris-gaps",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-gaps.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 226
+    },
+    {
+      "name": "eris-shop-fallback",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-shop-fallback.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 81
+    },
+    {
+      "name": "eris-strategy",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-strategy.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 571
+    },
+    {
+      "name": "eris-rooms",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-rooms.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 532
+    },
+    {
+      "name": "bot-profiles",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/bot-profiles.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 44314
+    },
+    {
+      "name": "db-pg",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/db-pg.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 1917
+    },
+    {
+      "name": "campaign-pg",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-pg.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 2343
+    },
+    {
+      "name": "campaign-postgres-room",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-postgres-room.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 733
+    },
+    {
+      "name": "eris-pg",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/eris-pg.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 1314
+    },
+    {
+      "name": "bootstrap",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/bootstrap.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 178
+    },
+    {
+      "name": "rooms",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/rooms.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 164
+    },
+    {
+      "name": "auth",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/auth.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 3619
+    },
+    {
+      "name": "intent",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/intent.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 3340
+    },
+    {
+      "name": "modes",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/modes.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 147
+    },
+    {
+      "name": "movement",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/movement.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 2131
+    },
+    {
+      "name": "maps",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/maps.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 202
+    },
+    {
+      "name": "persist-rooms",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/persist-rooms.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 58
+    },
+    {
+      "name": "randorder",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/randorder.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 183
+    },
+    {
+      "name": "reclaim",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/reclaim.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 342
+    },
+    {
+      "name": "rejoin",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/rejoin.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 840
+    },
+    {
+      "name": "kick",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/kick.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 115
+    },
+    {
+      "name": "spectate",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/spectate.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 134
+    },
+    {
+      "name": "abuse",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/abuse.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 118
+    },
+    {
+      "name": "release-restart",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/release-restart.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 840
+    },
+    {
+      "name": "ai-observer",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/ai-observer.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 94
+    },
+    {
+      "name": "replay",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/replay.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 2290
+    },
+    {
+      "name": "campaign-online",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-online.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 3421
+    },
+    {
+      "name": "campaign-coop-online",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "server/test/campaign-coop-online.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 4565
+    },
+    {
+      "name": "browser-catalogue",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "scripts/campaign/browser-check.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 6581
+    },
+    {
+      "name": "browser-solo",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "scripts/campaign/solo-browser-check.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 4046
+    },
+    {
+      "name": "browser-coop",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "scripts/campaign/coop-browser-check.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 12466
+    },
+    {
+      "name": "browser-eris",
+      "command": [
+        "/root/.nvm/versions/node/v22.12.0/bin/node",
+        "scripts/campaign/eris-browser-check.js"
+      ],
+      "status": 0,
+      "signal": null,
+      "passed": true,
+      "elapsedMs": 7329
+    }
+  ]
+}

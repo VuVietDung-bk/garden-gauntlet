@@ -1,0 +1,30 @@
+// Regression for the user's existing avatars, compact bot controls and device
+// preferences. No gameplay fixtures or changes to application source.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {launch}=require('./test-harness'),{chromium}=require(process.env.GG_PLAYWRIGHT||'playwright');
+const dir=process.env.GG_CONTROLS_REPORT_DIR||'server/test/evidence/campaign-cp10-cp11/ordinary-controls';
+async function main(){let server,browser;const checks=[],errors=[];try{
+ fs.mkdirSync(dir,{recursive:true});server=await launch();browser=await chromium.launch({executablePath:process.env.GG_CHROMIUM});const context=await browser.newContext({viewport:{width:1440,height:900}});
+ const response=await context.request.post(server.url+'/auth/register',{data:{email:'controls@example.test',password:'Controls-123',displayName:'Controls'}});assert.equal(response.status(),201);const auth=await response.json();
+ await context.addInitScript(auth=>{localStorage.setItem('gg_auth',JSON.stringify(auth));localStorage.setItem('gg_seen_guide','1');localStorage.removeItem('gg_confirm');},auth);
+ const p=await context.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));await p.goto(server.url);await p.getByRole('button',{name:/Local hotseat/}).click();
+ for(const level of ['baby','easy','medium','hard']){await p.getByRole('combobox',{name:'Seat 2 controller'}).selectOption(level);assert.equal(await p.getByRole('combobox',{name:'Seat 2 controller'}).inputValue(),level);}checks.push('Local exposes all four existing bot levels');
+ await p.locator('.player-setup-row').nth(1).locator('input[type=file]').setInputFiles('public/art/eris.webp');await p.locator('.player-setup-row').nth(1).locator('img[src^="data:image/"]').waitFor();await p.screenshot({path:path.join(dir,'custom-bot-avatar.png'),fullPage:true});
+ await p.getByRole('button',{name:'Start game',exact:true}).click();await p.locator('.game').waitFor();assert.equal(await p.locator('.pcard img[src^="data:image/"]').count(),1);checks.push('Uploaded local AI photo survives setup → board without changing Hard controller');
+ const stat=p.getByRole('combobox',{name:'Player summary stat'});assert.equal(await stat.inputValue(),'sun');await stat.selectOption('laps');await p.getByLabel('Confirm actions',{exact:true}).uncheck();
+ assert.equal(await p.evaluate(()=>localStorage.getItem('gg_player_stat_race')),'laps');assert.equal(await p.evaluate(()=>localStorage.getItem('gg_confirm')),'0');
+ async function home(){await p.getByRole('button',{name:'Garden Gauntlet',exact:true}).click();const dialog=p.locator('dialog[open]');await dialog.getByRole('button',{name:/Leave/}).click();await p.locator('.match-setup').waitFor();await p.getByRole('button',{name:'Home',exact:true}).click();await p.locator('.home').waitFor();}
+ await home();await p.getByRole('button',{name:/Local hotseat/}).click();await p.getByRole('button',{name:'Start game',exact:true}).click();await p.locator('.game').waitFor();assert.equal(await stat.inputValue(),'laps');assert(!(await p.getByLabel('Confirm actions',{exact:true}).isChecked()));checks.push('Race summary and confirmation preferences survive a fresh local game');
+ await home();await p.getByRole('button',{name:/Local hotseat/}).click();await p.getByRole('radio',{name:/Survival/}).check();await p.getByRole('button',{name:'Start game',exact:true}).click();await p.locator('.game').waitFor();assert.equal(await stat.inputValue(),'hp');await stat.selectOption('sun');assert.equal(await p.evaluate(()=>localStorage.getItem('gg_player_stat_race')),'laps');checks.push('Survival defaults to HP and keeps its summary choice separate from Race');
+ await home();await p.getByRole('button',{name:/Online multiplayer/}).click();await p.getByRole('button',{name:'Create room',exact:true}).click();await p.getByRole('heading',{name:'Room lobby'}).waitFor();
+ // Saved local Survival preference can be the setup default. Select Race for
+ // this lobby using the actual host control before starting the ordinary game.
+ await p.getByRole('button',{name:/Customize/}).click();await p.getByRole('radio',{name:/Race/}).check();
+ for(const [seat,level]of [[2,'baby'],[3,'easy'],[4,'medium']])await p.getByRole('combobox',{name:'Seat '+seat+' controller'}).selectOption(level);
+ const row=p.locator('.lobby-seat').nth(1),select=await row.locator('select').boundingBox(),up=await row.getByRole('button',{name:'Move seat 2 up'}).boundingBox(),down=await row.getByRole('button',{name:'Move seat 2 down'}).boundingBox();
+ assert(Math.abs(select.y+select.height/2-up.y-up.height/2)<12);assert(Math.abs(select.y+select.height/2-down.y-down.height/2)<12);checks.push('Bot dropdown and both arrows share one desktop row');
+ const name=await row.locator('.ls-name').innerText(),portrait=await row.locator('.ls-av img').getAttribute('src');await row.getByRole('button',{name:'Move seat 2 down'}).click();await p.waitForFunction(name=>document.querySelectorAll('.lobby-seat .ls-name')[2]?.textContent===name,name);assert.equal(await p.locator('.lobby-seat').nth(2).locator('.ls-av img').getAttribute('src'),portrait);checks.push('Reordering a bot preserves its portrait independently of seat color');
+ await p.screenshot({path:path.join(dir,'compact-controls.png'),fullPage:true});await p.getByRole('button',{name:'Ready up',exact:true}).click();await p.getByRole('button',{name:'Start game',exact:true}).click();await p.locator('.game').waitFor();assert.equal(await stat.inputValue(),'laps');assert.equal(await p.getByRole('button',{name:'Quit to menu',exact:false}).count(),0);checks.push('Online Race starts with retained device preference; logo remains the exit control');
+ assert.deepEqual(errors,[]);fs.writeFileSync(path.join(dir,'checks.json'),JSON.stringify({passed:true,checks,errors,browser:browser.version()},null,2)+'\n');console.log('ORDINARY CONTROLS PASS',checks.length);
+ }finally{await browser?.close();await server?.stop();}}
+main().catch(e=>{console.error(e);process.exitCode=1;});

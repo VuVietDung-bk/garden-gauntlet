@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
-const fs = require('node:fs/promises');
-const path = require('node:path');
+const { transaction, lock } = require('./pg-utils');
+const { migrate } = require('./migrations');
 
 const USER_COLUMNS = `id, email, pass_hash AS "passHash", salt, display_name AS "displayName",
   avatar, created_at::float8 AS "createdAt", updated_at::float8 AS "updatedAt", last_login::float8 AS "lastLogin"`;
@@ -9,34 +9,6 @@ const PRESET_COLUMNS = `id, owner_id AS "ownerId", name, config, is_public AS "i
 const MAP_COLUMNS = `id, owner_id AS "ownerId", owner_name AS "ownerName", name, is_public AS "isPublic",
   map_json AS json, created_at::float8 AS "createdAt", updated_at::float8 AS "updatedAt"`;
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-
-async function transaction(pool, work) {
-  const client = await pool.connect();
-  let releaseError;
-  try {
-    await client.query('BEGIN');
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch (rollbackError) {
-      releaseError = rollbackError;
-    }
-    throw error;
-  } finally {
-    client.release(releaseError);
-  }
-}
-
-function lock(client, name) {
-  return client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [name]);
-}
-
-function migration(file) {
-  return fs.readFile(path.join(__dirname, 'migrations', file), 'utf8');
-}
 
 class PostgresStore {
   constructor(connectionString, { matchMax, avatarMax }) {
@@ -52,33 +24,8 @@ class PostgresStore {
   }
 
   async init() {
-    const hardening = await migration('001-lock-down-legacy.sql');
-    const normalize = await migration('002-normalize-postgres.sql');
-
-    // Commit the lockdown even if incompatible legacy data prevents the import.
+    await migrate(this.pool);
     await transaction(this.pool, async (client) => {
-      await lock(client, 'garden-gauntlet:migration');
-      await client.query(hardening);
-    });
-
-    await transaction(this.pool, async (client) => {
-      await lock(client, 'garden-gauntlet:migration');
-      // Refuse a migration under a role that would see only a subset of legacy rows.
-      await client.query('SET LOCAL row_security = off');
-      const { rows: [schema] } = await client.query(
-        "SELECT to_regclass('gg_private.schema_migrations') AS migrations, to_regclass('public.gg_store') AS legacy"
-      );
-
-      if (!schema.migrations) {
-        if (schema.legacy && process.env.GG_MIGRATE_LEGACY !== 'true') {
-          throw new Error('Legacy store secured. Stop the old server and set GG_MIGRATE_LEGACY=true to import it.');
-        }
-        await client.query(normalize);
-      } else {
-        const { rowCount } = await client.query('SELECT 1 FROM gg_private.schema_migrations WHERE version = 2');
-        if (!rowCount || schema.legacy) throw new Error('Unexpected Garden Gauntlet migration state');
-      }
-
       await client.query(`
         INSERT INTO gg_private.settings (signing_secret) VALUES ($1)
         ON CONFLICT (singleton) DO NOTHING
@@ -92,6 +39,7 @@ class PostgresStore {
       `);
       this.roomsDoc = rows.map(({ room }) => room);
     });
+    await this.recoverCampaignResults();
   }
 
   close() { return this.pool.end(); }
@@ -288,4 +236,5 @@ class PostgresStore {
   loadRooms() { return this.roomsDoc; }
 }
 
+require('./campaign-postgres').install(PostgresStore);
 module.exports = { PostgresStore };

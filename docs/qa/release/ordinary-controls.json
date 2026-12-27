@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checks": [
+    "Local exposes all four existing bot levels",
+    "Uploaded local AI photo survives setup → board without changing Hard controller",
+    "Race summary and confirmation preferences survive a fresh local game",
+    "Survival defaults to HP and keeps its summary choice separate from Race",
+    "Bot dropdown and both arrows share one desktop row",
+    "Reordering a bot preserves its portrait independently of seat color",
+    "Online Race starts with retained device preference; logo remains the exit control"
+  ],
+  "errors": [],
+  "browser": "159.0.8154.6"
+}

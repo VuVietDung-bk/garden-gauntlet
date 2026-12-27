@@ -142,7 +142,7 @@
   }
 
   function sameSide(state, actor, player) {
-    return actor.id === player.id || (state.gameMode === '2v2' && actor.team != null && actor.team === player.team);
+    return E.areAllies(state,actor,player);
   }
 
   function limited(value) {
@@ -301,7 +301,7 @@
     if (state.gameMode === 'survival') return { applicable: false, enabled: true };
     context.delayStages ??= new WeakMap();
     if (!context.delayStages.has(state)) {
-      const opponents = context.opponents.map(p => state.players[p.id]).filter(p => p.alive !== false).map(p => {
+      const opponents = context.opponents.map(p => state.players[p.id]).filter(E.targetable).map(p => {
         const remainingLap = finishDistance(context.graph, p);
         return { playerId: p.id, completedLaps: p.laps, remainingLap,
           eligible: state.targetLaps > 1 ? p.laps >= 1 : remainingLap * 5 <= context.graph.lap * 2 };
@@ -623,6 +623,7 @@
   function forecast(graph, players, weight = () => 1) {
     const traffic = new Float64Array(graph.count);
     for (const player of players) {
+      if (!E.targetable(player)) continue;
       let layer = new Map([[graph.index.get(player.tile), weight(player)]]);
       for (let step = 1; step <= 7 && layer.size; step++) {
         const next = new Map();
@@ -727,7 +728,7 @@
         if (localOnly) return total;
         const owner = state.players[fort.owner];
         if (E.hasEffect(owner, 'nosniper')) return total;
-        const targets = state.players.filter(target => target.alive !== false && !sameSide(state, owner, target));
+        const targets = state.players.filter(target => E.targetable(target) && !sameSide(state, owner, target));
         return total + E.effDamage(state, fort) / Math.max(1, targets.length);
       }
       const crossing = coverage(context.graph, fort, rangeOf(context, source, fort)).reduce((sum, i) => sum + traffic[i], 0);
@@ -750,16 +751,16 @@
     const launchers = state.fortresses.filter(fort => fort.owner !== actor.id && fort.cooldownLeft <= 3 &&
       fort.disabledTurns <= 2 && fortDef(fort.type).global);
     if (!launchers.length) return { damage: 0, damageByFort };
-    const ranks = E.rankPlayers(state).filter(player => player.alive !== false);
+    const ranks = E.rankPlayers(state).filter(E.targetable);
     const vulnerable = remainingEffectAfterAction(state, actor, 'vulnerable')?.power || 0;
     let shield = remainingEffectAfterAction(state, actor, 'shield');
     let damage = 0;
     for (let offset = 1; offset < state.players.length; offset++) {
       const shooter = state.players[(actor.id + offset) % state.players.length];
-      if (!shooter.alive || sameSide(state, actor, shooter)) continue;
+      if (!E.targetable(shooter) || sameSide(state, actor, shooter)) continue;
       // Use the leading eligible rival as a forecast. Opponents can advance
       // or pick another target before their shot.
-      if (ranks.find(rival => !sameSide(state, shooter, rival))?.id !== actor.id) continue;
+      if (ranks.find(rival => E.targetable(rival) && !sameSide(state, shooter, rival))?.id !== actor.id) continue;
       const fog = E.hasEffect(shooter, 'nosniper');
       for (const fort of launchers) {
         if (fort.owner !== shooter.id) continue;
@@ -797,7 +798,7 @@
   function horizon(context) {
     const { state, graph } = context;
     if (state.gameMode === 'survival') return 9;
-    return Math.min(14, ...state.players.map(player =>
+    return Math.min(14, ...state.players.filter(E.targetable).map(player =>
       Math.max(1, ((state.targetLaps - player.laps - 1) * graph.lap + finishDistance(graph, player)) / 3.5)
     ));
   }
@@ -822,9 +823,9 @@
       if (setback >= 5) context.launcherWindow = { ...forecastLaunchers(state, actor), setback };
     }
     if (state.gameMode !== 'survival') {
-      context.economyHorizon = Math.min(32, ...state.players.map(player => stepsToWin(context, player) / 3.5));
+      context.economyHorizon = Math.min(32, ...state.players.filter(E.targetable).map(player => stepsToWin(context, player) / 3.5));
     }
-    if (state.gameMode === '2v2') {
+    if (state.gameMode === '2v2' || state.campaign?.runType === 'coop') {
       const side = [actor, ...context.allies];
       context.rivalLead = Math.min(...opponents.map(player => stepsToWin(context, player)));
       const ownLead = Math.min(...side.map(player => stepsToWin(context, player)));
@@ -841,7 +842,7 @@
       ownThreat(context, state, actor, true) >= Math.max(90, actor.hp * 0.45);
     context.forts = new Map(state.fortresses.map(fort => [fort.id, fort]));
     context.launchers = state.fortresses.filter(fort => fort.owner === actor.id && fortDef(fort.type).global).length;
-    context.income = state.config.passiveIncome || 0;
+    context.income = E.passiveIncome(state, actor);
     if (state.gameMode === 'race' && state.players.length === 2) {
       const [opponent] = opponents;
       const canCure = opponent.items.antidote > 0 || opponent.shopOwned &&
@@ -862,6 +863,7 @@
         if (control) context.disruptions[i] += def.fx.amount / (1 + (fort.cooldownLeft || 0));
       }
     }
+    context.income = E.adjustedIncome(actor, context.income);
     context.lanes = strategicLanes(context);
     context.mapTraffic = state.gameMode === 'survival' ? context.traffic : mapStrategy(context).traffic;
     return context;
@@ -1533,7 +1535,7 @@
       const owner = state.players[fort.owner];
       occupied[index] = {
         fort, def: fortDef(fort.type), shield: E.shieldLeftOf(fort) > 0, ally: sameSide(state, actor, owner),
-        side: state.gameMode === '2v2' && owner.team != null ? 'team:' + owner.team : owner.id,
+        side: state.campaign ? owner.campaignSide : state.gameMode === '2v2' && owner.team != null ? 'team:' + owner.team : owner.id,
         alive: owner.alive !== false
       };
     }
@@ -1753,7 +1755,7 @@
   function wallValue(context, state, wall) {
     const def = fortDef(wall.type);
     const owner = state.players[wall.owner];
-    const enemies = state.players.filter(player => player.alive !== false && !sameSide(state, owner, player));
+    const enemies = state.players.filter(player => E.targetable(player) && !sameSide(state, owner, player));
     const rockets = enemies.reduce((count, player) => count + (player.items.rocket || 0), 0);
     const mineThreat = enemies.some(player => player.items.mine > 0);
     const targets = nearbyPlants(context, state, wall).filter(fort =>
@@ -2143,9 +2145,9 @@
   function activeIncome(context, state, owner = context.actor.id) {
     context.activeIncomes ??= new WeakMap();
     if (!context.activeIncomes.has(state)) {
-      const income = state.players.map(() => state.config.passiveIncome || 0);
+      const income = state.players.map(player => E.passiveIncome(state, player));
       for (const fort of state.fortresses) if (!fort.disabledTurns) income[fort.owner] += fortDef(fort.type).income || 0;
-      context.activeIncomes.set(state, income);
+      context.activeIncomes.set(state, income.map((value,id) => E.adjustedIncome(state.players[id], value)));
     }
     return context.activeIncomes.get(state)[owner];
   }
@@ -2160,7 +2162,7 @@
     // 400; numeric overrides let the benchmark test 300 and map-derived caps.
     const limit = configured === 0 ? Infinity : Number.isFinite(configured) && configured > 0
       ? configured : DEFAULT_INCOME_LIMIT;
-    let capacity = state.config.passiveIncome || 0, active = capacity, next = capacity;
+    let capacity = E.passiveIncome(state, owner), active = capacity, next = capacity;
     const producers = new Set();
     for (const fort of state.fortresses) {
       const income = fort.owner === owner ? fortDef(fort.type).income || 0 : 0;
@@ -2169,6 +2171,7 @@
       if (!fort.disabledTurns) active += income;
       if (fort.disabledTurns <= 1) next += income;
     }
+    capacity=E.adjustedIncome(state.players[owner],capacity);active=E.adjustedIncome(state.players[owner],active);next=E.adjustedIncome(state.players[owner],next);
     const plan = { limit, capacity, active, next, producers,
       phase: capacity + MIN_PRODUCER_INCOME > limit ? 'late' : 'growth' };
     cache.set(owner, plan);
@@ -2229,7 +2232,7 @@
     // Once the farm can replenish the unlock in at most three upkeeps, buy
     // access rather than repeatedly spending that saving on disposable guns.
     if (funding && actor.gold >= state.config.shopUnlockCost)
-      return choose({ type: 'buyShop' }, 'Farm supports shop access');
+      return E.shopUnlockBlock(state) ? null : choose({ type: 'buyShop' }, 'Farm supports shop access');
 
     const crops = D.FORTRESSES.filter(d => profitableProducer(context, state, d) && !E.plantBuildBlock(state, d.id))
       .sort((a, b) => b.income - a.income);
@@ -2604,8 +2607,8 @@
         const actor = view.players[fort.owner];
         const rank = tacticalContext({ state: view, actor, graph: context.graph,
           remaining: context.graph.lap, calls: 0, capped: false, prepared: new Map(), opponentForecasts: 0,
-          opponents: view.players.filter(p => p.alive !== false && !sameSide(view, actor, p)),
-          allies: view.players.filter(p => p.id !== actor.id && sameSide(view, actor, p)) });
+          opponents: view.players.filter(p => E.targetable(p) && !sameSide(view, actor, p)),
+          allies: view.players.filter(p => p.id !== actor.id && E.targetable(p) && sameSide(view, actor, p)) });
         rank.horizon = Math.min(14, context.graph.lap / 3.5);
         rank.permanentRanking = true;
         context.ordnanceViews.set(fort.owner, { rank, view });
@@ -2690,11 +2693,11 @@
 
   function canReplaceWall(state, owner, roundsFor) {
     return state.players.some(player => {
-      if (!player.alive || !sameSide(state, player, owner)) return false;
+      if (!E.targetable(player) || !sameSide(state, player, owner)) return false;
       const rounds = roundsFor(player);
       return rounds > 0 && ['wallnut', 'tallnut'].some(type =>
         E.rechargeLeft(player, type) <= rounds &&
-        player.gold + (state.config.passiveIncome || 0) * rounds >= fortDef(type).cost);
+        player.gold + E.passiveIncome(state, player) * rounds >= fortDef(type).cost);
     });
   }
 
@@ -3082,7 +3085,7 @@
     if (E.canUseItem(state, 'swap')) {
       for (const foe of context.opponents) {
         const target = state.players[foe.id];
-        if (!target.alive || E.pastLastCheckpoint(state, target)) continue;
+        if (!E.targetable(target) || E.pastLastCheckpoint(state, target)) continue;
         const wins = state.gameMode !== 'survival' && actor.laps + 1 === state.targetLaps &&
           target.tile === state.map.start && actor.tile !== target.tile;
         item('swap', { playerId: target.id }, wins ? 200 : 6);
@@ -3109,7 +3112,7 @@
       if (mine) item('mine', mine.point, mine.value);
     }
     if (E.canUseItem(state, 'blindbox')) item('blindbox', null, 2);
-    if (actor.gold >= state.config.shopUnlockCost && !actor.shopOwned) {
+    if (!E.shopUnlockBlock(state)) {
       offers.push({ action: { type: 'buyShop' }, value: shopPotential(context) - state.config.shopUnlockCost * 0.036 });
     }
     const stock = ordnanceStock(context, state);
@@ -3257,7 +3260,7 @@
     if (state.gameMode === 'survival') return null;
     for (let offset = 1; offset < state.players.length; offset++) {
       const player = state.players[(actor.id + offset) % state.players.length];
-      if (!player.alive) continue;
+      if (!E.targetable(player)) continue;
       const haste = E.hasEffect(player, 'haste')?.power || 0;
       const boost = E.hasEffect(player, 'extramove')?.power || 0;
       return !sameSide(state, actor, player) && player.laps + 1 === state.targetLaps &&
@@ -3635,7 +3638,7 @@
     if (E.plantBuildBlock(position, 'twinsun') || !allowsIncomeBuild(context, position, fortDef('twinsun'))) return null;
     const income = projected.fortresses.reduce((sum, fort) => sum +
       (fort.owner === actor.id && !fort.disabledTurns ? fortDef(fort.type).income || 0 : 0),
-    projected.config.passiveIncome || 0);
+    E.passiveIncome(projected, actor.id));
     // A projected upkeep changes horizon, stock and disabled guns. Its scoring
     // context must not inherit memo tables for today's different position.
     const future = tacticalContext({ state: position, actor: position.players[actor.id],
@@ -3885,7 +3888,7 @@
     const actor = start.players[start.current], targets = [];
     for (let offset = 1; offset < start.players.length; offset++) {
       const target = start.players[(actor.id + offset) % start.players.length];
-      if (!target.alive) continue;
+      if (!E.targetable(target)) continue;
       if (sameSide(start, actor, target)) break; // The ally gets the next defensive decision.
       const maximum = 6 + (E.hasEffect(target, 'haste')?.power || 0) + (E.hasEffect(target, 'extramove')?.power || 0);
       if (target.laps + 1 === start.targetLaps && stepsToWin(context, target) <= maximum) targets.push(target);
@@ -4376,8 +4379,8 @@
     const context = {
       state, actor, graph, remaining: finishDistance(graph, actor), calls: 0, capped: false, prepared: new Map(), opponentForecasts: 0,
       trace, tracePlacementRankings: !!trace && !!stats?.placementRankings,
-      allies: state.players.filter(player => player.id !== actor.id && sameSide(state, actor, player)),
-      opponents: state.players.filter(player => player.alive !== false && !sameSide(state, actor, player))
+      allies: state.players.filter(player => player.id !== actor.id && E.targetable(player) && sameSide(state, actor, player)),
+      opponents: state.players.filter(player => E.targetable(player) && !sameSide(state, actor, player))
     };
     let action;
     if (state.phase === 'roll') action = preroll(context);
@@ -4431,7 +4434,7 @@
     return action;
   }
 
-  const api = { decide };
+  const api = { decide, geometry:graphFor, remaining:function(state,player){if(player.laps>=state.targetLaps)return 0;const graph=graphFor(state.map);return Math.max(0,state.targetLaps-player.laps-1)*graph.lap+finishDistance(graph,player);}, navigation:function(state,apply,stats){if(state.phase==='action')throw Error('Navigation only');return decide(state,apply,stats);} };
   root.GGHardAI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

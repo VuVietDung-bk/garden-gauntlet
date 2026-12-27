@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-27T02:55:41.899Z",
+  "measuredPolicySha256": "2426e1cb205aed271d2c9b2dec822574d48cf95a8cc6fbf7a1e5f61d6caadbd7",
+  "currentPolicySha256": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+  "changedGameplayFiles": [
+    "shared/ai-eris.js"
+  ],
+  "change": "Prioritize an engine-proven affordable immediate winning Warp prefix before optional construction/cures/navigation. No scoring weights, maps, original bot policies or RNG changes.",
+  "strengthScope": "All 624 outcomes and their rates belong to measuredPolicySha256. The final prefix fix is covered by 19 deterministic cases and a separate same-seed 48-configuration Campaign rerun; it has not been assigned the earlier strength rates.",
+  "regression": "../../server/test/eris-finish.js",
+  "finishCases": "../history/eris-finish.json",
+  "campaignRerun": "../history/eris-campaign-final-20261227.json",
+  "functionalCampaign": {
+    "report": "../history/eris-campaign-final-20261227.json",
+    "n": 48,
+    "finished": 48,
+    "rulesId": "f612bdf7068f2a03d59eae4d422220f71414cf3eb23dce68fc87f2d2d1d0e877",
+    "sameSeedOutcomeTurnTransitions": 48,
+    "additionalIndependentSamples": 0
+  },
+  "finalValidationPassed": true,
+  "archiveNote": "Historical verification reference; raw outputs retired in CP12. Current release checks are separate in docs/qa/release."
+}

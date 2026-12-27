@@ -1,0 +1,144 @@
+{
+  "before": {
+    "docs": {
+      "files": 6725,
+      "bytes": 236805141
+    },
+    "server/test/evidence": {
+      "files": 4879,
+      "bytes": 37043202
+    },
+    "scripts": {
+      "files": 164,
+      "bytes": 1001297
+    }
+  },
+  "removedScripts": [
+    "scripts/ai-hard/cluster-match-audit.js",
+    "scripts/ai-hard/audit-geometry-compatibility.js",
+    "scripts/ai-hard/decision-probes.js",
+    "scripts/ai-hard/early-control-report.js",
+    "scripts/ai-hard/immediate-timing.js",
+    "scripts/ai-hard/review-funding-games.js",
+    "scripts/ai-hard/funding-review-report.js",
+    "scripts/ai-hard/planning-regressions.js",
+    "scripts/ai-hard/economy-rework-regressions.js",
+    "scripts/ai-hard/mine-puff-study.js",
+    "scripts/ai-hard/finish-timing-review.js",
+    "scripts/ai-hard/human-race-comparison.js",
+    "scripts/ai-hard/verify-main-parity.js",
+    "scripts/ai-hard/movement.js",
+    "scripts/ai-hard/late-economy-review.js",
+    "scripts/ai-hard/income-report.js",
+    "scripts/ai-hard/random-scale-report.js",
+    "scripts/ai-hard/loss-review.js",
+    "scripts/ai-hard/cluster-replay-audit.js",
+    "scripts/ai-hard/tail-budget-audit.js",
+    "scripts/ai-hard/cash-flow-regressions.js",
+    "scripts/ai-hard/economy-rework-report.js",
+    "scripts/ai-hard/launcher-audit.js",
+    "scripts/ai-hard/movement-rng-audit.js",
+    "scripts/ai-hard/evaluation-report.js",
+    "scripts/ai-hard/late-game.js",
+    "scripts/ai-hard/random-behavior-review.js",
+    "scripts/ai-hard/abnormal-audit-test.js",
+    "scripts/ai-hard/human-early-control-review.js",
+    "scripts/ai-hard/plant-budget-survival-parity.js",
+    "scripts/ai-hard/profile-tail.js",
+    "scripts/ai-hard/status-spacing-regressions.js",
+    "scripts/ai-hard/economy-core-parity.js",
+    "scripts/ai-hard/capture-tail.js",
+    "scripts/ai-hard/defense-alert-audit.js",
+    "scripts/ai-hard/race-strategy-review.js",
+    "scripts/ai-hard/plan-accounting-proof.js",
+    "scripts/ai-hard/placement-rework-audit.js",
+    "scripts/ai-hard/guard-experiment-report.js",
+    "scripts/ai-hard/mobility-audit.js",
+    "scripts/ai-hard/acceptance-report.js",
+    "scripts/ai-hard/economy-cash-audit.js",
+    "scripts/ai-hard/defense-regressions.js",
+    "scripts/ai-hard/random-scale-cash-audit.js",
+    "scripts/ai-hard/diagnose.js",
+    "scripts/ai-hard/economy-rework-benchmark.js",
+    "scripts/ai-hard/profile-milestones.js",
+    "scripts/ai-hard/milestone-report.js",
+    "scripts/ai-hard/plant-budget-report.js",
+    "scripts/ai-hard/cache-parity.js",
+    "scripts/ai-hard/legacy-game-parity.js",
+    "scripts/ai-hard/profile-rooms.js",
+    "scripts/ai-hard/bramble-spacing-report.js",
+    "scripts/ai-hard/runner-heal-proof.js",
+    "scripts/ai-hard/shop-audit.js",
+    "scripts/ai-hard/random-scale.js",
+    "scripts/ai-hard/economy-audit.js",
+    "scripts/ai-hard/income-budget-proof.js",
+    "scripts/ai-hard/immediate-defense.js",
+    "scripts/ai-hard/identities.js",
+    "scripts/ai-hard/finishing-probes.js",
+    "scripts/ai-hard/map-ranking-diagnostic.js",
+    "scripts/ai-hard/observe-match.js",
+    "scripts/ai-hard/legacy-mine-parity.js",
+    "scripts/ai-hard/finish-funding.js",
+    "scripts/ai-hard/finish-funding-review.js",
+    "scripts/ai-hard/shared-battery.js",
+    "scripts/ai-hard/cluster-report.js",
+    "scripts/ai-hard/strategic-opportunities.js",
+    "scripts/ai-hard/corridor-review.js",
+    "scripts/ai-hard/finish-funding-audit.js",
+    "scripts/ai-easy/parity.js",
+    "scripts/ai-easy/review.js",
+    "scripts/ai-easy/release-equivalence.js",
+    "scripts/ui-fixtures/u07-capture.js",
+    "scripts/ui-fixtures/u05-levels-check.js",
+    "scripts/ui-fixtures/policy-appearance-parity.js",
+    "scripts/ui-fixtures/u07-profile.js",
+    "scripts/ui-fixtures/u07-baseline.js",
+    "scripts/release/server-tests.js",
+    "scripts/release/review.js",
+    "scripts/ai-baseline/contracts.js",
+    "scripts/ai-baseline/run.js"
+  ],
+  "preserved": [
+    "public/art/eris.webp",
+    "public/maps/eris-map.json",
+    "server/.data (untouched private input)",
+    "docs/design/U01 (authored prototype)",
+    "docs/campaign/CP01.md",
+    "trusted source bundles and preregistered seed manifests"
+  ],
+  "scope": "Removed obsolete experiments, duplicate reports, screenshots, logs, fake fixture databases and reproducible raw measurements. Summaries retain original source identities; they do not claim new strength measurements.",
+  "notes": [
+    "Counts describe the initial cleanup before fresh test outputs were generated. Current ignored evidence is temporary and will be retired after acceptance.",
+    "Retired the unused B03/B04 archive consumers; retained current runtime/matches/fixtures harness and user-study reconstruction."
+  ],
+  "afterInitialCleanup": {
+    "docs": {
+      "files": 55,
+      "bytes": 3042856
+    },
+    "server/test/evidence": {
+      "files": 0,
+      "bytes": 0
+    },
+    "scripts": {
+      "files": 84,
+      "bytes": 562647
+    }
+  },
+  "finalRetained": {
+    "docs": {
+      "files": 64,
+      "bytes": 3032209
+    },
+    "scripts": {
+      "files": 83,
+      "bytes": 542622
+    },
+    "server/test/evidence": {
+      "files": 0,
+      "bytes": 0
+    }
+  },
+  "generatedTrackedCopiesRemoved": 54,
+  "reclaimedBytesApprox": 271274809
+}

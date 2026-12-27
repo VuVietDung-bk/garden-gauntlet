@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "checked": 624,
+  "registered": 624,
+  "missing": [],
+  "identity": {
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "shared/ai-eris.js": "2426e1cb205aed271d2c9b2dec822574d48cf95a8cc6fbf7a1e5f61d6caadbd7",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "scripts/campaign/measure-eris.js": "2973bbf8c5d772d14f6f908414ba30b58e0314f10f2d71ef824acb244cad9e1f",
+    "public/maps/medium.json": "9527c3c5a3a568175286dd29dc3e51dcc87844b7026f064fcd39a52f55d3fb45",
+    "public/maps/large.json": "e8ccbcfb66fadc1f5dcef4a85ecb6da04a14f6cc91a7861e8e51da2803148d37"
+  },
+  "observerSha256": "1b30ba0504df90f2d9ab309c5fb8d3b1ad62e71bf941041798f72362d3b57ac8",
+  "scope": "Exact same-seed replays, not additional independent samples. No action/seed changes. All five plant positions, facing/cost/guard, item actions and own-end defenses; core outcome, transitions, resources, placement choices and counters exactly equal the primary trial."
+}

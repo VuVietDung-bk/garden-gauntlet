@@ -1,0 +1,17 @@
+{
+  "event": "runner-killed",
+  "exitCode": 137,
+  "interpretation": "External resource termination; not a game timeout or policy outcome",
+  "completed": 59,
+  "partial": [],
+  "pending": 565,
+  "resumeWorkers": 2,
+  "sourceAndSeedsUnchanged": true,
+  "at": "2026-12-27T02:03:34.106Z",
+  "telemetryResume": {
+    "reason": "Primary trial completed; supplemental recorder resumed with four workers, preserving every finished file and the same source/seeds.",
+    "workers": 4,
+    "at": "2026-12-27T02:49:40.861Z",
+    "independentNewSamples": 0
+  }
+}

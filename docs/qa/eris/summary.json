@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "registered": 624,
+  "recorded": 624,
+  "identity": {
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "shared/ai-eris.js": "2426e1cb205aed271d2c9b2dec822574d48cf95a8cc6fbf7a1e5f61d6caadbd7",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "scripts/campaign/measure-eris.js": "2973bbf8c5d772d14f6f908414ba30b58e0314f10f2d71ef824acb244cad9e1f",
+    "public/maps/medium.json": "9527c3c5a3a568175286dd29dc3e51dcc87844b7026f064fcd39a52f55d3fb45",
+    "public/maps/large.json": "e8ccbcfb66fadc1f5dcef4a85ecb6da04a14f6cc91a7861e8e51da2803148d37"
+  },
+  "protocol": "Native engine RNG. OS-random seeds frozen before outcomes. Same seed/map/seat paired specialist vs Hard using the engine-enforced five-plant whitelist. Seats and Medium/Large balanced across pairs. One Eris and Medium opponents; team ally Medium in the opposite team seat (0+3 / 1+2). Hard-reference uses Hard opponents and is descriptive only. Original RNG draws can diverge after different decisions; paired seed does not mean identical dice. No duration exclusion or early stopping.",
+  "groups": [
+    {
+      "group": "duel",
+      "policy": "specialist",
+      "n": 100,
+      "finished": 100,
+      "wins": 78,
+      "winRate": 0.78,
+      "durationClasses": {
+        "short": 5,
+        "accepted": 95,
+        "long": 0
+      },
+      "accepted": {
+        "n": 95,
+        "wins": 74
+      },
+      "medianTurns": 124,
+      "maxTurns": 171,
+      "plantMean": {
+        "sunbud": 18.21,
+        "twinsun": 8.67,
+        "wallnut": 5.79,
+        "tallnut": 1.82,
+        "chomper": 2.46
+      },
+      "shopOpened": 100,
+      "meanShopOwnTurn": 22.67,
+      "traps": {
+        "guarded": 2.41,
+        "guardedAtFirstEnd": 2.45,
+        "exposedAtFirstEnd": 0.01,
+        "bites": 0.29,
+        "wipes": 0.28,
+        "blocked": 0.01,
+        "sleepTurns": 2.37,
+        "removedBeforeFirstBite": 0.65
+      },
+      "coverage": [
+        0,
+        76,
+        170
+      ],
+      "usefulCoverage": [
+        0,
+        77,
+        169
+      ],
+      "maxDecisionMs": 278.20900000000256,
+      "meanDecisionMs": 13.732316058239135,
+      "cashWarnings": 6
+    },
+    {
+      "group": "duel",
+      "policy": "filtered-hard",
+      "n": 100,
+      "finished": 100,
+      "wins": 82,
+      "winRate": 0.82,
+      "durationClasses": {
+        "short": 17,
+        "accepted": 83,
+        "long": 0
+      },
+      "accepted": {
+        "n": 83,
+        "wins": 65
+      },
+      "medianTurns": 110,
+      "maxTurns": 176,
+      "plantMean": {
+        "sunbud": 17.12,
+        "twinsun": 8.9,
+        "wallnut": 2.4,
+        "tallnut": 0.89,
+        "chomper": 0.55
+      },
+      "shopOpened": 99,
+      "meanShopOwnTurn": 23.14,
+      "traps": {
+        "guarded": 0.25,
+        "guardedAtFirstEnd": 0.48,
+        "exposedAtFirstEnd": 0.07,
+        "bites": 0.12,
+        "wipes": 0.12,
+        "blocked": 0,
+        "sleepTurns": 0.89,
+        "removedBeforeFirstBite": 0.08
+      },
+      "coverage": [
+        0,
+        44,
+        11
+      ],
+      "usefulCoverage": [
+        0,
+        45,
+        10
+      ],
+      "maxDecisionMs": 279.53923300000315,
+      "meanDecisionMs": 12.533178128219577,
+      "cashWarnings": 31
+    },
+    {
+      "group": "ffa",
+      "policy": "specialist",
+      "n": 100,
+      "finished": 100,
+      "wins": 70,
+      "winRate": 0.7,
+      "durationClasses": {
+        "short": 6,
+        "accepted": 94,
+        "long": 0
+      },
+      "accepted": {
+        "n": 94,
+        "wins": 64
+      },
+      "medianTurns": 259,
+      "maxTurns": 379,
+      "plantMean": {
+        "sunbud": 18.41,
+        "twinsun": 8.64,
+        "wallnut": 5.78,
+        "tallnut": 1.79,
+        "chomper": 2.33
+      },
+      "shopOpened": 100,
+      "meanShopOwnTurn": 22.64,
+      "traps": {
+        "guarded": 2,
+        "guardedAtFirstEnd": 2.18,
+        "exposedAtFirstEnd": 0.15,
+        "bites": 1.22,
+        "wipes": 1.2,
+        "blocked": 0.02,
+        "sleepTurns": 10.09,
+        "removedBeforeFirstBite": 0.41
+      },
+      "coverage": [
+        0,
+        62,
+        171
+      ],
+      "usefulCoverage": [
+        0,
+        66,
+        167
+      ],
+      "maxDecisionMs": 334.0602709999075,
+      "meanDecisionMs": 20.977037303750826,
+      "cashWarnings": 1
+    },
+    {
+      "group": "ffa",
+      "policy": "filtered-hard",
+      "n": 100,
+      "finished": 100,
+      "wins": 77,
+      "winRate": 0.77,
+      "durationClasses": {
+        "short": 21,
+        "accepted": 79,
+        "long": 0
+      },
+      "accepted": {
+        "n": 79,
+        "wins": 56
+      },
+      "medianTurns": 206,
+      "maxTurns": 385,
+      "plantMean": {
+        "sunbud": 15.9,
+        "twinsun": 8.16,
+        "wallnut": 2.62,
+        "tallnut": 1.29,
+        "chomper": 0.6
+      },
+      "shopOpened": 99,
+      "meanShopOwnTurn": 23.59,
+      "traps": {
+        "guarded": 0.26,
+        "guardedAtFirstEnd": 0.59,
+        "exposedAtFirstEnd": 0.01,
+        "bites": 0.21,
+        "wipes": 0.21,
+        "blocked": 0,
+        "sleepTurns": 1.58,
+        "removedBeforeFirstBite": 0.05
+      },
+      "coverage": [
+        0,
+        57,
+        3
+      ],
+      "usefulCoverage": [
+        0,
+        57,
+        3
+      ],
+      "maxDecisionMs": 159.8423409999814,
+      "meanDecisionMs": 13.669764633267734,
+      "cashWarnings": 27
+    },
+    {
+      "group": "team",
+      "policy": "specialist",
+      "n": 100,
+      "finished": 100,
+      "wins": 76,
+      "winRate": 0.76,
+      "durationClasses": {
+        "short": 10,
+        "accepted": 90,
+        "long": 0
+      },
+      "accepted": {
+        "n": 90,
+        "wins": 66
+      },
+      "medianTurns": 255,
+      "maxTurns": 406,
+      "plantMean": {
+        "sunbud": 18.97,
+        "twinsun": 9.32,
+        "wallnut": 6.34,
+        "tallnut": 2.92,
+        "chomper": 2.38
+      },
+      "shopOpened": 100,
+      "meanShopOwnTurn": 23.93,
+      "traps": {
+        "guarded": 2.25,
+        "guardedAtFirstEnd": 2.29,
+        "exposedAtFirstEnd": 0.09,
+        "bites": 0.62,
+        "wipes": 0.58,
+        "blocked": 0.04,
+        "sleepTurns": 5.15,
+        "removedBeforeFirstBite": 0.59
+      },
+      "coverage": [
+        0,
+        40,
+        198
+      ],
+      "usefulCoverage": [
+        0,
+        44,
+        194
+      ],
+      "maxDecisionMs": 304.01957900007255,
+      "meanDecisionMs": 24.88363660330466,
+      "cashWarnings": 4
+    },
+    {
+      "group": "team",
+      "policy": "filtered-hard",
+      "n": 100,
+      "finished": 100,
+      "wins": 82,
+      "winRate": 0.82,
+      "durationClasses": {
+        "short": 20,
+        "accepted": 80,
+        "long": 0
+      },
+      "accepted": {
+        "n": 80,
+        "wins": 63
+      },
+      "medianTurns": 210,
+      "maxTurns": 371,
+      "plantMean": {
+        "sunbud": 16.61,
+        "twinsun": 8.69,
+        "wallnut": 3.64,
+        "tallnut": 1.7,
+        "chomper": 0.58
+      },
+      "shopOpened": 100,
+      "meanShopOwnTurn": 24.14,
+      "traps": {
+        "guarded": 0.33,
+        "guardedAtFirstEnd": 0.54,
+        "exposedAtFirstEnd": 0.04,
+        "bites": 0.1,
+        "wipes": 0.09,
+        "blocked": 0.01,
+        "sleepTurns": 0.95,
+        "removedBeforeFirstBite": 0.13
+      },
+      "coverage": [
+        0,
+        55,
+        3
+      ],
+      "usefulCoverage": [
+        1,
+        54,
+        3
+      ],
+      "maxDecisionMs": 181.94876400008798,
+      "meanDecisionMs": 17.2355020539474,
+      "cashWarnings": 24
+    },
+    {
+      "group": "hard-reference",
+      "policy": "specialist",
+      "n": 12,
+      "finished": 12,
+      "wins": 4,
+      "winRate": 0.3333333333333333,
+      "durationClasses": {
+        "short": 1,
+        "accepted": 11,
+        "long": 0
+      },
+      "accepted": {
+        "n": 11,
+        "wins": 3
+      },
+      "medianTurns": 268,
+      "maxTurns": 437,
+      "plantMean": {
+        "sunbud": 18.5,
+        "twinsun": 8.166666666666666,
+        "wallnut": 6,
+        "tallnut": 1.75,
+        "chomper": 2.75
+      },
+      "shopOpened": 12,
+      "meanShopOwnTurn": 23,
+      "traps": {
+        "guarded": 2.5,
+        "guardedAtFirstEnd": 2.5,
+        "exposedAtFirstEnd": 0.25,
+        "bites": 1.9166666666666667,
+        "wipes": 1.1666666666666667,
+        "blocked": 0.75,
+        "sleepTurns": 17.333333333333332,
+        "removedBeforeFirstBite": 0
+      },
+      "coverage": [
+        0,
+        5,
+        28
+      ],
+      "usefulCoverage": [
+        0,
+        6,
+        27
+      ],
+      "maxDecisionMs": 421.36525400029495,
+      "meanDecisionMs": 34.13457994780092,
+      "cashWarnings": 3
+    },
+    {
+      "group": "hard-reference",
+      "policy": "filtered-hard",
+      "n": 12,
+      "finished": 12,
+      "wins": 3,
+      "winRate": 0.25,
+      "durationClasses": {
+        "short": 5,
+        "accepted": 7,
+        "long": 0
+      },
+      "accepted": {
+        "n": 7,
+        "wins": 1
+      },
+      "medianTurns": 217,
+      "maxTurns": 384,
+      "plantMean": {
+        "sunbud": 14.833333333333334,
+        "twinsun": 7.833333333333333,
+        "wallnut": 2.3333333333333335,
+        "tallnut": 0.9166666666666666,
+        "chomper": 0.4166666666666667
+      },
+      "shopOpened": 11,
+      "meanShopOwnTurn": 22.75,
+      "traps": {
+        "guarded": 0.16666666666666666,
+        "guardedAtFirstEnd": 0.4166666666666667,
+        "exposedAtFirstEnd": 0,
+        "bites": 0.16666666666666666,
+        "wipes": 0.08333333333333333,
+        "blocked": 0.08333333333333333,
+        "sleepTurns": 1.1666666666666667,
+        "removedBeforeFirstBite": 0
+      },
+      "coverage": [
+        0,
+        5,
+        0
+      ],
+      "usefulCoverage": [
+        1,
+        4,
+        0
+      ],
+      "maxDecisionMs": 126.69096300005913,
+      "meanDecisionMs": 13.905000583330665,
+      "cashWarnings": 3
+    }
+  ],
+  "errors": [],
+  "note": "Keep all outcomes. Accepted-window rates are descriptive; short/long/timeout rows remain in the overall rates. No predefined strength target. See rows for per-item counts, trajectories and exact audit states."
+}

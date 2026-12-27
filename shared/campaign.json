@@ -1,0 +1,590 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 2,
+  "contractVersion": 2,
+  "campaignId": "garden-campaign",
+  "aiLevelVersion": 2,
+  "rules": {
+    "maxChallenges": 4,
+    "maxStars": 5,
+    "coOp": {
+      "minHumans": 2,
+      "maxHumans": 3,
+      "disconnectBehavior": "petrify",
+      "abandonWhenAllHumansOffline": true,
+      "reconnectResume": "nextOwnTurn",
+      "petrifiedImmuneToDamage": true,
+      "petrifiedImmuneToEffects": true,
+      "petrifiedUpkeep": "advanceOwnedResourcesAndTimers",
+      "restoreGraceSeconds": 600
+    },
+    "solo": {
+      "disconnectBehavior": "pause",
+      "reconnectGraceSeconds": 120,
+      "restoreGraceSeconds": 600
+    },
+    "sporeMine": {
+      "immuneAlliedPlayers": true,
+      "plantBlastTargets": "allOwners"
+    }
+  },
+  "stages": [
+    {
+      "id": "campaign-baby",
+      "version": 1,
+      "order": 1,
+      "name": "Baby",
+      "mapId": "tiny",
+      "boss": {
+        "profileId": "builtin-baby",
+        "profileVersion": 1,
+        "aiLevel": "baby"
+      },
+      "prerequisites": [],
+      "unlockBotId": null,
+      "settings": {
+        "gameMode": "race",
+        "maxHp": 300,
+        "startGold": 50,
+        "passiveIncome": 5,
+        "deathHpBonus": 25,
+        "startRerolls": 1,
+        "startItems": {
+          "antidote": 1,
+          "heal": 1
+        },
+        "randomOrder": false,
+        "shovelCost": 25,
+        "shovelUpgradeBase": 10,
+        "shopUnlockCost": 500,
+        "spammableUnder": 125,
+        "tileMix": "balanced",
+        "tileWeights": {
+          "blank": 20,
+          "gift": 25,
+          "debuff": 25,
+          "mixed": 15,
+          "shop": 10,
+          "meta": 5
+        },
+        "targetLaps": 5
+      },
+      "sideOverrides": {
+        "humans": {},
+        "boss": {}
+      },
+      "challenges": [
+        {
+          "id": "baby-boss-triple-starting-sun",
+          "version": 1,
+          "title": "Triple starting sun",
+          "description": "The boss starts with three times its base starting sun.",
+          "modifiers": [
+            {
+              "type": "startingGold",
+              "target": "boss",
+              "operation": "multiply",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": "baby-humans-minus-one-step",
+          "version": 1,
+          "title": "One fewer step",
+          "description": "All human players move one fewer tile than the dice value; rolling 1 can result in 0 movement.",
+          "modifiers": [
+            {
+              "type": "diceStepsOffset",
+              "target": "humans",
+              "value": -1,
+              "minimum": 0
+            }
+          ]
+        },
+        {
+          "id": "baby-humans-reduced-income",
+          "version": 1,
+          "title": "Reduced income",
+          "description": "All human players receive 10% less passive and plant income, rounded down once per upkeep.",
+          "modifiers": [
+            {
+              "type": "incomeMultiplier",
+              "target": "humans",
+              "value": 0.9,
+              "sources": [
+                "passive",
+                "plants"
+              ],
+              "rounding": "floorPerUpkeep"
+            }
+          ]
+        },
+        {
+          "id": "baby-no-shop",
+          "version": 1,
+          "title": "No shop unlock",
+          "description": "Human players cannot unlock the item shop.",
+          "modifiers": [
+            {
+              "type": "forbidShopUnlock",
+              "target": "humans"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campaign-easy",
+      "version": 1,
+      "order": 2,
+      "name": "Easy",
+      "mapId": "mini",
+      "boss": {
+        "profileId": "builtin-easy",
+        "profileVersion": 1,
+        "aiLevel": "easy"
+      },
+      "prerequisites": [
+        "campaign-baby"
+      ],
+      "unlockBotId": null,
+      "settings": {
+        "gameMode": "race",
+        "maxHp": 300,
+        "startGold": 50,
+        "passiveIncome": 5,
+        "deathHpBonus": 25,
+        "startRerolls": 1,
+        "startItems": {
+          "antidote": 1,
+          "heal": 1
+        },
+        "randomOrder": false,
+        "shovelCost": 25,
+        "shovelUpgradeBase": 10,
+        "shopUnlockCost": 500,
+        "spammableUnder": 125,
+        "tileMix": "balanced",
+        "tileWeights": {
+          "blank": 20,
+          "gift": 25,
+          "debuff": 25,
+          "mixed": 15,
+          "shop": 10,
+          "meta": 5
+        },
+        "targetLaps": 4
+      },
+      "sideOverrides": {
+        "humans": {},
+        "boss": {}
+      },
+      "challenges": [
+        {
+          "id": "easy-boss-extra-starting-sun",
+          "version": 1,
+          "title": "Extra starting sun",
+          "description": "The boss starts with 60 extra sun.",
+          "modifiers": [
+            {
+              "type": "startingGold",
+              "target": "boss",
+              "operation": "add",
+              "value": 60
+            }
+          ]
+        },
+        {
+          "id": "easy-boss-plus-one-step",
+          "version": 1,
+          "title": "One extra step",
+          "description": "The boss moves one extra tile beyond the dice value.",
+          "modifiers": [
+            {
+              "type": "diceStepsOffset",
+              "target": "boss",
+              "value": 1,
+              "minimum": 0
+            }
+          ]
+        },
+        {
+          "id": "easy-no-twin-sunflower",
+          "version": 1,
+          "title": "No Twin Sunflower",
+          "description": "Human players cannot plant Twin Sunflowers.",
+          "modifiers": [
+            {
+              "type": "forbidPlants",
+              "target": "humans",
+              "plantIds": [
+                "twinsun"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "easy-boss-starts-lucky",
+          "version": 1,
+          "title": "Lucky start",
+          "description": "The boss starts with Lucky for 100 of its own turns.",
+          "modifiers": [
+            {
+              "type": "initialEffect",
+              "target": "boss",
+              "effect": "lucky",
+              "turns": 100,
+              "power": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campaign-medium",
+      "version": 1,
+      "order": 3,
+      "name": "Medium",
+      "mapId": "small",
+      "boss": {
+        "profileId": "builtin-medium",
+        "profileVersion": 1,
+        "aiLevel": "medium"
+      },
+      "prerequisites": [
+        "campaign-baby",
+        "campaign-easy"
+      ],
+      "unlockBotId": null,
+      "settings": {
+        "gameMode": "race",
+        "maxHp": 300,
+        "startGold": 50,
+        "passiveIncome": 5,
+        "deathHpBonus": 25,
+        "startRerolls": 1,
+        "startItems": {
+          "antidote": 1,
+          "heal": 1
+        },
+        "randomOrder": false,
+        "shovelCost": 25,
+        "shovelUpgradeBase": 10,
+        "shopUnlockCost": 500,
+        "spammableUnder": 125,
+        "tileMix": "balanced",
+        "tileWeights": {
+          "blank": 20,
+          "gift": 25,
+          "debuff": 25,
+          "mixed": 15,
+          "shop": 10,
+          "meta": 5
+        },
+        "targetLaps": 3
+      },
+      "sideOverrides": {
+        "humans": {},
+        "boss": {}
+      },
+      "challenges": [
+        {
+          "id": "medium-boss-ten-antidotes",
+          "version": 1,
+          "title": "Ten Antidotes",
+          "description": "The boss starts with exactly 10 Antidotes; other starting items are unchanged.",
+          "modifiers": [
+            {
+              "type": "initialItemCount",
+              "target": "boss",
+              "itemId": "antidote",
+              "count": 10
+            }
+          ]
+        },
+        {
+          "id": "medium-boss-faster-sunflower",
+          "version": 1,
+          "title": "Faster Sunflower planting",
+          "description": "The boss can plant Sunflowers again after 2 of its own turns instead of 3.",
+          "modifiers": [
+            {
+              "type": "plantRechargeOverride",
+              "target": "boss",
+              "plantId": "sunbud",
+              "turns": 2
+            }
+          ]
+        },
+        {
+          "id": "medium-no-rocket-or-mine",
+          "version": 1,
+          "title": "No Rocket or Spore Mine",
+          "description": "Human players cannot use Seeker Rockets or Spore Mines.",
+          "modifiers": [
+            {
+              "type": "forbidItemUse",
+              "target": "humans",
+              "itemIds": [
+                "rocket",
+                "mine"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "medium-boss-second-checkpoint",
+          "version": 1,
+          "title": "Checkpoint head start",
+          "description": "The boss starts at the second checkpoint, with checkpoints up to it visited in the current lap.",
+          "modifiers": [
+            {
+              "type": "startingCheckpoint",
+              "target": "boss",
+              "checkpointIndex": 2,
+              "markVisited": "throughSpawn",
+              "setRespawnCheckpoint": true,
+              "triggerLanding": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campaign-hard",
+      "version": 1,
+      "order": 4,
+      "name": "Hard",
+      "mapId": "medium",
+      "boss": {
+        "profileId": "builtin-hard",
+        "profileVersion": 1,
+        "aiLevel": "hard"
+      },
+      "prerequisites": [
+        "campaign-baby",
+        "campaign-easy",
+        "campaign-medium"
+      ],
+      "unlockBotId": null,
+      "settings": {
+        "gameMode": "race",
+        "maxHp": 300,
+        "startGold": 50,
+        "passiveIncome": 5,
+        "deathHpBonus": 25,
+        "startRerolls": 1,
+        "startItems": {
+          "antidote": 1,
+          "heal": 1
+        },
+        "randomOrder": false,
+        "shovelCost": 25,
+        "shovelUpgradeBase": 10,
+        "shopUnlockCost": 500,
+        "spammableUnder": 125,
+        "tileMix": "balanced",
+        "tileWeights": {
+          "blank": 20,
+          "gift": 25,
+          "debuff": 25,
+          "mixed": 15,
+          "shop": 10,
+          "meta": 5
+        },
+        "targetLaps": 2
+      },
+      "sideOverrides": {
+        "humans": {},
+        "boss": {}
+      },
+      "challenges": [
+        {
+          "id": "hard-boss-extra-starting-sun",
+          "version": 1,
+          "title": "Extra starting sun",
+          "description": "The boss starts with 25 extra sun.",
+          "modifiers": [
+            {
+              "type": "startingGold",
+              "target": "boss",
+              "operation": "add",
+              "value": 25
+            }
+          ]
+        },
+        {
+          "id": "hard-boss-faster-twin-sunflower",
+          "version": 1,
+          "title": "Faster Twin Sunflower planting",
+          "description": "The boss can plant Twin Sunflowers again after 4 of its own turns instead of 5.",
+          "modifiers": [
+            {
+              "type": "plantRechargeOverride",
+              "target": "boss",
+              "plantId": "twinsun",
+              "turns": 4
+            }
+          ]
+        },
+        {
+          "id": "hard-humans-half-starting-hp",
+          "version": 1,
+          "title": "Half starting maximum HP",
+          "description": "Human players start with half the boss’s initial maximum HP, rounded down, with a minimum of 1 HP.",
+          "modifiers": [
+            {
+              "type": "initialMaxHpRatio",
+              "target": "humans",
+              "reference": "boss",
+              "value": 0.5,
+              "rounding": "floor",
+              "minimum": 1,
+              "setCurrentHpToMax": true
+            }
+          ]
+        },
+        {
+          "id": "hard-no-tall-nut",
+          "version": 1,
+          "title": "No Tall-nut",
+          "description": "Human players cannot plant Tall-nuts.",
+          "modifiers": [
+            {
+              "type": "forbidPlants",
+              "target": "humans",
+              "plantIds": [
+                "tallnut"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campaign-eris",
+      "version": 1,
+      "order": 5,
+      "name": "Eris",
+      "mapId": "eris-map",
+      "boss": {
+        "profileId": "eris",
+        "profileVersion": 1,
+        "aiLevel": "hard"
+      },
+      "prerequisites": [
+        "campaign-baby",
+        "campaign-easy",
+        "campaign-medium",
+        "campaign-hard"
+      ],
+      "unlockBotId": "eris",
+      "settings": {
+        "gameMode": "race",
+        "maxHp": 300,
+        "startGold": 50,
+        "passiveIncome": 5,
+        "deathHpBonus": 25,
+        "startRerolls": 1,
+        "startItems": {
+          "antidote": 1,
+          "heal": 1
+        },
+        "randomOrder": false,
+        "shovelCost": 25,
+        "shovelUpgradeBase": 10,
+        "shopUnlockCost": 500,
+        "spammableUnder": 125,
+        "tileMix": "balanced",
+        "tileWeights": {
+          "blank": 20,
+          "gift": 25,
+          "debuff": 25,
+          "mixed": 15,
+          "shop": 10,
+          "meta": 5
+        },
+        "targetLaps": 2
+      },
+      "sideOverrides": {
+        "humans": {},
+        "boss": {}
+      },
+      "challenges": [
+        {
+          "id": "eris-boss-first-checkpoint",
+          "version": 1,
+          "title": "Checkpoint head start",
+          "description": "Eris starts at the first checkpoint; it is visited and becomes her respawn point.",
+          "modifiers": [
+            {
+              "type": "startingCheckpoint",
+              "target": "boss",
+              "checkpointIndex": 1,
+              "markVisited": "throughSpawn",
+              "setRespawnCheckpoint": true,
+              "triggerLanding": false
+            }
+          ]
+        },
+        {
+          "id": "eris-no-puff-or-chomper",
+          "version": 1,
+          "title": "No Puff-shroom or Chomper",
+          "description": "Human players cannot plant Puff-shroom or Chomper.",
+          "modifiers": [
+            {
+              "type": "forbidPlants",
+              "target": "humans",
+              "plantIds": [
+                "puff",
+                "chomper"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "eris-boss-starting-supplies",
+          "version": 1,
+          "title": "Stocked supplies",
+          "description": "Eris starts with exactly 20 Antidotes and one Spore Mine; other starting items remain.",
+          "modifiers": [
+            {
+              "type": "initialItemCount",
+              "target": "boss",
+              "itemId": "antidote",
+              "count": 20
+            },
+            {
+              "type": "initialItemCount",
+              "target": "boss",
+              "itemId": "mine",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "id": "eris-boss-faster-chomper",
+          "version": 1,
+          "title": "Chomper specialist",
+          "description": "Eris pays 300 sun for Chomper and can plant again after 3 own turns; digestion remains 12 turns.",
+          "modifiers": [
+            {
+              "type": "plantRechargeOverride",
+              "target": "boss",
+              "plantId": "chomper",
+              "turns": 3
+            },
+            {
+              "type": "plantCostOverride",
+              "target": "boss",
+              "plantId": "chomper",
+              "cost": 300
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

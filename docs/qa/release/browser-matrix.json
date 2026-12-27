@@ -1,0 +1,140 @@
+{
+  "passed": true,
+  "browser": "159.0.8154.6",
+  "checks": [
+    {
+      "surface": "Preferences",
+      "width": 1440,
+      "name": "2v2 summary default, per-mode persistence and unchanged game state"
+    },
+    {
+      "surface": "Local",
+      "width": 1440,
+      "name": "Four-seat 2v2 with AI on both teams",
+      "seed": 621212
+    },
+    {
+      "surface": "Preferences",
+      "width": 1440,
+      "name": "survival summary default, per-mode persistence and unchanged game state"
+    },
+    {
+      "surface": "Local",
+      "width": 1440,
+      "name": "Survival eliminates a human through real Banana controls",
+      "fixture": "u04-snipe-survival"
+    },
+    {
+      "surface": "Map Maker",
+      "width": 1440,
+      "name": "Draw fork, reject invalid draft/JSON, save, import and test play",
+      "mapId": "453ea484-f211-4296-adce-99018d4cd6d8"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Select saved branched map in lobby and start with two humans plus Medium/Hard"
+    },
+    {
+      "surface": "Spectator",
+      "width": 1440,
+      "name": "Moving, fork, reconnect and real Meta event remain read-only"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Disconnected-seat waiting and Medium takeover labels; same pending fork restored"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Actual SIGTERM/restart restores all three browser clients at the same fork"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Server turn change invalidates an open confirmation without sending stale intent"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Repeated confirmation clicks send one intent"
+    },
+    {
+      "surface": "Online",
+      "width": 1440,
+      "name": "Actual finish, spectator gameover and new-room cycle"
+    },
+    {
+      "surface": "Preferences",
+      "width": 390,
+      "name": "2v2 summary default, per-mode persistence and unchanged game state"
+    },
+    {
+      "surface": "Local",
+      "width": 390,
+      "name": "Four-seat 2v2 with AI on both teams",
+      "seed": 621212
+    },
+    {
+      "surface": "Preferences",
+      "width": 390,
+      "name": "survival summary default, per-mode persistence and unchanged game state"
+    },
+    {
+      "surface": "Local",
+      "width": 390,
+      "name": "Survival eliminates a human through real Banana controls",
+      "fixture": "u04-snipe-survival"
+    },
+    {
+      "surface": "Map Maker",
+      "width": 390,
+      "name": "Draw fork, reject invalid draft/JSON, save, import and test play",
+      "mapId": "4ff1ebfe-2666-4dea-a214-161504543a38"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Select saved branched map in lobby and start with two humans plus Medium/Hard"
+    },
+    {
+      "surface": "Spectator",
+      "width": 390,
+      "name": "Moving, fork, reconnect and real Meta event remain read-only"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Disconnected-seat waiting and Medium takeover labels; same pending fork restored"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Actual SIGTERM/restart restores all three browser clients at the same fork"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Server turn change invalidates an open confirmation without sending stale intent"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Repeated confirmation clicks send one intent"
+    },
+    {
+      "surface": "Online",
+      "width": 390,
+      "name": "Actual finish, spectator gameover and new-room cycle"
+    }
+  ],
+  "source": {
+    "public/app.js": "38244fa0744a0940ae1df1e568ff9b518bb639c7d92b58c50ea7d88e6b729c41",
+    "public/styles.css": "51dd1961c18171a0b4c31c0abdae96ef9cbdf121ef7f401152e560d2d1a68652",
+    "server/rooms.js": "6c9cf4b599abfb2c877102d2f3387de5f9e8cb553e6291ccd7fe67fb674f98f2",
+    "server/index.js": "168397e8da5e59383c4111163b94af938520c936bdc5b6de08a4a62323a40b09"
+  },
+  "errors": [],
+  "scope": "1440x900 and 390x844 desktop Chromium; narrow viewport has touch enabled. Actual UI controls; prepared states explicitly named. AI pacing changed to 5ms in test only. No Android/iOS or novice playtest."
+}

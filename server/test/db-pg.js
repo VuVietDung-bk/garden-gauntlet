@@ -110,6 +110,7 @@ async function verifyLegacy(client, store, version) {
 
   const db = store();
   await db.init();
+  assert.deepEqual((await client.query('SELECT version FROM gg_private.schema_migrations ORDER BY version')).rows,[{version:2},{version:3}]);
   const user = await db.findUserByEmail('OWNER@EXAMPLE.TEST');
   assert.equal(user.id, owner);
   assert.equal(user.avatar, avatar);

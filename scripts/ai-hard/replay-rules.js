@@ -8,15 +8,17 @@ const { hashState } = require('../ai-baseline/runtime');
 
 const ROOT = path.resolve(__dirname, '../..');
 const DIRECTORY = path.join(ROOT, 'docs/ai/hard/rules');
-const RULE_FILES = ['shared/data.js', 'shared/maps.js', 'shared/engine.js', 'server/gameloop.js', 'shared/ai.js'];
+const LEGACY_RULE_FILES = ['shared/data.js', 'shared/maps.js', 'shared/engine.js', 'server/gameloop.js', 'shared/ai.js'];
+const RULE_FILES = [...LEGACY_RULE_FILES, 'shared/bot-profiles.js', 'shared/ai-eris.js'];
 const HARD_FILE = 'shared/ai-hard.js';
 const FILES = [...RULE_FILES, HARD_FILE];
 const sourceHash = file => hashState(fs.readFileSync(path.join(ROOT, file), 'utf8'));
-const identity = (rules, hard) => hashState({ rules: Object.fromEntries(RULE_FILES.map(f => [f, rules[f]])), hard });
+const identity = (rules, hard) => hashState({ rules: Object.fromEntries(RULE_FILES.filter(f => Object.hasOwn(rules,f)).map(f => [f, rules[f]])), hard });
 
 function validateHeader(header) {
   assert.equal(header.schema, 1, 'Unsupported study replay');
-  assert.deepEqual(Object.keys(header.rules).sort(), [...RULE_FILES].sort(), 'Unknown replay rule files');
+  const keys=Object.keys(header.rules).sort();
+  assert.ok([LEGACY_RULE_FILES,RULE_FILES].some(files=>JSON.stringify([...files].sort())===JSON.stringify(keys)), 'Unknown replay rule files');
   for (const digest of [...Object.values(header.rules), header.hard]) {
     assert.match(digest, /^[a-f0-9]{64}$/, 'Invalid replay source digest');
   }
@@ -51,7 +53,7 @@ function archiveRules(root = ROOT, directory = DIRECTORY) {
 
 function loadReplayRules(header, { preferArchive = false, directory = DIRECTORY } = {}) {
   validateHeader(header);
-  if (!preferArchive && RULE_FILES.every(file => header.rules[file] === sourceHash(file))) {
+  if (!preferArchive && Object.keys(header.rules).every(file => header.rules[file] === sourceHash(file))) {
     return { E: require('../../shared/engine'), AI: require('../../shared/ai'),
       G: require('../../server/gameloop'), D: require('../../shared/data'),
       mode: 'current', rules: header.rules, hard: sourceHash(HARD_FILE) };
@@ -64,13 +66,14 @@ function loadReplayRules(header, { preferArchive = false, directory = DIRECTORY 
   assert.equal(bundle.schema, 1);
   assert.deepEqual(bundle.rules, header.rules, 'Archived rules differ from replay');
   assert.equal(bundle.hard, header.hard, 'Archived policy differs from replay');
-  assert.deepEqual(Object.keys(bundle.files).sort(), [...FILES].sort(), 'Unknown bundled source files');
-  for (const name of FILES) assert.equal(hashState(bundle.files[name]),
+  const bundledFiles=[...Object.keys(header.rules),HARD_FILE];
+  assert.deepEqual(Object.keys(bundle.files).sort(), [...bundledFiles].sort(), 'Unknown bundled source files');
+  for (const name of bundledFiles) assert.equal(hashState(bundle.files[name]),
     name === HARD_FILE ? header.hard : header.rules[name], 'Archived source digest differs: ' + name);
 
   const loaded = new Map();
   function load(name) {
-    assert.ok(FILES.includes(name), 'Unexpected dependency in archived rules: ' + name);
+    assert.ok(bundledFiles.includes(name), 'Unexpected dependency in archived rules: ' + name);
     if (loaded.has(name)) return loaded.get(name).exports;
     const module = new Module(path.join(DIRECTORY, id, name));
     loaded.set(name, module);

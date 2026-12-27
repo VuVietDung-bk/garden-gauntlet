@@ -10,6 +10,8 @@
  function assignBotAvatars(seats){
   var used=new Set();
   seats.filter(function(s){return s.kind==='ai';}).slice().sort(function(a,b){return a.slot-b.slot;}).forEach(function(s){
+   if(s.profileId==='eris'){if(!(typeof s.avatar==='string'&&s.avatar.startsWith('data:')))s.avatar='profile:eris';return;}
+   if(s.avatar==='profile:eris')s.avatar=botAvatar(s.slot);
    var id=botId(s.avatar);
    if(!id||used.has(id))id=botId(botAvatar(s.slot));
    if(used.has(id))id=bots.find(function(candidate){return !used.has(candidate);});

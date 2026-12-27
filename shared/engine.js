@@ -5,6 +5,7 @@
 (function (root) {
   'use strict';
   var D = (typeof require !== 'undefined') ? require('./data.js') : root.GGData;
+  var Profiles = (typeof require !== 'undefined') ? require('./bot-profiles.js') : root.GGBotProfiles;
   var fortressDefinitions = new Map(D.FORTRESSES.map(function (def) { return [def.id, def]; }));
   var itemDefinitions = new Map(D.SUPPORT_ITEMS.map(function (def) { return [def.id, def]; }));
   var CURRENT_PLAYER_ONLY = { keepOtherPlayers: true, keepFortressRecords: true };
@@ -73,6 +74,10 @@
       fortresses: options?.keepFortressRecords ? s.fortresses.slice() :
         s.fortresses.map(function (fort) { return { ...fort }; }),
       mines: s.mines.map(function (mine) { return Object.assign({}, mine); }),
+      ...(s.campaign ? {campaign: Object.assign({}, s.campaign, {
+        upkeepTurns: Object.assign({}, s.campaign.upkeepTurns),
+        ownedUpkeepTicks: Object.assign({}, s.campaign.ownedUpkeepTicks)
+      })} : {}),
       pending: s.pending && Object.assign({}, s.pending),
       simulatedKnockouts: Object.assign({}, s.simulatedKnockouts), log: []
     });
@@ -156,7 +161,9 @@
   function cur(s) { return s.players[s.current]; }
   function player(s, id) { return s.players[id]; }
   // Two players are teammates only in 2v2 (never in race/survival). Used to gate friendly fire.
-  function sameTeam(s, a, b) { return s.gameMode === '2v2' && a.team != null && a.team === b.team; }
+  function sameTeam(s, a, b) { return !!(a && b && (s.campaign ? a.campaignSide != null && a.campaignSide === b.campaignSide : s.gameMode === '2v2' && a.team != null && a.team === b.team)); }
+  function areAllies(s, a, b) { if(typeof a==='number')a=s.players[a];if(typeof b==='number')b=s.players[b];return !!(a&&b&&(a.id===b.id||sameTeam(s,a,b))); }
+  function targetable(p) { return !!p && p.alive !== false && !p.petrified; }
   // Two fortress owners are on the SAME SIDE: the same player always, or teammates in 2v2. This
   // is what buffs (Torchwood) and shields (Wall-nut) key off, so a teammate's plant helps yours.
   function sameSide(s, a, b) { return a === b || sameTeam(s, s.players[a], s.players[b]); }
@@ -185,6 +192,7 @@
 
   // ---------- effects ----------
   function addEffect(s, p, effect, turns, power) {
+    if(p.petrified)return;
     var def = D.EFFECTS[effect] || {};
     for (var i = 0; i < p.effects.length; i++) {
       if (p.effects[i].effect === effect) {
@@ -275,6 +283,7 @@
   function aegisWards(p) { return (p.aegisStacks || 0) >= 1; }   // blocks non-damage harm
   function aegisFull(p) { return (p.aegisStacks || 0) >= 2; }    // a stacked pair also blocks damage
   function applyHit(s, victim, damage, fx, sourceText, fort) {
+    if(victim.petrified)return;
     if (aegisFull(victim)) { log(s, victim.name + ' is fully warded and ignores ' + sourceText + '.', 'shield'); return; }
     var shield = hasEffect(victim, 'shield');
     if (shield) { removeEffect(victim, 'shield'); log(s, victim.name + '\'s shield blocks ' + sourceText + '.', 'shield'); return; }
@@ -315,6 +324,7 @@
   }
 
   function applyFx(s, p, fx, sourceText, fort) {
+    if(p.petrified && fx.kind!=='disable')return;
     // A ward blocks harmful fx — but a single charm lets DIRECT DAMAGE through; only a full
     // (stacked) ward stops damage too.
     if (aegisWards(p) && isHarmfulFx(fx) && (aegisFull(p) || fx.kind !== 'damage')) {
@@ -462,6 +472,7 @@
   // they do not have to end their move there. landOnly plants are the exception:
   // they fire only when the enemy STOPS on a covered cell (isLanding).
   function fireAt(s, victim, isLanding) {
+    if(victim.petrified)return;
     var vt = tilesIndex(s.map)[victim.tile], toRemove = [];
     for (var i = 0; i < s.fortresses.length; i++) {
       var f = s.fortresses[i];
@@ -497,6 +508,7 @@
   function thymeWarp(s, actor) {
     log(s, actor.name + ' plants a Thyme Warp — the whole garden rewinds!', 'reset');
     s.players.forEach(function (pl) {
+      if(pl.petrified)return;
       pl.tile = pl.lastCheckpoint || s.map.start;
       pl.hp = pl.maxHp;
       log(s, pl.name + ' is pulled back to their last checkpoint, fully restored.', 'reset');
@@ -504,6 +516,7 @@
   }
 
   function resetIfDead(s, p) {
+    if(p.petrified)return false;
     if (p.hp > 0) return false;
     if (combatObserver && p.alive) combatEvent(s, 'wipe', p);
     if (s.simulatedKnockouts && p.alive) {
@@ -597,6 +610,7 @@
     log(s, '💥 A Spore Mine detonates!', 'boom');
     var mineOwner = mine.owner != null ? s.players[mine.owner] : null;
     s.players.forEach(function (pl) {
+      if(pl.petrified)return;
       if (mineOwner && sameTeam(s, mineOwner, pl)) return;   // 2v2: your own mine spares your team
       var t = idx[pl.tile];
       if (t && Math.max(Math.abs(t.x - mine.x), Math.abs(t.y - mine.y)) <= r) {
@@ -734,8 +748,8 @@
   // =====================================================================
   // overrides: partial CONFIG the host/setup screen chose for THIS game. It is merged
   // over D.CONFIG (the defaults) and stored on the state, so every game/room is self-contained.
-  function createGame(mapId, playerConfigs, targetLaps, overrides) {
-    var map = clone(D.MAPS[mapId]);
+  function createGame(mapId, playerConfigs, targetLaps, overrides, mapSnapshot) {
+    var map = mapSnapshot ? JSON.parse(JSON.stringify(mapSnapshot)) : clone(D.MAPS[mapId]);
     var cfg = Object.assign({}, D.CONFIG, overrides || {});
     var s = {
       mapId: mapId, map: map, distToStart: bfsFromStart(map), rev: reverseAdj(map),
@@ -753,9 +767,12 @@
     seedRng(s, cfg.seed);
     assignTileTypes(s, map, cfg);
     playerConfigs.forEach(function (pc, i) {
+      var profile=pc.kind==='ai'?Profiles.resolve(pc):null;
+      if(profile&&!Profiles.supports(profile,s.gameMode))throw Object.assign(Error(profile.name+' is unavailable in '+s.gameMode),{code:'profile_mode'});
       s.players.push({
+        ...(profile?{profileId:profile.id,profileVersion:profile.version}:{}),
         id: i, name: pc.name, color: pc.color, accent: pc.accent, avatar: pc.avatar,
-        kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: D.normalizeAiLevel(pc.aiLevel, 'easy'),
+        kind: pc.kind === 'ai' ? 'ai' : 'human', aiLevel: profile ? profile.baseLevel : D.normalizeAiLevel(pc.aiLevel, 'easy'),
         // 2v2 pairs turn positions 1+4 vs 2+3, i.e. ids {0,3} = Team A, {1,2} = Team B, so
         // neither team takes both early turns. team is null outside 2v2. alive drives survival.
         team: (s.gameMode === '2v2') ? ((i === 0 || i === 3) ? 0 : 1) : null, alive: true,
@@ -776,13 +793,37 @@
     return s;
   }
 
+  function passiveIncome(s, p) {
+    if (typeof p === 'number') p = s.players[p];
+    return p && p.passiveIncome !== undefined ? p.passiveIncome : (s.config.passiveIncome || 0);
+  }
+  function adjustedIncome(p, income) { return Math.floor(income*(p.campaignRules?.incomeMultiplier??1)); }
+  function incomeOf(s,p,next) {
+    if(typeof p==='number')p=s.players[p];
+    var income=passiveIncome(s,p);
+    s.fortresses.forEach(function(f){if(f.owner===p.id && (f.disabledTurns||0)<=(next?1:0))income+=fortDef(f.type).income||0;});
+    return adjustedIncome(p,income);
+  }
+  function shopUnlockBlock(s) { var p=cur(s);return skipsTurn(s)||p.campaignRules?.bans.shopUnlock?'challenge':p.shopOwned?'owned':p.gold<s.config.shopUnlockCost?'sun':null; }
+  function setParticipation(s0,id,petrified) {
+    if(!s0.campaign || !s0.players[id] || s0.players[id].kind!=='human')return s0;
+    var old=s0.players[id];if(!!old.petrified===!!petrified)return s0;
+    var s=clone(s0),p=s.players[id];p.petrified=!!petrified;
+    if(!petrified && s.current===id)p.resumeAfterTurn=s.turn;
+    if(petrified && s.current===id){s.pending=null;s.dice=null;s.chosenRoll=false;s.phase='action';}
+    log(s,p.name+(petrified?' is petrified; their plants remain active.':' returns; control resumes on their next turn.'),'info');
+    return s;
+  }
+  function skipsTurn(s) { var p=cur(s);return !!(p.petrified || p.resumeAfterTurn===s.turn); }
   function runUpkeep(s0) {
+    if(s0.campaign && s0.campaign.upkeepTurns[s0.current]===s0.turn)return s0;
     var s = clone(s0), p = cur(s);
+    if(s.campaign){s.campaign.upkeepTurns[p.id]=s.turn;s.campaign.ownedUpkeepTicks[p.id]=(s.campaign.ownedUpkeepTicks[p.id]||0)+1;}
     p.usedItemThisTurn = false; p.aegisStacks = 0;   // fresh turn: slot open, any lingering ward cleared
     // Baseline income every round, independent of any fortress — a safety net so a player
     // stripped of their economy can still rebuild. Configurable (0 disables).
-    var passive = s.config.passiveIncome || 0;
-    if (passive > 0) p.gold += passive;
+    var passive = passiveIncome(s, p);
+    var income = Math.max(0, passive);
     Object.keys(p.recharge).forEach(function (k) {
       p.recharge[k] -= 1;
       if (p.recharge[k] <= 0) delete p.recharge[k];
@@ -793,10 +834,11 @@
       if (f.cooldownLeft > 0) f.cooldownLeft -= 1;
       if (f.disabledTurns > 0) f.disabledTurns -= 1;
       var def = fortDef(f.type);
-      if (def.income && f.disabledTurns <= 0) p.gold += def.income;
+      if (def.income && f.disabledTurns <= 0) income += def.income;
       // lifespan plants (Puff-shroom) wither after a set number of the owner's rounds
       if (def.lifespan) { f.lifeLeft -= 1; if (f.lifeLeft <= 0) withered.push(f.id); }
     });
+    p.gold += adjustedIncome(p, income);
     if (withered.length) {
       s.fortresses = s.fortresses.filter(function (f) {
         if (withered.indexOf(f.id) === -1) return true;
@@ -804,13 +846,13 @@
       });
     }
     var pois = hasEffect(p, 'poison');
-    if (pois && !aegisFull(p)) {
+    if (pois && !p.petrified && !aegisFull(p)) {
       p.hp -= pois.power;
       if (combatObserver) combatEvent(s, 'damage', p, pois.power, 'poison');
       log(s, p.name + ' suffers ' + pois.power + ' poison.', 'debuff'); resetIfDead(s, p);
     }
     var rgn = hasEffect(p, 'regen');
-    if (rgn && p.hp > 0 && p.hp < p.maxHp) { var h = Math.min(rgn.power, p.maxHp - p.hp); p.hp += h; log(s, p.name + ' regrows ' + h + ' HP.', 'gift'); }
+    if (rgn && !p.petrified && p.hp > 0 && p.hp < p.maxHp) { var h = Math.min(rgn.power, p.maxHp - p.hp); p.hp += h; log(s, p.name + ' regrows ' + h + ' HP.', 'gift'); }
     tickShopStock(s, p); // the player's own shop shelves refill on their own rounds
     tickMines(s, p.id); // owner's mines count down one round at their upkeep
     s.phase = 'roll';
@@ -818,6 +860,7 @@
   }
 
   function rollDice(s0, forced) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0, CURRENT_PLAYER_ONLY);
     s.dice = forced || (1 + randInt(s, 6));
     s.chosenRoll = false;   // an actual throw, not a Calculated Gamble
@@ -826,6 +869,7 @@
     return s;
   }
   function useReroll(s0) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s);
     if (p.rerolls <= 0 || s.phase !== 'rolled') return s0;
     if (s.chosenRoll) return s0;   // a Calculated Gamble was deliberately named, not rolled
@@ -834,7 +878,8 @@
     return s;
   }
   function commitMove(s0) {
-    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s), steps = s.dice;
+    if(skipsTurn(s0))return s0;
+    var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s), steps = Math.max(0,s.dice+(p.campaignRules?.diceStepsOffset||0));
     var extra = hasEffect(p, 'extramove'); if (extra) steps += extra.power;
     var hst = hasEffect(p, 'haste'); if (hst) steps += hst.power; // lasts several turns, stacks with extramove
     if (aegisWards(p)) { /* warded: immune to movement effects (slow/root) this move */ }
@@ -843,7 +888,7 @@
       // slow DIVIDES speed by `power` (default 2), rounded up, min 1 — not a hard cap.
       var slow = hasEffect(p, 'slow');
       if (slow) {
-        var slowed = Math.max(1, Math.ceil(steps / (slow.power || 2)));
+        var slowed = steps > 0 ? Math.max(1, Math.ceil(steps / (slow.power || 2))) : 0;
         if (slowed < steps) { steps = slowed; log(s, p.name + ' is slowed to ' + steps + '.', 'debuff'); }
       }
     }
@@ -858,6 +903,7 @@
   //   'fork'   — needs a direction; call again passing the chosen tile id
   //   'action' / 'gameover' — the move is finished
   function advanceMove(s0, chosenTileId) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0), p = cur(s);
     if (!s.pending || s.pending.stepsLeft <= 0) return finishMove(s);
     var cand = forwardCandidates(s, p), nextId;
@@ -985,7 +1031,7 @@
   // owned (sniper scaling), then any discount.
   function fortressCost(s, playerId, typeId) {
     var def = fortDef(typeId);
-    var cost = def.cost;
+    var cost = player(s,playerId).campaignRules?.plantCostOverrides?.[typeId] ?? def.cost;
     if (def.costPerOwned) {
       var owned = s.fortresses.filter(function (f) { return f.owner === playerId && f.type === typeId; }).length;
       cost += def.costPerOwned * owned;
@@ -1003,6 +1049,8 @@
 
   function plantBuildBlock(s, typeId) {
     var p = cur(s), def = fortDef(typeId);
+    if(skipsTurn(s) || p.campaignRules?.bans.plants.includes(typeId))return 'challenge';
+    if(!Profiles.allowedPlant(p,typeId))return 'profile';
     if (!def) return 'unknown';
     if (s.gameMode === 'survival' && (def.resetAll || def.instakill)) return 'survival';
     if (hasEffect(p, 'buildlock')) return 'frost';
@@ -1020,7 +1068,8 @@
     var cost = fortressCost(s, p.id, typeId);
     p.gold -= cost;
     if (hasEffect(p, 'discount')) removeEffect(p, 'discount');
-    if (def.recharge) p.recharge[typeId] = def.recharge;
+    var recharge=p.campaignRules?.plantRechargeOverrides[typeId] ?? def.recharge;
+    if (recharge) p.recharge[typeId] = recharge;
     // resetAll (Thyme Warp) fires on the spot and never becomes a fortress — planting it
     // IS using it, so the plot stays free and nothing is added to the board.
     if (def.resetAll) {
@@ -1040,6 +1089,7 @@
   function shovelRefundPct(s, p) { return (p.shovelLevel || 0) * SHOVEL_REFUND_PER_LEVEL; }
 
   function buyShovel(s0) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0), p = cur(s);
     if (p.shovelOwned || p.gold < s.config.shovelCost) return s0;
     p.gold -= s.config.shovelCost; p.shovelOwned = true; p.shovelLevel = 0;
@@ -1047,6 +1097,7 @@
     return s;
   }
   function upgradeShovel(s0) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0), p = cur(s);
     if (!p.shovelOwned || p.shovelLevel >= SHOVEL_MAX_LEVEL) return s0;
     var cost = shovelUpgradeCost(s, p.shovelLevel);
@@ -1056,6 +1107,7 @@
     return s;
   }
   function shovelFortress(s0, fortressId) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0), p = cur(s);
     if (!p.shovelOwned) return s0;
     var f = s.fortresses.filter(function (x) { return x.id === fortressId; })[0];
@@ -1096,6 +1148,7 @@
   }
 
   function buyShop(s0) {
+    if(shopUnlockBlock(s0))return s0;
     var s = clone(s0, CURRENT_PLAYER_ONLY), p = cur(s);
     if (p.shopOwned || p.gold < s.config.shopUnlockCost) return s0;
     p.gold -= s.config.shopUnlockCost; p.shopOwned = true;
@@ -1106,6 +1159,7 @@
     return s;
   }
   function itemBuyBlock(s, itemId) {
+    if(skipsTurn(s))return 'challenge';
     var p = cur(s), def = itemDef(itemId);
     if (!p.shopOwned) return 'shop_locked';
     if (!def || def.cost === undefined) return 'unknown';
@@ -1125,6 +1179,7 @@
   }
 
   function fireSniper(s0, fortressId, targetPlayerId) {
+    if(skipsTurn(s0))return s0;
     var s = clone(s0), p = cur(s);
     if (hasEffect(p, 'nosniper')) return s0;
     var f = s.fortresses.filter(function (x) { return x.id === fortressId; })[0];
@@ -1132,7 +1187,7 @@
     var def = fortDef(f.type);
     if (!def.global || f.cooldownLeft > 0 || f.disabledTurns > 0) return s0;
     var target = player(s, targetPlayerId);
-    if (!target || target.id === p.id || sameTeam(s, p, target)) return s0; // no friendly fire in 2v2
+    if (!targetable(target) || target.id === p.id || sameTeam(s, p, target)) return s0;
     if (s.gameMode === 'survival' && !target.alive) return s0;              // can't snipe the eliminated
     applyHit(s, target, effDamage(s, f), def.fx, def.name + ' (' + p.name + ')', f);
     resetIfDead(s, target); f.cooldownLeft = def.cooldown;
@@ -1154,6 +1209,7 @@
   function itemUseBlock(s, itemId) {
     if (s.phase === 'move' || s.phase === 'fork' || s.phase === 'gameover') return 'phase';
     var p = cur(s), def = itemDef(itemId);
+    if(skipsTurn(s) || p.campaignRules?.bans.itemUse.includes(itemId))return 'challenge';
     if (!def) return 'unknown';
     if (!p.items[itemId] || p.items[itemId] <= 0) return 'not_owned';
     if (itemId === 'swap' && !mapHasCheckpoints(s)) return 'checkpoints';
@@ -1240,7 +1296,7 @@
       case 'swap': {
         var other = target && player(s, target.playerId);
         // No swapping with yourself, a teammate (2v2), or an eliminated player (survival).
-        if (!other || other.id === p.id || sameTeam(s, p, other) || (s.gameMode === 'survival' && !other.alive)) { ok = false; break; }
+        if (!targetable(other) || other.id === p.id || sameTeam(s, p, other)) { ok = false; break; }
         // Anti-camp: can't Warp onto someone who has passed the last checkpoint (final stretch).
         if (pastLastCheckpoint(s, other)) { ok = false; break; }
         var start = s.map.start;
@@ -1339,6 +1395,9 @@
   var ENGINE = {
     observeLog: observeLog, observeCombat: observeCombat,
     createGame: createGame, runUpkeep: runUpkeep, rollDice: rollDice, useReroll: useReroll,
+    passiveIncome: passiveIncome,
+    incomeOf: incomeOf, adjustedIncome: adjustedIncome, shopUnlockBlock: shopUnlockBlock,
+    areAllies: areAllies, areTeammates: sameTeam, targetable: targetable, setParticipation: setParticipation, skipsTurn: skipsTurn,
     commitMove: commitMove, advanceMove: advanceMove, buildFortress: buildFortress,
     fireSniper: fireSniper, useItem: useItem, endTurn: endTurn,
     buyShovel: buyShovel, upgradeShovel: upgradeShovel, shovelFortress: shovelFortress,

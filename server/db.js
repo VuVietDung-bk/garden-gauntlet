@@ -44,6 +44,7 @@ function Db(file) {
   this.mode = this.mem ? 'mem' : 'file';
   this.blobFile = blobPath(this.file);
   this.roomsFile = roomsPath(this.file);
+  this.campaignFile = String(this.file).replace(/\.json$/i, '') + '.campaign.json';
 
   this._load();
   if (!this.data.secret) {
@@ -53,7 +54,7 @@ function Db(file) {
   this._flush();
 }
 
-Db.prototype.init = function () { return Promise.resolve(); };
+Db.prototype.init = function () { return this.recoverCampaignResults(); };
 
 Db.prototype._load = function () {
   if (this.mode !== 'file') return;
@@ -236,7 +237,15 @@ Db.prototype.deleteMap = function (id, ownerId) {
 
 // ---- live-room snapshot (C1) — its own segment, so frequent game-state snapshots never rewrite
 // users/matches/blobs. The RoomManager throttles how often it calls this. ----
-Db.prototype.saveRooms = function (arr) { this.roomsDoc = Array.isArray(arr) ? arr : []; this._flush('rooms'); return Promise.resolve(); };
+Db.prototype.saveRooms = function (arr, options) {
+  var saved = JSON.parse(JSON.stringify(Array.isArray(arr) ? arr : []));
+  if (options && options.durable && !this.mem) {
+    try { require('./campaign-file').write(this.roomsFile, saved); this.roomsDoc = saved; return Promise.resolve(); }
+    catch (error) { return Promise.reject(error); }
+  }
+  this.roomsDoc = saved; this._flush('rooms'); return Promise.resolve();
+};
 Db.prototype.loadRooms = function () { return this.roomsDoc || []; };
 
+require('./campaign-file').install(Db);
 module.exports = { Db: Db, uuid: uuid };

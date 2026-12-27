@@ -17,7 +17,7 @@ const ratelimit = require('./ratelimit');
 const M = require('../shared/maps.js');
 const { validateMap } = require('./maps-loader');
 
-var OWNED = /^\/(auth\/|me$|matches$|presets|maps)/;
+var OWNED = /^\/(auth\/|me$|matches$|presets|maps|campaign\/(progress$|attempts\/))/;
 
 // Wire shape for a map record — drops the internal ownerId, keeps a display name.
 function mapWire(m) {
@@ -123,6 +123,16 @@ function createRest(db) {
         var mu = await currentUser(req);
         if (!mu) return sendJson(res, 401, { error: 'unauthorized' });
         return sendJson(res, 200, { matches: await db.listMatchesForUser(mu.id, 50) });
+      }
+
+      if (url === '/campaign/progress' || url.indexOf('/campaign/attempts/') === 0) {
+        var campaignUser = await currentUser(req);
+        if (!campaignUser) return sendJson(res, 401, { error: 'unauthorized' });
+        res.setHeader('Cache-Control', 'no-store');
+        if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' });
+        if (url === '/campaign/progress') return sendJson(res, 200, await db.getCampaignOverview(campaignUser.id));
+        var attempt = await db.getCampaignAttemptForUser(url.slice('/campaign/attempts/'.length), campaignUser.id);
+        return sendJson(res, attempt ? 200 : 404, attempt ? { attempt: attempt } : { error: 'not_found' });
       }
 
       if (url === '/presets') {

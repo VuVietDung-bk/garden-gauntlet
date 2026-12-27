@@ -1,7 +1,6 @@
 /*
- * Build step for Netlify. The rules code lives in /shared (single source of truth);
- * this first copies it into public/game, then verifies the fully-static publish
- * directory and its entry files exist.
+ * Build for the Node service: generate art/shared browser modules, then validate
+ * assets, maps and Campaign content before the backend can be deployed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -15,8 +14,8 @@ const synced = syncShared();
 console.log('Synced ' + synced + ' shared file(s) -> public/game/');
 const required = [
   'index.html', 'app.js', 'styles.css', 'board-marks.png',
-  'game/appearance.js', 'art/manifest.json', 'game/data.js', 'game/maps.js', 'game/engine.js', 'game/ai-hard.js', 'game/ai.js',
-  'game/replay.js', 'game/rules.js', 'maps/index.json'
+  'game/bot-profiles.js','game/ai-eris.js','art/eris.webp','maps/eris-map.json','game/appearance.js', 'art/manifest.json', 'game/data.js', 'game/maps.js', 'game/engine.js', 'game/ai-hard.js', 'game/ai.js',
+  'game/replay.js', 'game/rules.js', 'game/campaign.js', 'game/campaign.json', 'game/campaign-progress.js', 'game/campaign-rules.js', 'maps/index.json'
 ];
 
 if (!fs.existsSync(publicDir)) {
@@ -40,4 +39,6 @@ index.maps.forEach((id) => {
   JSON.parse(fs.readFileSync(p, 'utf8'));
 });
 
-console.log('Garden Gauntlet build OK (' + index.maps.length + ' maps) — publishing public/');
+require('../server/campaign-loader').loadCampaign().then(({ catalog }) => {
+  console.log('Garden Gauntlet build OK (' + index.maps.length + ' maps, ' + catalog.listStages().length + ' campaign stages) — publishing public/');
+}).catch(error => { console.error('Invalid campaign catalogue:', error.message); process.exitCode = 1; });

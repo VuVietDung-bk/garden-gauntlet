@@ -67,6 +67,13 @@
   GGNet.prototype.lobbySet = function (opts) { this.send(Object.assign({ t: 'lobby_set', aiLevelVersion: root.GGData.AI_LEVEL_VERSION, clientAiLevelVersion: root.GGData.AI_LEVEL_VERSION }, opts)); };
   GGNet.prototype.lobbyConfig = function (opts) { this.send(Object.assign({ t: 'lobby_config' }, opts)); };
   GGNet.prototype.start = function () { this.send({ t: 'start' }); };
+  GGNet.prototype.createCampaign = function (opts) { this.send(Object.assign({ t: 'create_campaign' }, opts)); };
+  GGNet.prototype.restartCampaign = function () { this.send({ t: 'campaign_restart' }); };
+  GGNet.prototype.retryCampaignResult = function () { this.send({ t: 'campaign_retry_result' }); };
+  GGNet.prototype.campaignReady = function (ready, revision) { this.send({ t:'campaign_ready', ready:ready, revision:revision }); };
+  GGNet.prototype.campaignConfig = function (stageId, challengeIds) { this.send({t:'campaign_config',stageId:stageId,challengeIds:challengeIds}); };
+  GGNet.prototype.campaignStart = function (revision) { this.send({t:'campaign_start',revision:revision}); };
+  GGNet.prototype.campaignReorder = function (fromSlot,toSlot) { this.send({t:'campaign_reorder',fromSlot:fromSlot,toSlot:toSlot}); };
   GGNet.prototype.intent = function (a) {
     if (this.status !== 'open' || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
     this.ws.send(JSON.stringify(Object.assign({ t: 'intent' }, a)));

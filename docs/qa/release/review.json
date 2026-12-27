@@ -1,0 +1,172 @@
+{
+  "passed": true,
+  "reviewedAt": "2026-12-27T14:00:18.704Z",
+  "rulesId": "f612bdf7068f2a03d59eae4d422220f71414cf3eb23dce68fc87f2d2d1d0e877",
+  "requirements": {
+    "CP10.1": [
+      "campaign-http",
+      "campaign-rooms",
+      "browser-catalogue",
+      "campaign-coop"
+    ],
+    "CP10.2": [
+      "campaign-http",
+      "campaign-rooms",
+      "campaign-file",
+      "campaign-pg"
+    ],
+    "CP10.3": [
+      "campaign-export",
+      "campaign-lifecycle",
+      "eris-five-blue-full-match.json.gz"
+    ],
+    "CP10.4": [
+      "campaign-export",
+      "campaign-replay",
+      "replay",
+      "campaign-lifecycle"
+    ],
+    "CP10.5": [
+      "eris-rooms",
+      "eris-pg",
+      "campaign-file",
+      "campaign-pg"
+    ],
+    "CP10.6": [
+      "campaign-replay",
+      "campaign-coop-online",
+      "campaign-restore"
+    ],
+    "CP11.1": [
+      "campaign-progress",
+      "browser-catalogue"
+    ],
+    "CP11.2": [
+      "campaign-file",
+      "campaign-pg",
+      "campaign-postgres-room",
+      "eris-pg",
+      "campaign-http"
+    ],
+    "CP11.3": [
+      "db-pg",
+      "campaign-pg",
+      "campaign-file"
+    ],
+    "CP11.4": [
+      "campaign-lifecycle",
+      "browser-catalogue",
+      "browser-eris"
+    ],
+    "CP11.5": [
+      "campaign-coop",
+      "campaign-coop-online",
+      "browser-coop",
+      "campaign-lifecycle"
+    ],
+    "CP11.6": [
+      "campaign-challenges",
+      "campaign-coop",
+      "eris-strategy"
+    ],
+    "CP11.7": [
+      "campaign-challenges",
+      "eris",
+      "campaign-export",
+      "browser-eris"
+    ],
+    "CP11.8": [
+      "ordinary-browser/matrix.json",
+      "ordinary-controls/checks.json",
+      "avatar-contracts.json",
+      "node-browser-parity.json",
+      "bot-profiles",
+      "modes",
+      "replay"
+    ],
+    "CP11.9": [
+      "docs/qa/campaign/manifest.json",
+      "docs/qa/campaign/summary.json",
+      "docs/qa/campaign/README.md"
+    ],
+    "CP11.10": [
+      "docs/qa/campaign/audit.json",
+      "campaign-cap.log",
+      "campaign-restore",
+      "eris-gaps"
+    ],
+    "CP11.11": [
+      "browser-catalogue",
+      "browser-solo",
+      "browser-coop",
+      "browser-eris",
+      "campaign-lifecycle"
+    ]
+  },
+  "checks": 55,
+  "lifecycleGames": 29,
+  "gameplayFixturesInFiveBlueReplay": 0,
+  "measuredGames": 1200,
+  "outliers": 18,
+  "browserMatrix": 24,
+  "nodeBrowserParity": 68,
+  "avatarChecks": 9,
+  "controlsChecks": 7,
+  "source": {
+    "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/appearance.js": "35813c495c67eafc365947ecf66a2472974729c31f199c3bfdf82609c273e053",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+    "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+    "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/replay.js": "ca9e62ba1cbbd7d35e907be1940cf6823b69f21b261572dd835e62558cf865b3",
+    "server/ai-observer.js": "9ce8a92e2a931601fc36af60f3c7cd1cbf264a40324e498c68e816f9ab8609d4",
+    "server/auth.js": "9c161ddd1993146f638ce1434686ed50f37495534295293ad0baf2ca124c8532",
+    "server/campaign-export.js": "3f6d9a6ccb9ffa5e60539e8dc76b12e1747d2089949e6f1fdf66ed37b42b3d5e",
+    "server/campaign-file.js": "938f8c0273c6a5c4bb698038f9873527141f01e0e5c5eb517ab6acf016f01e45",
+    "server/campaign-loader.js": "4d796e45be830a91f793b34507dc41e829de1e561ff10c9f8db301df869d18ac",
+    "server/campaign-lobby.js": "234206a6eff05ccb73a8fb312dc83efc61cc19e9d94717930696ca5a38f78bda",
+    "server/campaign-postgres.js": "8ca326a08ffad88931bec5905a87809b53e772d3b11705f3fb5208a5f7781cf5",
+    "server/campaign-records.js": "0d0f0b22a997c25c01ae70424f162dbd24dd2deab6059f9ac18375ccb002f5bf",
+    "server/campaign-rooms.js": "3056687516c15832666f81f75aa268fa9ff59069170f2d8bceb818dd0d1d184c",
+    "server/db-postgres.js": "84d38aeed71693ab11e69c248daed32ab75a1e43dd085f3f2d65b35a2aa887a4",
+    "server/db.js": "7572b9f4519a20797dee1e14d8456631986c858000456e4d8e8b8760557c104b",
+    "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+    "server/index.js": "168397e8da5e59383c4111163b94af938520c936bdc5b6de08a4a62323a40b09",
+    "server/maps-loader.js": "c52a9912f08dfaf93efb50259446459f1fe3f82c71a6bdd371a462b354f4dd04",
+    "server/migrations.js": "6ec5473ff2ad0ae4d62d8f0657d63a594039ff654cff1092f2fc1b2734b9d406",
+    "server/pg-utils.js": "be75dc45a06bf4c550ba4421575c3a246fa7a5f7f066daa8bfa587c717b4ac23",
+    "server/profile-rooms.js": "23359baa14842d08b97a7d4b69d33ff22d1c1a696f0c2b780a674cbeed796d45",
+    "server/protocol.js": "7095d0684e400098280ee95173317b3235e3424a24f5aa4c91282ad46a1d2c2e",
+    "server/ratelimit.js": "5bf939e75c4a17b69f98c3f4b4b41aed7c876cc96477939511d24ef65a1d0cc5",
+    "server/rest.js": "130f7aec2904ce1920551fb71f5f1680c15c9a6d071b9a0d18df92b9501cbe2d",
+    "server/rooms.js": "6c9cf4b599abfb2c877102d2f3387de5f9e8cb553e6291ccd7fe67fb674f98f2",
+    "server/static.js": "a8a0b87236ef4f44c167add3c304609bf38259fdba6a76a6f75cd0b16d2c00ff",
+    "public/game/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+    "public/game/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "public/game/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "public/game/appearance.js": "35813c495c67eafc365947ecf66a2472974729c31f199c3bfdf82609c273e053",
+    "public/game/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "public/game/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+    "public/game/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+    "public/game/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+    "public/game/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "public/game/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "public/game/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "public/game/replay.js": "ca9e62ba1cbbd7d35e907be1940cf6823b69f21b261572dd835e62558cf865b3",
+    "public/game/rules.js": "1680a2fe44272057420903ddd3fc7176b240f6be259c1464bca8ea5bd09317fd",
+    "public/app.js": "38244fa0744a0940ae1df1e568ff9b518bb639c7d92b58c50ea7d88e6b729c41",
+    "public/index.html": "213b48e0b3e9d52e31ef3f6c1a1d840faf51b66754662fd8fe738f4024383b7d",
+    "public/styles.css": "51dd1961c18171a0b4c31c0abdae96ef9cbdf121ef7f401152e560d2d1a68652",
+    "public/net.js": "2543ce5cb4b3e783ab9a72b19a9655ca431eb1373b7b658d041e49de7b59aa43",
+    "shared/campaign.json": "d79c61e61d7eb8f9a18d3d5b9e9e32c0ac63681239d68883778a0e83471f8146",
+    "public/maps/eris-map.json": "c0639030fa654dfc09bac51c6402b66d2f2ae78c8a296d4817eb0e9dc5a84d5e",
+    "public/art/eris.webp": "02e826477760bc87c8867c10e426f8dcd307185798fa8c77fdc5f590170b63ae"
+  },
+  "limits": "Medium-controlled human samples; five independent seeds per challenge/party cell, no predefined win-rate target or human playtest. All outcomes retained. Lifecycle retries are functional coverage, not a strength estimate. The 1200-game historical summary/audit retains its own frozen source identity; raw rows are reproducible and were retired in CP12. These checks do not relabel that strength sample to changed application bytes. No deployment or Android/iOS."
+}

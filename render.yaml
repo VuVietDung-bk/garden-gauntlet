@@ -17,5 +17,9 @@ services:
         sync: false
       - key: GG_HARD_ENABLED
         value: "true"
+      - key: GG_CAMPAIGN_ENABLED
+        value: "true"
+      - key: GG_ERIS_ENABLED
+        value: "true"
       - key: GG_AI_SLOW_MS
         value: "1500"

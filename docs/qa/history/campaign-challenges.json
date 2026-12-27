@@ -1,0 +1,4080 @@
+{
+  "schemaVersion": 1,
+  "rulesId": "6bc3e34fb02a087e0f152636bc860229ac0ad3dc8ca451d4a721ec7f330a44a7",
+  "identity": {
+    "catalogHash": "4c0dbd5af726f9394b0086a560697babba100af71f468501050ac36216be196d",
+    "rulesHash": "6bc3e34fb02a087e0f152636bc860229ac0ad3dc8ca451d4a721ec7f330a44a7",
+    "mapHashes": {
+      "tiny": "dcd050072f76b835ae23f0d6593c6a2a185cf866a75c644d64a75c7615b79acb",
+      "mini": "c101703bea666b497b61e092db76777ab981172fbfa4a537d99d65a63a8913f0",
+      "small": "cf1dd6119a539748a00f788b47bd4eda925bb27dd282b11a6e135835d0a86b74",
+      "medium": "d49059dc39aa4b7bd5879739305ac0da2e91cd0b4325ab96c7b128a54bba4652"
+    },
+    "policyHashes": {
+      "campaign-baby": "b4b5610ef3ffe05cffdc60a8630506a210be068be8eb91417acb58f8ec4b024f",
+      "campaign-easy": "2c48bc0956b3b9bf7dc232c08644e2b8966609a14304ab3a195968481c1946b5",
+      "campaign-medium": "78aedc0824ae04ed9fb83a9cdd8dd5ac31dfcf9f5fc5381dda1cc40c28a1b996",
+      "campaign-hard": "657b51981338b52cf99538691681c83c2a768a70aa7f89eedce73f9bd6b462fd"
+    }
+  },
+  "scope": "All 64 challenge subsets × solo/2-human/3-human; real engine and existing bot policies, Medium controllers for humans. Random seeds frozen before outcomes; no fixture wins.",
+  "durationReference": {
+    "map": "medium",
+    "seats": 4,
+    "laps": 2,
+    "turns": 253,
+    "minRatio": 0.5,
+    "maxRatio": 2,
+    "evidence": "docs/ai/hard/nguyenlong-plans.json"
+  },
+  "durationNote": "0.5–2× reference scaled by seats, shortest complete lap and authored laps. Informational on these Campaign maps/challenges; no results are discarded and no strength claim is made for cramped maps.",
+  "elapsedMs": 468549,
+  "groups": [
+    {
+      "stageId": "campaign-baby",
+      "humans": 1,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 16,
+      "bossWins": 0,
+      "minTurns": 93,
+      "medianTurns": 115,
+      "p95Turns": 183,
+      "maxTurns": 183,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-baby",
+      "humans": 2,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 16,
+      "bossWins": 0,
+      "minTurns": 135,
+      "medianTurns": 181,
+      "p95Turns": 259,
+      "maxTurns": 259,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-baby",
+      "humans": 3,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 16,
+      "bossWins": 0,
+      "minTurns": 173,
+      "medianTurns": 208,
+      "p95Turns": 281,
+      "maxTurns": 281,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-easy",
+      "humans": 1,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 12,
+      "bossWins": 4,
+      "minTurns": 80,
+      "medianTurns": 101,
+      "p95Turns": 119,
+      "maxTurns": 119,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-easy",
+      "humans": 2,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 15,
+      "bossWins": 1,
+      "minTurns": 134,
+      "medianTurns": 153,
+      "p95Turns": 183,
+      "maxTurns": 183,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-easy",
+      "humans": 3,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 16,
+      "bossWins": 0,
+      "minTurns": 169,
+      "medianTurns": 199,
+      "p95Turns": 223,
+      "maxTurns": 223,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-medium",
+      "humans": 1,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 1,
+      "bossWins": 15,
+      "minTurns": 88,
+      "medianTurns": 106,
+      "p95Turns": 131,
+      "maxTurns": 131,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-medium",
+      "humans": 2,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 9,
+      "bossWins": 7,
+      "minTurns": 119,
+      "medianTurns": 168,
+      "p95Turns": 192,
+      "maxTurns": 192,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-medium",
+      "humans": 3,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 12,
+      "bossWins": 4,
+      "minTurns": 190,
+      "medianTurns": 230,
+      "p95Turns": 269,
+      "maxTurns": 269,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-hard",
+      "humans": 1,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 3,
+      "bossWins": 13,
+      "minTurns": 102,
+      "medianTurns": 134,
+      "p95Turns": 177,
+      "maxTurns": 177,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-hard",
+      "humans": 2,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 5,
+      "bossWins": 11,
+      "minTurns": 125,
+      "medianTurns": 183,
+      "p95Turns": 219,
+      "maxTurns": 219,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    },
+    {
+      "stageId": "campaign-hard",
+      "humans": 3,
+      "n": 16,
+      "finished": 16,
+      "humanWins": 15,
+      "bossWins": 1,
+      "minTurns": 197,
+      "medianTurns": 241,
+      "p95Turns": 313,
+      "maxTurns": 313,
+      "durationClasses": {
+        "short": 0,
+        "accepted": 16,
+        "long": 0
+      }
+    }
+  ],
+  "results": [
+    {
+      "stageId": "campaign-baby",
+      "mask": 0,
+      "humans": 1,
+      "seed": 2073278923,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 109,
+      "ownRounds": 54.5,
+      "transitions": 815,
+      "ms": 454,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 0,
+      "humans": 2,
+      "seed": 1336509973,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 156,
+      "ownRounds": 52,
+      "transitions": 1170,
+      "ms": 1116,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 0,
+      "humans": 3,
+      "seed": 193430904,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 175,
+      "ownRounds": 43.75,
+      "transitions": 1315,
+      "ms": 813,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 1,
+      "humans": 1,
+      "seed": 1965638500,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 103,
+      "ownRounds": 51.5,
+      "transitions": 785,
+      "ms": 316,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 1,
+      "humans": 2,
+      "seed": 903924391,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 157,
+      "ownRounds": 52.333333333333336,
+      "transitions": 1181,
+      "ms": 671,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 1,
+      "humans": 3,
+      "seed": 515841221,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 208,
+      "ownRounds": 52,
+      "transitions": 1546,
+      "ms": 1490,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 2,
+      "humans": 1,
+      "seed": 417368380,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 169,
+      "ownRounds": 84.5,
+      "transitions": 1265,
+      "ms": 882,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 2,
+      "humans": 2,
+      "seed": 1239789402,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 208,
+      "ownRounds": 69.33333333333333,
+      "transitions": 1429,
+      "ms": 1620,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 2,
+      "humans": 3,
+      "seed": 2085443153,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 267,
+      "ownRounds": 66.75,
+      "transitions": 1756,
+      "ms": 2344,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 3,
+      "humans": 1,
+      "seed": 2140561322,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 129,
+      "ownRounds": 64.5,
+      "transitions": 898,
+      "ms": 608,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 3,
+      "humans": 2,
+      "seed": 2117699018,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 211,
+      "ownRounds": 70.33333333333333,
+      "transitions": 1430,
+      "ms": 1662,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 3,
+      "humans": 3,
+      "seed": 125509213,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 281,
+      "ownRounds": 70.25,
+      "transitions": 1980,
+      "ms": 2405,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 4,
+      "humans": 1,
+      "seed": 2107117745,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 93,
+      "ownRounds": 46.5,
+      "transitions": 675,
+      "ms": 216,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 4,
+      "humans": 2,
+      "seed": 49889,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 135,
+      "ownRounds": 45,
+      "transitions": 1005,
+      "ms": 556,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 4,
+      "humans": 3,
+      "seed": 1053624439,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 196,
+      "ownRounds": 49,
+      "transitions": 1465,
+      "ms": 1083,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 5,
+      "humans": 1,
+      "seed": 714051710,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 99,
+      "ownRounds": 49.5,
+      "transitions": 749,
+      "ms": 277,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 5,
+      "humans": 2,
+      "seed": 1710885858,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 147,
+      "ownRounds": 49,
+      "transitions": 1124,
+      "ms": 649,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 5,
+      "humans": 3,
+      "seed": 1629502222,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 199,
+      "ownRounds": 49.75,
+      "transitions": 1534,
+      "ms": 2116,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 6,
+      "humans": 1,
+      "seed": 1625138934,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 155,
+      "ownRounds": 77.5,
+      "transitions": 1100,
+      "ms": 638,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 6,
+      "humans": 2,
+      "seed": 304877587,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 207,
+      "ownRounds": 69,
+      "transitions": 1419,
+      "ms": 1625,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 6,
+      "humans": 3,
+      "seed": 223770763,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 243,
+      "ownRounds": 60.75,
+      "transitions": 1585,
+      "ms": 1693,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 7,
+      "humans": 1,
+      "seed": 1812897960,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 129,
+      "ownRounds": 64.5,
+      "transitions": 900,
+      "ms": 475,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 7,
+      "humans": 2,
+      "seed": 1573664268,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 213,
+      "ownRounds": 71,
+      "transitions": 1495,
+      "ms": 1278,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 7,
+      "humans": 3,
+      "seed": 1079671191,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 263,
+      "ownRounds": 65.75,
+      "transitions": 1813,
+      "ms": 2016,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 8,
+      "humans": 1,
+      "seed": 321042332,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 115,
+      "ownRounds": 57.5,
+      "transitions": 810,
+      "ms": 542,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 8,
+      "humans": 2,
+      "seed": 1333197660,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 160,
+      "ownRounds": 53.333333333333336,
+      "transitions": 1138,
+      "ms": 966,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 8,
+      "humans": 3,
+      "seed": 2122875944,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 196,
+      "ownRounds": 49,
+      "transitions": 1432,
+      "ms": 898,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 9,
+      "humans": 1,
+      "seed": 192846518,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 113,
+      "ownRounds": 56.5,
+      "transitions": 837,
+      "ms": 600,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 9,
+      "humans": 2,
+      "seed": 824914901,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 144,
+      "ownRounds": 48,
+      "transitions": 1087,
+      "ms": 916,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 9,
+      "humans": 3,
+      "seed": 442037984,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 173,
+      "ownRounds": 43.25,
+      "transitions": 1313,
+      "ms": 974,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 10,
+      "humans": 1,
+      "seed": 997964957,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 167,
+      "ownRounds": 83.5,
+      "transitions": 1135,
+      "ms": 798,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 10,
+      "humans": 2,
+      "seed": 311599647,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 232,
+      "ownRounds": 77.33333333333333,
+      "transitions": 1483,
+      "ms": 1053,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 10,
+      "humans": 3,
+      "seed": 1026359376,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 265,
+      "ownRounds": 66.25,
+      "transitions": 1744,
+      "ms": 1846,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 11,
+      "humans": 1,
+      "seed": 756367340,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 183,
+      "ownRounds": 91.5,
+      "transitions": 1230,
+      "ms": 926,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 11,
+      "humans": 2,
+      "seed": 637929354,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 259,
+      "ownRounds": 86.33333333333333,
+      "transitions": 1605,
+      "ms": 1316,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 11,
+      "humans": 3,
+      "seed": 143865503,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 280,
+      "ownRounds": 70,
+      "transitions": 1779,
+      "ms": 1519,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 12,
+      "humans": 1,
+      "seed": 1811124270,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 103,
+      "ownRounds": 51.5,
+      "transitions": 764,
+      "ms": 315,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 12,
+      "humans": 2,
+      "seed": 867341620,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 148,
+      "ownRounds": 49.333333333333336,
+      "transitions": 1120,
+      "ms": 408,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 12,
+      "humans": 3,
+      "seed": 950957778,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 193,
+      "ownRounds": 48.25,
+      "transitions": 1453,
+      "ms": 1523,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 13,
+      "humans": 1,
+      "seed": 820430965,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 101,
+      "ownRounds": 50.5,
+      "transitions": 745,
+      "ms": 291,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 13,
+      "humans": 2,
+      "seed": 1909482791,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 181,
+      "ownRounds": 60.333333333333336,
+      "transitions": 1311,
+      "ms": 523,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 13,
+      "humans": 3,
+      "seed": 63913736,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 191,
+      "ownRounds": 47.75,
+      "transitions": 1431,
+      "ms": 1275,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 14,
+      "humans": 1,
+      "seed": 616349083,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 165,
+      "ownRounds": 82.5,
+      "transitions": 1144,
+      "ms": 1152,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 14,
+      "humans": 2,
+      "seed": 141792479,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 190,
+      "ownRounds": 63.333333333333336,
+      "transitions": 1271,
+      "ms": 933,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 14,
+      "humans": 3,
+      "seed": 647386152,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 280,
+      "ownRounds": 70,
+      "transitions": 1815,
+      "ms": 1601,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 15,
+      "humans": 1,
+      "seed": 2092135033,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 153,
+      "ownRounds": 76.5,
+      "transitions": 1065,
+      "ms": 592,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 120.175,
+        "min": 60.0875,
+        "max": 240.35
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 15,
+      "humans": 2,
+      "seed": 899963408,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 199,
+      "ownRounds": 66.33333333333333,
+      "transitions": 1344,
+      "ms": 1236,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 180.26250000000002,
+        "min": 90.13125000000001,
+        "max": 360.52500000000003
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-baby",
+      "mask": 15,
+      "humans": 3,
+      "seed": 115584226,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 244,
+      "ownRounds": 61,
+      "transitions": 1669,
+      "ms": 1473,
+      "lapSteps": 38,
+      "durationWindow": {
+        "center": 240.35,
+        "min": 120.175,
+        "max": 480.7
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 0,
+      "humans": 1,
+      "seed": 388230715,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 117,
+      "ownRounds": 58.5,
+      "transitions": 931,
+      "ms": 692,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 0,
+      "humans": 2,
+      "seed": 1263926979,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 147,
+      "ownRounds": 49,
+      "transitions": 1137,
+      "ms": 929,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 0,
+      "humans": 3,
+      "seed": 71519099,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 223,
+      "ownRounds": 55.75,
+      "transitions": 1713,
+      "ms": 1751,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 1,
+      "humans": 1,
+      "seed": 1917466579,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 115,
+      "ownRounds": 57.5,
+      "transitions": 933,
+      "ms": 730,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 1,
+      "humans": 2,
+      "seed": 724782142,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 154,
+      "ownRounds": 51.333333333333336,
+      "transitions": 1201,
+      "ms": 1254,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 1,
+      "humans": 3,
+      "seed": 1207898735,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 211,
+      "ownRounds": 52.75,
+      "transitions": 1704,
+      "ms": 2197,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 2,
+      "humans": 1,
+      "seed": 567167820,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 119,
+      "ownRounds": 59.5,
+      "transitions": 981,
+      "ms": 748,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 2,
+      "humans": 2,
+      "seed": 2075234009,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 141,
+      "ownRounds": 47,
+      "transitions": 1140,
+      "ms": 1224,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 2,
+      "humans": 3,
+      "seed": 1396687453,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 199,
+      "ownRounds": 49.75,
+      "transitions": 1579,
+      "ms": 1150,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 3,
+      "humans": 1,
+      "seed": 1171883725,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 99,
+      "ownRounds": 49.5,
+      "transitions": 829,
+      "ms": 542,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 3,
+      "humans": 2,
+      "seed": 1642931138,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 156,
+      "ownRounds": 52,
+      "transitions": 1310,
+      "ms": 977,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 3,
+      "humans": 3,
+      "seed": 1285195480,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 193,
+      "ownRounds": 48.25,
+      "transitions": 1554,
+      "ms": 1284,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 4,
+      "humans": 1,
+      "seed": 1690041605,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 115,
+      "ownRounds": 57.5,
+      "transitions": 896,
+      "ms": 593,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 4,
+      "humans": 2,
+      "seed": 294062003,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 183,
+      "ownRounds": 61,
+      "transitions": 1354,
+      "ms": 1146,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 4,
+      "humans": 3,
+      "seed": 843192257,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 200,
+      "ownRounds": 50,
+      "transitions": 1544,
+      "ms": 1236,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 5,
+      "humans": 1,
+      "seed": 1476917744,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 118,
+      "ownRounds": 59,
+      "transitions": 912,
+      "ms": 451,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 5,
+      "humans": 2,
+      "seed": 1088537587,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 169,
+      "ownRounds": 56.333333333333336,
+      "transitions": 1269,
+      "ms": 872,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 5,
+      "humans": 3,
+      "seed": 939695309,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 212,
+      "ownRounds": 53,
+      "transitions": 1592,
+      "ms": 757,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 6,
+      "humans": 1,
+      "seed": 107671457,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 89,
+      "ownRounds": 44.5,
+      "transitions": 716,
+      "ms": 305,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 6,
+      "humans": 2,
+      "seed": 928294940,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 134,
+      "ownRounds": 44.666666666666664,
+      "transitions": 1027,
+      "ms": 583,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 6,
+      "humans": 3,
+      "seed": 342136691,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 220,
+      "ownRounds": 55,
+      "transitions": 1638,
+      "ms": 1062,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 7,
+      "humans": 1,
+      "seed": 578992281,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 92,
+      "ownRounds": 46,
+      "transitions": 728,
+      "ms": 264,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 7,
+      "humans": 2,
+      "seed": 506105802,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 139,
+      "ownRounds": 46.333333333333336,
+      "transitions": 1088,
+      "ms": 937,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 7,
+      "humans": 3,
+      "seed": 944263780,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 200,
+      "ownRounds": 50,
+      "transitions": 1542,
+      "ms": 966,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 8,
+      "humans": 1,
+      "seed": 1565104149,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 101,
+      "ownRounds": 50.5,
+      "transitions": 848,
+      "ms": 446,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 8,
+      "humans": 2,
+      "seed": 1594054269,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 160,
+      "ownRounds": 53.333333333333336,
+      "transitions": 1217,
+      "ms": 1028,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 8,
+      "humans": 3,
+      "seed": 803013049,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 185,
+      "ownRounds": 46.25,
+      "transitions": 1494,
+      "ms": 1572,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 9,
+      "humans": 1,
+      "seed": 1807278416,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 103,
+      "ownRounds": 51.5,
+      "transitions": 865,
+      "ms": 440,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 9,
+      "humans": 2,
+      "seed": 1086682321,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 171,
+      "ownRounds": 57,
+      "transitions": 1419,
+      "ms": 1305,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 9,
+      "humans": 3,
+      "seed": 1160265539,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 207,
+      "ownRounds": 51.75,
+      "transitions": 1657,
+      "ms": 1669,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 10,
+      "humans": 1,
+      "seed": 634356029,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 113,
+      "ownRounds": 56.5,
+      "transitions": 974,
+      "ms": 679,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 10,
+      "humans": 2,
+      "seed": 1734212330,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 150,
+      "ownRounds": 50,
+      "transitions": 1259,
+      "ms": 1117,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 10,
+      "humans": 3,
+      "seed": 1496529236,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 173,
+      "ownRounds": 43.25,
+      "transitions": 1388,
+      "ms": 956,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 11,
+      "humans": 1,
+      "seed": 512468797,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 93,
+      "ownRounds": 46.5,
+      "transitions": 799,
+      "ms": 545,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 11,
+      "humans": 2,
+      "seed": 144820974,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 150,
+      "ownRounds": 50,
+      "transitions": 1245,
+      "ms": 982,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 11,
+      "humans": 3,
+      "seed": 2020515169,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 203,
+      "ownRounds": 50.75,
+      "transitions": 1647,
+      "ms": 1256,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 12,
+      "humans": 1,
+      "seed": 1978532340,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 93,
+      "ownRounds": 46.5,
+      "transitions": 766,
+      "ms": 333,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 12,
+      "humans": 2,
+      "seed": 1452719239,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 156,
+      "ownRounds": 52,
+      "transitions": 1191,
+      "ms": 643,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 12,
+      "humans": 3,
+      "seed": 1194817165,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 192,
+      "ownRounds": 48,
+      "transitions": 1391,
+      "ms": 938,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 13,
+      "humans": 1,
+      "seed": 1691514536,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 109,
+      "ownRounds": 54.5,
+      "transitions": 837,
+      "ms": 401,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 13,
+      "humans": 2,
+      "seed": 477133957,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 159,
+      "ownRounds": 53,
+      "transitions": 1195,
+      "ms": 639,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 13,
+      "humans": 3,
+      "seed": 1298658715,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 195,
+      "ownRounds": 48.75,
+      "transitions": 1435,
+      "ms": 1314,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 14,
+      "humans": 1,
+      "seed": 770542861,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 80,
+      "ownRounds": 40,
+      "transitions": 676,
+      "ms": 468,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 14,
+      "humans": 2,
+      "seed": 1118954149,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 150,
+      "ownRounds": 50,
+      "transitions": 1163,
+      "ms": 1250,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 14,
+      "humans": 3,
+      "seed": 1377472945,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 180,
+      "ownRounds": 45,
+      "transitions": 1353,
+      "ms": 707,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 15,
+      "humans": 1,
+      "seed": 1896692190,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 84,
+      "ownRounds": 42,
+      "transitions": 697,
+      "ms": 202,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 15,
+      "humans": 2,
+      "seed": 208029917,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 153,
+      "ownRounds": 51,
+      "transitions": 1194,
+      "ms": 600,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-easy",
+      "mask": 15,
+      "humans": 3,
+      "seed": 949376604,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 169,
+      "ownRounds": 42.25,
+      "transitions": 1310,
+      "ms": 796,
+      "lapSteps": 46,
+      "durationWindow": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 0,
+      "humans": 1,
+      "seed": 224577283,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 108,
+      "ownRounds": 54,
+      "transitions": 907,
+      "ms": 903,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 0,
+      "humans": 2,
+      "seed": 245038522,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 168,
+      "ownRounds": 56,
+      "transitions": 1348,
+      "ms": 1096,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 0,
+      "humans": 3,
+      "seed": 1246647659,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 248,
+      "ownRounds": 62,
+      "transitions": 2096,
+      "ms": 2405,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 1,
+      "humans": 1,
+      "seed": 1096108487,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 122,
+      "ownRounds": 61,
+      "transitions": 1032,
+      "ms": 710,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 1,
+      "humans": 2,
+      "seed": 1925171062,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 192,
+      "ownRounds": 64,
+      "transitions": 1664,
+      "ms": 1693,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 1,
+      "humans": 3,
+      "seed": 753169594,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 233,
+      "ownRounds": 58.25,
+      "transitions": 1944,
+      "ms": 2345,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 2,
+      "humans": 1,
+      "seed": 1487703596,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 118,
+      "ownRounds": 59,
+      "transitions": 1035,
+      "ms": 785,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 2,
+      "humans": 2,
+      "seed": 411711352,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 163,
+      "ownRounds": 54.333333333333336,
+      "transitions": 1373,
+      "ms": 995,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 2,
+      "humans": 3,
+      "seed": 1524489384,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 231,
+      "ownRounds": 57.75,
+      "transitions": 1980,
+      "ms": 1553,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 3,
+      "humans": 1,
+      "seed": 1312346367,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 106,
+      "ownRounds": 53,
+      "transitions": 877,
+      "ms": 358,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 3,
+      "humans": 2,
+      "seed": 106096205,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 184,
+      "ownRounds": 61.333333333333336,
+      "transitions": 1608,
+      "ms": 1452,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 3,
+      "humans": 3,
+      "seed": 1652632857,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 197,
+      "ownRounds": 49.25,
+      "transitions": 1633,
+      "ms": 1072,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 4,
+      "humans": 1,
+      "seed": 993735387,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 131,
+      "ownRounds": 65.5,
+      "transitions": 1135,
+      "ms": 904,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 4,
+      "humans": 2,
+      "seed": 2144631560,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 184,
+      "ownRounds": 61.333333333333336,
+      "transitions": 1487,
+      "ms": 1071,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 4,
+      "humans": 3,
+      "seed": 130900995,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 235,
+      "ownRounds": 58.75,
+      "transitions": 1882,
+      "ms": 1579,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 5,
+      "humans": 1,
+      "seed": 2009250802,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 116,
+      "ownRounds": 58,
+      "transitions": 862,
+      "ms": 430,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 5,
+      "humans": 2,
+      "seed": 1099642837,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 145,
+      "ownRounds": 48.333333333333336,
+      "transitions": 1176,
+      "ms": 562,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 5,
+      "humans": 3,
+      "seed": 445839414,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 222,
+      "ownRounds": 55.5,
+      "transitions": 1653,
+      "ms": 944,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 6,
+      "humans": 1,
+      "seed": 146449735,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 128,
+      "ownRounds": 64,
+      "transitions": 951,
+      "ms": 902,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 6,
+      "humans": 2,
+      "seed": 1710983017,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 176,
+      "ownRounds": 58.666666666666664,
+      "transitions": 1275,
+      "ms": 938,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 6,
+      "humans": 3,
+      "seed": 132554288,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 269,
+      "ownRounds": 67.25,
+      "transitions": 2222,
+      "ms": 2294,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 7,
+      "humans": 1,
+      "seed": 1183222718,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 116,
+      "ownRounds": 58,
+      "transitions": 878,
+      "ms": 561,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 7,
+      "humans": 2,
+      "seed": 1096841533,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 176,
+      "ownRounds": 58.666666666666664,
+      "transitions": 1343,
+      "ms": 774,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 7,
+      "humans": 3,
+      "seed": 448112706,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 231,
+      "ownRounds": 57.75,
+      "transitions": 1810,
+      "ms": 1141,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 8,
+      "humans": 1,
+      "seed": 506842548,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 104,
+      "ownRounds": 52,
+      "transitions": 822,
+      "ms": 487,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 8,
+      "humans": 2,
+      "seed": 1680980308,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 189,
+      "ownRounds": 63,
+      "transitions": 1632,
+      "ms": 1202,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 8,
+      "humans": 3,
+      "seed": 1080383070,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 232,
+      "ownRounds": 58,
+      "transitions": 1875,
+      "ms": 1606,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 9,
+      "humans": 1,
+      "seed": 1865047904,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 106,
+      "ownRounds": 53,
+      "transitions": 887,
+      "ms": 424,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 9,
+      "humans": 2,
+      "seed": 1778546680,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 119,
+      "ownRounds": 39.666666666666664,
+      "transitions": 939,
+      "ms": 607,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 9,
+      "humans": 3,
+      "seed": 437608771,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 215,
+      "ownRounds": 53.75,
+      "transitions": 1847,
+      "ms": 1718,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 10,
+      "humans": 1,
+      "seed": 1066666144,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 96,
+      "ownRounds": 48,
+      "transitions": 789,
+      "ms": 291,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 10,
+      "humans": 2,
+      "seed": 334773970,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 186,
+      "ownRounds": 62,
+      "transitions": 1581,
+      "ms": 978,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 10,
+      "humans": 3,
+      "seed": 1339320675,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 220,
+      "ownRounds": 55,
+      "transitions": 1826,
+      "ms": 1626,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 11,
+      "humans": 1,
+      "seed": 991818129,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 96,
+      "ownRounds": 48,
+      "transitions": 831,
+      "ms": 416,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 11,
+      "humans": 2,
+      "seed": 1418084759,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 122,
+      "ownRounds": 40.666666666666664,
+      "transitions": 941,
+      "ms": 415,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 11,
+      "humans": 3,
+      "seed": 239939141,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 201,
+      "ownRounds": 50.25,
+      "transitions": 1645,
+      "ms": 1612,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 12,
+      "humans": 1,
+      "seed": 1431468699,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 104,
+      "ownRounds": 52,
+      "transitions": 830,
+      "ms": 428,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 12,
+      "humans": 2,
+      "seed": 657325978,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 137,
+      "ownRounds": 45.666666666666664,
+      "transitions": 1092,
+      "ms": 627,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 12,
+      "humans": 3,
+      "seed": 163515156,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 237,
+      "ownRounds": 59.25,
+      "transitions": 1896,
+      "ms": 1182,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 13,
+      "humans": 1,
+      "seed": 1913071141,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 88,
+      "ownRounds": 44,
+      "transitions": 684,
+      "ms": 269,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 13,
+      "humans": 2,
+      "seed": 903132839,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 152,
+      "ownRounds": 50.666666666666664,
+      "transitions": 1153,
+      "ms": 765,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 13,
+      "humans": 3,
+      "seed": 1014640259,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 210,
+      "ownRounds": 52.5,
+      "transitions": 1572,
+      "ms": 1322,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 14,
+      "humans": 1,
+      "seed": 1525137697,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 94,
+      "ownRounds": 47,
+      "transitions": 748,
+      "ms": 375,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 14,
+      "humans": 2,
+      "seed": 885775715,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 172,
+      "ownRounds": 57.333333333333336,
+      "transitions": 1464,
+      "ms": 1010,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 14,
+      "humans": 3,
+      "seed": 201154562,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 230,
+      "ownRounds": 57.5,
+      "transitions": 1714,
+      "ms": 1256,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 15,
+      "humans": 1,
+      "seed": 1473408385,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 98,
+      "ownRounds": 49,
+      "transitions": 806,
+      "ms": 335,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 121.44,
+        "min": 60.72,
+        "max": 242.88
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 15,
+      "humans": 2,
+      "seed": 1116592154,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 143,
+      "ownRounds": 47.666666666666664,
+      "transitions": 1052,
+      "ms": 453,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 182.16,
+        "min": 91.08,
+        "max": 364.32
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-medium",
+      "mask": 15,
+      "humans": 3,
+      "seed": 1634202503,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 190,
+      "ownRounds": 47.5,
+      "transitions": 1497,
+      "ms": 838,
+      "lapSteps": 64,
+      "durationWindow": {
+        "center": 242.88,
+        "min": 121.44,
+        "max": 485.76
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 0,
+      "humans": 1,
+      "seed": 493810209,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 104,
+      "ownRounds": 52,
+      "transitions": 866,
+      "ms": 2457,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 0,
+      "humans": 2,
+      "seed": 1867718334,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 146,
+      "ownRounds": 48.666666666666664,
+      "transitions": 1185,
+      "ms": 1635,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 0,
+      "humans": 3,
+      "seed": 236178818,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 197,
+      "ownRounds": 49.25,
+      "transitions": 1584,
+      "ms": 3510,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 1,
+      "humans": 1,
+      "seed": 169728282,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 102,
+      "ownRounds": 51,
+      "transitions": 822,
+      "ms": 2703,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 1,
+      "humans": 2,
+      "seed": 2043012513,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 219,
+      "ownRounds": 73,
+      "transitions": 1931,
+      "ms": 11367,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 1,
+      "humans": 3,
+      "seed": 1466682356,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 232,
+      "ownRounds": 58,
+      "transitions": 1941,
+      "ms": 4198,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 2,
+      "humans": 1,
+      "seed": 1197281351,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 146,
+      "ownRounds": 73,
+      "transitions": 1294,
+      "ms": 11208,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 2,
+      "humans": 2,
+      "seed": 969761786,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 213,
+      "ownRounds": 71,
+      "transitions": 1792,
+      "ms": 10522,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 2,
+      "humans": 3,
+      "seed": 1939537526,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 269,
+      "ownRounds": 67.25,
+      "transitions": 2314,
+      "ms": 14513,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 3,
+      "humans": 1,
+      "seed": 387930140,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 138,
+      "ownRounds": 69,
+      "transitions": 1240,
+      "ms": 13160,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 3,
+      "humans": 2,
+      "seed": 1323068442,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 184,
+      "ownRounds": 61.333333333333336,
+      "transitions": 1561,
+      "ms": 4247,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 3,
+      "humans": 3,
+      "seed": 474038379,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 284,
+      "ownRounds": 71,
+      "transitions": 2477,
+      "ms": 10030,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 4,
+      "humans": 1,
+      "seed": 1034469968,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 123,
+      "ownRounds": 61.5,
+      "transitions": 1065,
+      "ms": 6759,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 4,
+      "humans": 2,
+      "seed": 34500182,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 164,
+      "ownRounds": 54.666666666666664,
+      "transitions": 1422,
+      "ms": 3297,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 4,
+      "humans": 3,
+      "seed": 594302448,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 241,
+      "ownRounds": 60.25,
+      "transitions": 2069,
+      "ms": 5353,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 5,
+      "humans": 1,
+      "seed": 1887868430,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 158,
+      "ownRounds": 79,
+      "transitions": 1392,
+      "ms": 13196,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 5,
+      "humans": 2,
+      "seed": 1471856214,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 188,
+      "ownRounds": 62.666666666666664,
+      "transitions": 1601,
+      "ms": 5297,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 5,
+      "humans": 3,
+      "seed": 1308127430,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 264,
+      "ownRounds": 66,
+      "transitions": 2269,
+      "ms": 5773,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 6,
+      "humans": 1,
+      "seed": 1890636057,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 120,
+      "ownRounds": 60,
+      "transitions": 979,
+      "ms": 5640,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 6,
+      "humans": 2,
+      "seed": 720351979,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 125,
+      "ownRounds": 41.666666666666664,
+      "transitions": 927,
+      "ms": 1831,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 6,
+      "humans": 3,
+      "seed": 1671256728,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 259,
+      "ownRounds": 64.75,
+      "transitions": 2174,
+      "ms": 8226,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 7,
+      "humans": 1,
+      "seed": 2077694242,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 177,
+      "ownRounds": 88.5,
+      "transitions": 1587,
+      "ms": 20496,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 7,
+      "humans": 2,
+      "seed": 26899415,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 161,
+      "ownRounds": 53.666666666666664,
+      "transitions": 1370,
+      "ms": 2762,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 7,
+      "humans": 3,
+      "seed": 7191685,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 313,
+      "ownRounds": 78.25,
+      "transitions": 2719,
+      "ms": 17641,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 8,
+      "humans": 1,
+      "seed": 1287201711,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 134,
+      "ownRounds": 67,
+      "transitions": 1122,
+      "ms": 5086,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 8,
+      "humans": 2,
+      "seed": 151101834,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 179,
+      "ownRounds": 59.666666666666664,
+      "transitions": 1510,
+      "ms": 3394,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 8,
+      "humans": 3,
+      "seed": 87487833,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 209,
+      "ownRounds": 52.25,
+      "transitions": 1709,
+      "ms": 3294,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 9,
+      "humans": 1,
+      "seed": 765312987,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 114,
+      "ownRounds": 57,
+      "transitions": 962,
+      "ms": 4609,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 9,
+      "humans": 2,
+      "seed": 1924718199,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 188,
+      "ownRounds": 62.666666666666664,
+      "transitions": 1657,
+      "ms": 7882,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 9,
+      "humans": 3,
+      "seed": 2012344375,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 258,
+      "ownRounds": 64.5,
+      "transitions": 2159,
+      "ms": 7180,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 10,
+      "humans": 1,
+      "seed": 1345769632,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 151,
+      "ownRounds": 75.5,
+      "transitions": 1314,
+      "ms": 11462,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 10,
+      "humans": 2,
+      "seed": 1467929204,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 200,
+      "ownRounds": 66.66666666666667,
+      "transitions": 1683,
+      "ms": 6248,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 10,
+      "humans": 3,
+      "seed": 370839153,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 203,
+      "ownRounds": 50.75,
+      "transitions": 1660,
+      "ms": 2969,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 11,
+      "humans": 1,
+      "seed": 1544601441,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 114,
+      "ownRounds": 57,
+      "transitions": 979,
+      "ms": 5102,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 11,
+      "humans": 2,
+      "seed": 981224381,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 169,
+      "ownRounds": 56.333333333333336,
+      "transitions": 1394,
+      "ms": 4238,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 11,
+      "humans": 3,
+      "seed": 2099322857,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 279,
+      "ownRounds": 69.75,
+      "transitions": 2313,
+      "ms": 6686,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 12,
+      "humans": 1,
+      "seed": 2134462717,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 130,
+      "ownRounds": 65,
+      "transitions": 1090,
+      "ms": 3762,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 12,
+      "humans": 2,
+      "seed": 1944481714,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 167,
+      "ownRounds": 55.666666666666664,
+      "transitions": 1379,
+      "ms": 3521,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 12,
+      "humans": 3,
+      "seed": 763165835,
+      "status": "finished",
+      "reason": null,
+      "winner": 0,
+      "turns": 225,
+      "ownRounds": 56.25,
+      "transitions": 1882,
+      "ms": 4167,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 13,
+      "humans": 1,
+      "seed": 793083582,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 136,
+      "ownRounds": 68,
+      "transitions": 1156,
+      "ms": 5081,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 13,
+      "humans": 2,
+      "seed": 292406921,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 200,
+      "ownRounds": 66.66666666666667,
+      "transitions": 1702,
+      "ms": 6745,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 13,
+      "humans": 3,
+      "seed": 266646399,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 215,
+      "ownRounds": 53.75,
+      "transitions": 1741,
+      "ms": 4245,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 14,
+      "humans": 1,
+      "seed": 941043511,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 134,
+      "ownRounds": 67,
+      "transitions": 1162,
+      "ms": 5865,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 14,
+      "humans": 2,
+      "seed": 187833724,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 188,
+      "ownRounds": 62.666666666666664,
+      "transitions": 1631,
+      "ms": 8389,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 14,
+      "humans": 3,
+      "seed": 1020956191,
+      "status": "finished",
+      "reason": null,
+      "winner": 3,
+      "turns": 228,
+      "ownRounds": 57,
+      "transitions": 1923,
+      "ms": 5061,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 15,
+      "humans": 1,
+      "seed": 439333873,
+      "status": "finished",
+      "reason": null,
+      "winner": 1,
+      "turns": 162,
+      "ownRounds": 81,
+      "transitions": 1386,
+      "ms": 11321,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 126.5,
+        "min": 63.25,
+        "max": 253
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 15,
+      "humans": 2,
+      "seed": 91739410,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 183,
+      "ownRounds": 61,
+      "transitions": 1564,
+      "ms": 3646,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "durationClass": "accepted"
+    },
+    {
+      "stageId": "campaign-hard",
+      "mask": 15,
+      "humans": 3,
+      "seed": 1104874979,
+      "status": "finished",
+      "reason": null,
+      "winner": 2,
+      "turns": 275,
+      "ownRounds": 68.75,
+      "transitions": 2334,
+      "ms": 10867,
+      "lapSteps": 100,
+      "durationWindow": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "durationClass": "accepted"
+    }
+  ]
+}

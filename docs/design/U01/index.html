@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garden Gauntlet · U01</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="?phase=fork"><canvas class="mark brand-mark" data-mark="sunbud" aria-hidden="true"></canvas><span>Garden <b>Gauntlet</b></span></a>
+    <nav class="views" aria-label="Preview states">
+      <a href="?phase=fork" data-view="fork">Fork</a>
+      <a href="?phase=placement" data-view="placement">Placement</a>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="subtle players-toggle" data-dialog="players">Players</button>
+      <button type="button" class="subtle" data-dialog="almanac">Almanac</button>
+    </div>
+  </header>
+  <main class="game">
+    <aside class="players" aria-label="Players">
+      <section class="current-player" id="current-player"></section>
+      <div class="rivals" id="rivals"></div>
+      <details class="history" id="history"><summary>Turn history</summary><ol id="history-list"></ol></details>
+    </aside>
+    <section class="board" aria-labelledby="board-title">
+      <div class="board-heading">
+        <div><h1 id="board-title">Twin Groves</h1><p id="map-summary"></p></div>
+        <div class="board-tools" aria-label="Board zoom">
+          <button type="button" class="subtle" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="subtle" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="subtle" id="reset" aria-label="Reset board zoom">↺</button>
+        </div>
+      </div>
+      <div class="board-surface">
+        <canvas id="board-canvas" aria-label="One-way Twin Groves road with tokens, plots and branch markers"></canvas>
+        <div id="board-controls"></div>
+      </div>
+      <ul class="legend" aria-label="Map legend">
+        <li><canvas class="mark" data-mark="gift"></canvas>Gift</li>
+        <li><canvas class="mark" data-mark="debuff"></canvas>Hazard</li>
+        <li><canvas class="mark" data-mark="checkpoint"></canvas>Checkpoint</li>
+        <li><span class="legend-plot"></span>Build plot</li>
+      </ul>
+    </section>
+    <aside class="action" aria-labelledby="action-title">
+      <div class="action-heading">
+        <h2 id="action-title"></h2>
+        <p id="action-note"></p>
+      </div>
+      <div class="action-options" id="action-options"></div>
+      <div class="action-footer">
+        <button type="button" class="primary" id="primary"></button>
+        <p role="status" id="notice"></p>
+      </div>
+    </aside>
+  </main>
+  <dialog id="dialog">
+    <div class="dialog-header"><h2 id="dialog-title"></h2><button type="button" class="subtle" id="dialog-close">Close</button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+  <script src="fixture-data.js"></script>
+  <script src="symbols.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

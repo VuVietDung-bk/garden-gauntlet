@@ -29,7 +29,7 @@ async function main(){
  assert.equal(room.seats[0].avatar,photo);
  await rooms.persistNow();const snapshot=structuredClone(db.loadRooms());
  const reloaded=manager(db);await reloaded.restore(snapshot);const restored=reloaded.rooms[room.code];
- assert.deepEqual(restored.game,room.game);assert.equal(restored.seats[0].avatar,photo);
+ assert.deepEqual(restored.game,JSON.parse(JSON.stringify(room.game)));assert.equal(restored.seats[0].avatar,photo);
  const viewer={connId:7,readyState:1,send:()=>{}};reloaded.spectate(viewer,{code:room.code});
  for(const seat of reloaded.roomView(restored).seats.filter(s=>s.kind==='ai'))assert.equal(seat.avatar,original[seat.name]);
  restored.game.current=restored.seats[0].playerId;assert.equal(reloaded.needsAI(restored),true);assert.equal(restored.seats[0].avatar,photo);assert.equal(restored.game.players[restored.game.current].kind,'human');
@@ -40,6 +40,6 @@ async function main(){
  const strip=x=>{const c=structuredClone(x);c.players.forEach(p=>delete p.avatar);return c;};assert.deepEqual(strip(migrated.game),strip(legacy[0].game));
  const four=[0,1,2,3].map(slot=>({slot,kind:'ai',avatar:'🌱'}));A.assignBotAvatars(four);assert.equal(new Set(four.map(s=>s.avatar)).size,4);
  const report={passed:true,checks:['Three online bots have distinct botanical IDs','Reorder preserves character while palette remains on slot','Difficulty change preserves avatar','Forced turn-order shuffle preserves slot-to-player portrait','Save/restore preserves complete game and human photo','Spectator sees same identities','Medium takeover retains human identity','Legacy emoji bots receive unique portraits without changing gameplay fields','Four same-level local bots can have four unique portraits'],portraits:original};
- fs.writeFileSync('docs/design/U09/identity-contracts.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
+ const file=process.env.GG_AVATAR_CONTRACT_REPORT||'docs/design/U09/identity-contracts.json';fs.mkdirSync(require('node:path').dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

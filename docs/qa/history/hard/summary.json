@@ -1,0 +1,1629 @@
+{
+  "source": {
+    "rules": {
+      "shared/data.js": "548ebd9929fb3db700c53f0238e1ab80a6470411c11d8506de60d5c9ecfd342f",
+      "shared/maps.js": "9a2644ab4c678ac28bbe45bd6cf6c3787909601e1306770b1f40a2b9f99a665f",
+      "shared/engine.js": "2372914188b1801b50f91f6be8fcb16f41aaaafc545395d2dcb2cf239d09c8d4",
+      "server/gameloop.js": "749cb67c65396d6cb47d87fe07ea880fc5250fc4699eb476db6bddfd3f7186af",
+      "shared/ai.js": "95f9490801b71ea21f95969717a7d942f55e16db13663d49c68278c696e5a992"
+    },
+    "hard": "0319d8a6b0e1afefbb6691eacb722aee26efe90f2d4b26233cede094a6f3b19b",
+    "bundle": "c7fe81f7c90522db22a4c6666bfa63625f453e60867056f0eb2a34e65c9acf40"
+  },
+  "complete": true,
+  "registered": 1000,
+  "recorded": 1000,
+  "missing": 0,
+  "bootstrap": {
+    "samples": 10000,
+    "unit": "map/seed group, all four seat rotations or two team assignments kept together; stratified by map",
+    "seed": 21315781
+  },
+  "modes": {
+    "race": {
+      "registered": 400,
+      "groups": 100,
+      "all": {
+        "games": 400,
+        "hardWins": 306,
+        "mediumWins": 80,
+        "unresolved": 14,
+        "timeouts": 14,
+        "errors": 0,
+        "hardWinRate": 0.765,
+        "meanTurns": 354.02
+      },
+      "fullRateCI95": [
+        0.7225,
+        0.805
+      ],
+      "within": {
+        "games": 362,
+        "hardWins": 287,
+        "mediumWins": 75,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 0.7928176795580111,
+        "meanTurns": 315.49171270718233
+      },
+      "withinRateCI95": [
+        0.7493188010899182,
+        0.8328611898016998
+      ],
+      "short": {
+        "games": 13,
+        "hardWins": 13,
+        "mediumWins": 0,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 1,
+        "meanTurns": 129.3846153846154
+      },
+      "long": {
+        "games": 25,
+        "hardWins": 6,
+        "mediumWins": 5,
+        "unresolved": 14,
+        "timeouts": 14,
+        "errors": 0,
+        "hardWinRate": 0.24,
+        "meanTurns": 1028.72
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 200,
+            "hardWins": 149,
+            "mediumWins": 51,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.745,
+            "meanTurns": 273.2
+          },
+          "within": {
+            "games": 191,
+            "hardWins": 140,
+            "mediumWins": 51,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.7329842931937173,
+            "meanTurns": 280.78010471204186
+          }
+        },
+        "large": {
+          "all": {
+            "games": 200,
+            "hardWins": 157,
+            "mediumWins": 29,
+            "unresolved": 14,
+            "timeouts": 14,
+            "errors": 0,
+            "hardWinRate": 0.785,
+            "meanTurns": 434.84
+          },
+          "within": {
+            "games": 171,
+            "hardWins": 147,
+            "mediumWins": 24,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.8596491228070176,
+            "meanTurns": 354.2631578947368
+          }
+        }
+      },
+      "byHardSeatOrTeam": {
+        "0": {
+          "all": {
+            "games": 100,
+            "hardWins": 83,
+            "mediumWins": 16,
+            "unresolved": 1,
+            "timeouts": 1,
+            "errors": 0,
+            "hardWinRate": 0.83,
+            "meanTurns": 326.38
+          },
+          "within": {
+            "games": 94,
+            "hardWins": 79,
+            "mediumWins": 15,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.8404255319148937,
+            "meanTurns": 313.3085106382979
+          }
+        },
+        "1": {
+          "all": {
+            "games": 100,
+            "hardWins": 75,
+            "mediumWins": 21,
+            "unresolved": 4,
+            "timeouts": 4,
+            "errors": 0,
+            "hardWinRate": 0.75,
+            "meanTurns": 342.9
+          },
+          "within": {
+            "games": 90,
+            "hardWins": 70,
+            "mediumWins": 20,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.7777777777777778,
+            "meanTurns": 312.65555555555557
+          }
+        },
+        "2": {
+          "all": {
+            "games": 100,
+            "hardWins": 71,
+            "mediumWins": 23,
+            "unresolved": 6,
+            "timeouts": 6,
+            "errors": 0,
+            "hardWinRate": 0.71,
+            "meanTurns": 403.09
+          },
+          "within": {
+            "games": 86,
+            "hardWins": 65,
+            "mediumWins": 21,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.7558139534883721,
+            "meanTurns": 330.33720930232556
+          }
+        },
+        "3": {
+          "all": {
+            "games": 100,
+            "hardWins": 77,
+            "mediumWins": 20,
+            "unresolved": 3,
+            "timeouts": 3,
+            "errors": 0,
+            "hardWinRate": 0.77,
+            "meanTurns": 343.71
+          },
+          "within": {
+            "games": 92,
+            "hardWins": 73,
+            "mediumWins": 19,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.7934782608695652,
+            "meanTurns": 306.6195652173913
+          }
+        }
+      },
+      "compositionSample": {
+        "games": 362,
+        "hardBots": 362,
+        "definition": "Resolved games inside preregistered duration window; full-sample counts also provided"
+      },
+      "plants": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0.2569060773480663,
+          "medium": 0.21915285451197047
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 20.124309392265193,
+          "medium": 23.119705340699802
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 6.696132596685083,
+          "medium": 0.9309392265193364
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 2.3287292817679557,
+          "medium": 0.212707182320442
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 9.668508287292818,
+          "medium": 14.517495395948444
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0,
+          "medium": 0.18324125230202584
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 12.243093922651934,
+          "medium": 0.40883977900552493
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 12.279005524861878,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 3.218232044198895,
+          "medium": 0.1611418047882136
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 3.4005524861878453,
+          "medium": 0.848066298342541
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.08287292817679558,
+          "medium": 1.0193370165745848
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 10.6353591160221,
+          "medium": 11.347145488029467
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0,
+          "medium": 0.16850828729281767
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 4.93646408839779,
+          "medium": 4.642725598526708
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 3.1215469613259668,
+          "medium": 7.24033149171271
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 0.7375690607734806,
+          "medium": 0.7983425414364641
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 6.654696132596685,
+          "medium": 8.441068139963171
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 10.05524861878453,
+          "medium": 3.021178637200736
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 2.4198895027624308,
+          "medium": 1.6721915285451205
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0.9226519337016574,
+          "medium": 0.7725598526703494
+        }
+      ],
+      "plantsAll": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0.3375,
+          "medium": 0.8749999999999997
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 21.2775,
+          "medium": 25.504166666666674
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 7.5175,
+          "medium": 1.2824999999999989
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 2.905,
+          "medium": 0.536666666666667
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 10.795,
+          "medium": 17.06916666666667
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0,
+          "medium": 0.7083333333333333
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 13.9575,
+          "medium": 1.3750000000000007
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 13.7775,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 3.5125,
+          "medium": 0.49083333333333345
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 3.8575,
+          "medium": 1.1799999999999995
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.17,
+          "medium": 1.4458333333333346
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 11.21,
+          "medium": 12.999166666666659
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0.005,
+          "medium": 0.4874999999999999
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 5.8825,
+          "medium": 5.72416666666667
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 3.5825,
+          "medium": 8.986666666666668
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 0.8525,
+          "medium": 1.0824999999999996
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 7.315,
+          "medium": 10.155833333333335
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 10.6875,
+          "medium": 4.603333333333334
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 2.82,
+          "medium": 2.127500000000001
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0.93,
+          "medium": 0.798333333333334
+        }
+      ],
+      "economy": {
+        "shopOwners": 358,
+        "hardBotsInSample": 362,
+        "meanShopGlobalTurn": 122.7122905027933,
+        "meanShopRound": 31.05586592178771,
+        "incomeAtRound30": 180.66298342541435
+      },
+      "formation": {
+        "peakPotential": 212.38950276243094,
+        "peakReady": 210.71823204419888,
+        "peakRocketCovered": 194.4060773480663
+      },
+      "banana": {
+        "builds": 267,
+        "protectedOnBuild": 266,
+        "removedWithin8GlobalTurnsBeforeFiring": 0,
+        "rocketAmongThose": 0
+      },
+      "puffRebuilds": {
+        "events": 2502,
+        "puffAgain": 2390,
+        "upgraded": 112,
+        "semantics": "Later same-owner construction on an expired Puff plot, not necessarily the immediately following action or proof of a poor choice"
+      },
+      "highestCashPasses": [
+        {
+          "job": "g006-race-2",
+          "map": "large",
+          "seed": 3320066286,
+          "hardSeat": 2,
+          "gold": 9667,
+          "turn": 1135,
+          "owner": 2
+        },
+        {
+          "job": "g012-race-3",
+          "map": "large",
+          "seed": 3886988815,
+          "hardSeat": 3,
+          "gold": 7136,
+          "turn": 1140,
+          "owner": 3
+        },
+        {
+          "job": "g020-race-1",
+          "map": "large",
+          "seed": 82751165,
+          "hardSeat": 1,
+          "gold": 6274,
+          "turn": 914,
+          "owner": 1
+        },
+        {
+          "job": "g020-race-2",
+          "map": "large",
+          "seed": 82751165,
+          "hardSeat": 2,
+          "gold": 6209,
+          "turn": 1135,
+          "owner": 2
+        },
+        {
+          "job": "g084-race-1",
+          "map": "large",
+          "seed": 4119537235,
+          "hardSeat": 1,
+          "gold": 5736,
+          "turn": 1046,
+          "owner": 1
+        },
+        {
+          "job": "g004-race-2",
+          "map": "large",
+          "seed": 2652189497,
+          "hardSeat": 2,
+          "gold": 5721,
+          "turn": 1015,
+          "owner": 2
+        },
+        {
+          "job": "g002-race-3",
+          "map": "large",
+          "seed": 3039151847,
+          "hardSeat": 3,
+          "gold": 5152,
+          "turn": 1028,
+          "owner": 3
+        },
+        {
+          "job": "g078-race-0",
+          "map": "large",
+          "seed": 4128668982,
+          "hardSeat": 0,
+          "gold": 5021,
+          "turn": 1001,
+          "owner": 0
+        },
+        {
+          "job": "g044-race-0",
+          "map": "large",
+          "seed": 3432048608,
+          "hardSeat": 0,
+          "gold": 4889,
+          "turn": 761,
+          "owner": 0
+        },
+        {
+          "job": "g060-race-1",
+          "map": "large",
+          "seed": 1937685426,
+          "hardSeat": 1,
+          "gold": 4762,
+          "turn": 826,
+          "owner": 1
+        }
+      ],
+      "highestQualifiedCashPass": {
+        "job": "g098-race-2",
+        "map": "large",
+        "seed": 2095787922,
+        "hardSeat": 2,
+        "gold": 2895,
+        "turn": 555,
+        "owner": 2
+      },
+      "maxObservedDecisionMs": 986.489
+    },
+    "2v2": {
+      "registered": 200,
+      "groups": 100,
+      "all": {
+        "games": 200,
+        "hardWins": 190,
+        "mediumWins": 10,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 0.95,
+        "meanTurns": 278.83
+      },
+      "fullRateCI95": [
+        0.92,
+        0.975
+      ],
+      "within": {
+        "games": 182,
+        "hardWins": 172,
+        "mediumWins": 10,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 0.945054945054945,
+        "meanTurns": 284.8736263736264
+      },
+      "withinRateCI95": [
+        0.9116022099447514,
+        0.9735449735449735
+      ],
+      "short": {
+        "games": 16,
+        "hardWins": 16,
+        "mediumWins": 0,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 1,
+        "meanTurns": 144.3125
+      },
+      "long": {
+        "games": 2,
+        "hardWins": 2,
+        "mediumWins": 0,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 1,
+        "meanTurns": 805
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "hardWins": 95,
+            "mediumWins": 5,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.95,
+            "meanTurns": 241.27
+          },
+          "within": {
+            "games": 94,
+            "hardWins": 89,
+            "mediumWins": 5,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.9468085106382979,
+            "meanTurns": 249.61702127659575
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "hardWins": 95,
+            "mediumWins": 5,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.95,
+            "meanTurns": 316.39
+          },
+          "within": {
+            "games": 88,
+            "hardWins": 83,
+            "mediumWins": 5,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.9431818181818182,
+            "meanTurns": 322.53409090909093
+          }
+        }
+      },
+      "byHardSeatOrTeam": {
+        "0": {
+          "all": {
+            "games": 100,
+            "hardWins": 94,
+            "mediumWins": 6,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.94,
+            "meanTurns": 279.2
+          },
+          "within": {
+            "games": 93,
+            "hardWins": 87,
+            "mediumWins": 6,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.9354838709677419,
+            "meanTurns": 282.78494623655916
+          }
+        },
+        "1": {
+          "all": {
+            "games": 100,
+            "hardWins": 96,
+            "mediumWins": 4,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.96,
+            "meanTurns": 278.46
+          },
+          "within": {
+            "games": 89,
+            "hardWins": 85,
+            "mediumWins": 4,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.9550561797752809,
+            "meanTurns": 287.0561797752809
+          }
+        }
+      },
+      "compositionSample": {
+        "games": 182,
+        "hardBots": 364,
+        "definition": "Resolved games inside preregistered duration window; full-sample counts also provided"
+      },
+      "plants": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0.5164835164835165,
+          "medium": 0.29120879120879123
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 18.582417582417584,
+          "medium": 21.307692307692307
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 5.7554945054945055,
+          "medium": 1.0247252747252746
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 1.6978021978021978,
+          "medium": 0.2445054945054945
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 4.8076923076923075,
+          "medium": 13.214285714285714
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0,
+          "medium": 0.22802197802197802
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 10.348901098901099,
+          "medium": 0.49725274725274726
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 11.142857142857142,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 2.5576923076923075,
+          "medium": 0.7967032967032966
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 2.8434065934065935,
+          "medium": 0.9587912087912088
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.17582417582417584,
+          "medium": 0.9285714285714286
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 9.912087912087912,
+          "medium": 10.39010989010989
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0,
+          "medium": 0.20054945054945056
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 4.6401098901098905,
+          "medium": 4.03021978021978
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 2.4038461538461537,
+          "medium": 6.574175824175824
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 1.2252747252747254,
+          "medium": 0.6510989010989011
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 4.975274725274725,
+          "medium": 7.722527472527473
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 4.934065934065934,
+          "medium": 3.0467032967032965
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 2.3241758241758244,
+          "medium": 1.4120879120879122
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0.8763736263736264,
+          "medium": 0.7005494505494505
+        }
+      ],
+      "plantsAll": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0.485,
+          "medium": 0.4875
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 18.06,
+          "medium": 20.8775
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 5.5975,
+          "medium": 1.0375
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 1.6325,
+          "medium": 0.2875
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 4.57,
+          "medium": 13.01
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0.0025,
+          "medium": 0.2925
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 9.89,
+          "medium": 0.675
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 10.8725,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 2.43,
+          "medium": 0.87
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 2.7675,
+          "medium": 0.9425
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.18,
+          "medium": 0.925
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 9.585,
+          "medium": 10.1525
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0.0025,
+          "medium": 0.24
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 4.4775,
+          "medium": 3.9275
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 2.295,
+          "medium": 6.4125
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 1.1575,
+          "medium": 0.6275
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 4.8125,
+          "medium": 7.57
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 4.885,
+          "medium": 3.2375
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 2.2375,
+          "medium": 1.3725
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0.825,
+          "medium": 0.6575
+        }
+      ],
+      "economy": {
+        "shopOwners": 357,
+        "hardBotsInSample": 364,
+        "meanShopGlobalTurn": 121.31372549019608,
+        "meanShopRound": 30.703081232493,
+        "incomeAtRound30": 182.5
+      },
+      "formation": {
+        "peakPotential": 170.01373626373626,
+        "peakReady": 167.0054945054945,
+        "peakRocketCovered": 150.20604395604394
+      },
+      "banana": {
+        "builds": 446,
+        "protectedOnBuild": 446,
+        "removedWithin8GlobalTurnsBeforeFiring": 0,
+        "rocketAmongThose": 0
+      },
+      "puffRebuilds": {
+        "events": 1696,
+        "puffAgain": 1558,
+        "upgraded": 138,
+        "semantics": "Later same-owner construction on an expired Puff plot, not necessarily the immediately following action or proof of a poor choice"
+      },
+      "highestCashPasses": [
+        {
+          "job": "g054-2v2-1",
+          "map": "large",
+          "seed": 463388621,
+          "hardSeat": 1,
+          "gold": 4624,
+          "turn": 838,
+          "owner": 1
+        },
+        {
+          "job": "g034-2v2-0",
+          "map": "large",
+          "seed": 2482696639,
+          "hardSeat": 0,
+          "gold": 3260,
+          "turn": 300,
+          "owner": 3
+        },
+        {
+          "job": "g002-2v2-1",
+          "map": "large",
+          "seed": 3039151847,
+          "hardSeat": 1,
+          "gold": 3077,
+          "turn": 675,
+          "owner": 2
+        },
+        {
+          "job": "g094-2v2-0",
+          "map": "large",
+          "seed": 2923553521,
+          "hardSeat": 0,
+          "gold": 3010,
+          "turn": 765,
+          "owner": 0
+        },
+        {
+          "job": "g065-2v2-1",
+          "map": "medium",
+          "seed": 259160341,
+          "hardSeat": 1,
+          "gold": 2991,
+          "turn": 310,
+          "owner": 1
+        },
+        {
+          "job": "g090-2v2-0",
+          "map": "large",
+          "seed": 3671859403,
+          "hardSeat": 0,
+          "gold": 2693,
+          "turn": 568,
+          "owner": 3
+        },
+        {
+          "job": "g088-2v2-0",
+          "map": "large",
+          "seed": 1165678569,
+          "hardSeat": 0,
+          "gold": 2653,
+          "turn": 312,
+          "owner": 3
+        },
+        {
+          "job": "g012-2v2-0",
+          "map": "large",
+          "seed": 3886988815,
+          "hardSeat": 0,
+          "gold": 2595,
+          "turn": 389,
+          "owner": 0
+        },
+        {
+          "job": "g016-2v2-0",
+          "map": "large",
+          "seed": 1630954191,
+          "hardSeat": 0,
+          "gold": 2565,
+          "turn": 497,
+          "owner": 0
+        },
+        {
+          "job": "g094-2v2-1",
+          "map": "large",
+          "seed": 2923553521,
+          "hardSeat": 1,
+          "gold": 2528,
+          "turn": 318,
+          "owner": 1
+        }
+      ],
+      "highestQualifiedCashPass": {
+        "job": "g034-2v2-0",
+        "map": "large",
+        "seed": 2482696639,
+        "hardSeat": 0,
+        "gold": 3260,
+        "turn": 300,
+        "owner": 3
+      },
+      "maxObservedDecisionMs": 1228.908
+    },
+    "survival": {
+      "registered": 400,
+      "groups": 100,
+      "all": {
+        "games": 400,
+        "hardWins": 345,
+        "mediumWins": 55,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": 0.8625,
+        "meanTurns": 290.3075
+      },
+      "fullRateCI95": [
+        0.825,
+        0.8975
+      ],
+      "within": null,
+      "withinRateCI95": null,
+      "short": {
+        "games": 0,
+        "hardWins": 0,
+        "mediumWins": 0,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": null,
+        "meanTurns": null
+      },
+      "long": {
+        "games": 0,
+        "hardWins": 0,
+        "mediumWins": 0,
+        "unresolved": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "hardWinRate": null,
+        "meanTurns": null
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 200,
+            "hardWins": 167,
+            "mediumWins": 33,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.835,
+            "meanTurns": 284.165
+          },
+          "within": null
+        },
+        "large": {
+          "all": {
+            "games": 200,
+            "hardWins": 178,
+            "mediumWins": 22,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.89,
+            "meanTurns": 296.45
+          },
+          "within": null
+        }
+      },
+      "byHardSeatOrTeam": {
+        "0": {
+          "all": {
+            "games": 100,
+            "hardWins": 78,
+            "mediumWins": 22,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.78,
+            "meanTurns": 294.23
+          },
+          "within": null
+        },
+        "1": {
+          "all": {
+            "games": 100,
+            "hardWins": 89,
+            "mediumWins": 11,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.89,
+            "meanTurns": 289.61
+          },
+          "within": null
+        },
+        "2": {
+          "all": {
+            "games": 100,
+            "hardWins": 87,
+            "mediumWins": 13,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.87,
+            "meanTurns": 291.71
+          },
+          "within": null
+        },
+        "3": {
+          "all": {
+            "games": 100,
+            "hardWins": 91,
+            "mediumWins": 9,
+            "unresolved": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "hardWinRate": 0.91,
+            "meanTurns": 285.68
+          },
+          "within": null
+        }
+      },
+      "compositionSample": {
+        "games": 400,
+        "hardBots": 400,
+        "definition": "Every resolved survival game"
+      },
+      "plants": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 21.3725,
+          "medium": 15.489166666666687
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 5.9,
+          "medium": 2.362499999999999
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 3.2375,
+          "medium": 0
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 2.0825,
+          "medium": 0.019166666666666665
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 9.51,
+          "medium": 7.853333333333344
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 12.0175,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 2.71,
+          "medium": 5.975
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 2.5325,
+          "medium": 1.1816666666666666
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.0025,
+          "medium": 0
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 10.4625,
+          "medium": 2.5983333333333345
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 2.1975,
+          "medium": 0.09083333333333328
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 0.0225,
+          "medium": 0
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 2.6025,
+          "medium": 0.511666666666667
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 6.5425,
+          "medium": 0.03000000000000001
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 10.79,
+          "medium": 0
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 0.58,
+          "medium": 0
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0,
+          "medium": 0
+        }
+      ],
+      "plantsAll": [
+        {
+          "id": "pea",
+          "name": "Peashooter",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "sunbud",
+          "name": "Sunflower",
+          "hard": 21.3725,
+          "medium": 15.489166666666687
+        },
+        {
+          "id": "wallnut",
+          "name": "Wall-nut",
+          "hard": 5.9,
+          "medium": 2.362499999999999
+        },
+        {
+          "id": "potato",
+          "name": "Potato Mine",
+          "hard": 3.2375,
+          "medium": 0
+        },
+        {
+          "id": "snow",
+          "name": "Snow Pea",
+          "hard": 2.0825,
+          "medium": 0.019166666666666665
+        },
+        {
+          "id": "chomper",
+          "name": "Chomper",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "repeater",
+          "name": "Repeater",
+          "hard": 9.51,
+          "medium": 7.853333333333344
+        },
+        {
+          "id": "puff",
+          "name": "Puff-shroom",
+          "hard": 12.0175,
+          "medium": 0
+        },
+        {
+          "id": "torch",
+          "name": "Torchwood",
+          "hard": 2.71,
+          "medium": 5.975
+        },
+        {
+          "id": "tallnut",
+          "name": "Tall-nut",
+          "hard": 2.5325,
+          "medium": 1.1816666666666666
+        },
+        {
+          "id": "magshroom",
+          "name": "Magnet-shroom",
+          "hard": 0.0025,
+          "medium": 0
+        },
+        {
+          "id": "twinsun",
+          "name": "Twin Sunflower",
+          "hard": 10.4625,
+          "medium": 2.5983333333333345
+        },
+        {
+          "id": "goldmag",
+          "name": "Sun Magnet",
+          "hard": 0,
+          "medium": 0
+        },
+        {
+          "id": "cattail",
+          "name": "Bamboo Shoot",
+          "hard": 2.1975,
+          "medium": 0.09083333333333328
+        },
+        {
+          "id": "bramble",
+          "name": "Bramble Trap",
+          "hard": 0.0225,
+          "medium": 0
+        },
+        {
+          "id": "cactus",
+          "name": "Banana Launcher",
+          "hard": 2.6025,
+          "medium": 0.511666666666667
+        },
+        {
+          "id": "goopea",
+          "name": "Goo Peashooter",
+          "hard": 6.5425,
+          "medium": 0.03000000000000001
+        },
+        {
+          "id": "witch",
+          "name": "Witch Hazel",
+          "hard": 10.79,
+          "medium": 0
+        },
+        {
+          "id": "chard",
+          "name": "Chard Guard",
+          "hard": 0.58,
+          "medium": 0
+        },
+        {
+          "id": "thyme",
+          "name": "Thyme Warp",
+          "hard": 0,
+          "medium": 0
+        }
+      ],
+      "economy": {
+        "shopOwners": 391,
+        "hardBotsInSample": 400,
+        "meanShopGlobalTurn": 103.57800511508951,
+        "meanShopRound": null,
+        "incomeAtRound30": null
+      },
+      "formation": {
+        "peakPotential": 160.125,
+        "peakReady": 151.3875,
+        "peakRocketCovered": 118.575
+      },
+      "banana": {
+        "builds": 1041,
+        "protectedOnBuild": 1031,
+        "removedWithin8GlobalTurnsBeforeFiring": 0,
+        "rocketAmongThose": 0
+      },
+      "puffRebuilds": {
+        "events": 1698,
+        "puffAgain": 648,
+        "upgraded": 1050,
+        "semantics": "Later same-owner construction on an expired Puff plot, not necessarily the immediately following action or proof of a poor choice"
+      },
+      "highestCashPasses": [
+        {
+          "job": "g100-survival-2",
+          "map": "large",
+          "seed": 1333590853,
+          "hardSeat": 2,
+          "gold": 4731,
+          "turn": 285,
+          "owner": 2
+        },
+        {
+          "job": "g062-survival-3",
+          "map": "large",
+          "seed": 2543810067,
+          "hardSeat": 3,
+          "gold": 4562,
+          "turn": 310,
+          "owner": 3
+        },
+        {
+          "job": "g080-survival-1",
+          "map": "large",
+          "seed": 1074435001,
+          "hardSeat": 1,
+          "gold": 4197,
+          "turn": 328,
+          "owner": 1
+        },
+        {
+          "job": "g054-survival-2",
+          "map": "large",
+          "seed": 463388621,
+          "hardSeat": 2,
+          "gold": 4061,
+          "turn": 298,
+          "owner": 2
+        },
+        {
+          "job": "g066-survival-2",
+          "map": "large",
+          "seed": 583645916,
+          "hardSeat": 2,
+          "gold": 4019,
+          "turn": 294,
+          "owner": 2
+        },
+        {
+          "job": "g052-survival-3",
+          "map": "large",
+          "seed": 140333145,
+          "hardSeat": 3,
+          "gold": 3766,
+          "turn": 293,
+          "owner": 3
+        },
+        {
+          "job": "g027-survival-2",
+          "map": "medium",
+          "seed": 2101870740,
+          "hardSeat": 2,
+          "gold": 3704,
+          "turn": 270,
+          "owner": 2
+        },
+        {
+          "job": "g008-survival-3",
+          "map": "large",
+          "seed": 1010947424,
+          "hardSeat": 3,
+          "gold": 3375,
+          "turn": 297,
+          "owner": 3
+        },
+        {
+          "job": "g088-survival-3",
+          "map": "large",
+          "seed": 1165678569,
+          "hardSeat": 3,
+          "gold": 3282,
+          "turn": 378,
+          "owner": 3
+        },
+        {
+          "job": "g050-survival-1",
+          "map": "large",
+          "seed": 2496557782,
+          "hardSeat": 1,
+          "gold": 3263,
+          "turn": 325,
+          "owner": 1
+        }
+      ],
+      "highestQualifiedCashPass": {
+        "job": "g100-survival-2",
+        "map": "large",
+        "seed": 1333590853,
+        "hardSeat": 2,
+        "gold": 4731,
+        "turn": 285,
+        "owner": 2
+      },
+      "maxObservedDecisionMs": 493.983
+    }
+  },
+  "observations": {
+    "statusBuilds": 27352,
+    "delayBuilds": 9339,
+    "batteryBuilds": 3177,
+    "minePea": 329,
+    "bananaBuilds": 1845,
+    "exposedBananaBuilds": 13,
+    "spacingViolations": 0,
+    "timingViolations": 0,
+    "batteryViolations": 0,
+    "peaViolations": 0,
+    "constructionRejected": 0
+  },
+  "violations": [],
+  "errors": [],
+  "semantics": [
+    "Current frozen policy only, not a before/after experiment",
+    "Native engine RNG; same seed does not imply identical random events after different actions",
+    "Confidence intervals resample whole seed groups within maps; never treat seat rotations as independent seeds",
+    "Full-sample win rates include timeout/error outcomes in denominators; conditional window rates are reported separately",
+    "Survival has no lap-duration filter",
+    "Plant means are builds including replacements, per bot rather than per team; sample and full-sample results kept separately",
+    "Peak Rocket-covered damage is geometric direct damage per bot, excluding global plants such as Banana and poison ticks; not guaranteed combat damage or Mine immunity",
+    "Cash snapshots are diagnostic flags, not proof of a suboptimal pass",
+    "Observed latency under parallel benchmark load is not browser-response latency"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "node": "v22.12.0",
+  "checks": [
+    "Current rules and an isolated archived module tree apply the same actions identically",
+    "Archiving unchanged sources reuses the same immutable bundle",
+    "Modified archived source is rejected before any module is evaluated",
+    "Unknown files, invalid hashes and missing trusted bundles fail closed",
+    "NguyenLong replay verifies every historical transition and recorded Hard decision after the live engine fix",
+    "All placement evidence and counterfactual probes reproduce the original report unchanged"
+  ],
+  "replayEvidence": {
+    "sourceReplay": "f6385ce2ddbc37df3277279ec769395b22e666869c02dc8523842a09bc6f64ab",
+    "ruleMode": "archived",
+    "recordedHard": "4779d77550d8231bc92273df06ae5b0cf7c7c4a4bf4f87c3c68b7f8aa571b888",
+    "comparedHard": "4779d77550d8231bc92273df06ae5b0cf7c7c4a4bf4f87c3c68b7f8aa571b888",
+    "verifiedHardDecisions": 295,
+    "transitionsVerified": 2008,
+    "winner": 0,
+    "turn": 253,
+    "identicalPlacementReport": true
+  }
+}

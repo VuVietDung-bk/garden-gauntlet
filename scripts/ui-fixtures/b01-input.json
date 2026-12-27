@@ -1,0 +1,1615 @@
+{
+  "room": {
+    "map": "medium",
+    "players": [
+      {
+        "name": "B01 Host",
+        "color": "#e0524d",
+        "accent": "#ffd7d5",
+        "avatar": "\ud83c\udf36\ufe0f",
+        "kind": "human",
+        "aiLevel": "hard"
+      },
+      {
+        "name": "B01 Guest",
+        "color": "#3f8ee0",
+        "accent": "#d3e8ff",
+        "avatar": "\ud83e\uded0",
+        "kind": "human",
+        "aiLevel": "hard"
+      }
+    ],
+    "targetLaps": 1,
+    "config": {
+      "maxHp": 300,
+      "startGold": 250,
+      "passiveIncome": 5,
+      "deathHpBonus": 25,
+      "startRerolls": 1,
+      "startItems": {
+        "antidote": 1,
+        "heal": 1
+      },
+      "defaultTargetLaps": 1,
+      "randomOrder": false,
+      "gameMode": "race",
+      "tileSize": 64,
+      "plotReach": 3,
+      "shovelCost": 25,
+      "shovelUpgradeBase": 10,
+      "shopUnlockCost": 500,
+      "spammableUnder": 125,
+      "confirmActions": true,
+      "tileMix": "balanced",
+      "tileWeights": {
+        "blank": 20,
+        "gift": 25,
+        "debuff": 25,
+        "mixed": 15,
+        "shop": 10,
+        "meta": 5
+      },
+      "seed": 104
+    }
+  },
+  "replay": [
+    {
+      "role": "host",
+      "seqBefore": 0,
+      "turn": 1,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 1,
+      "turn": 1,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 4,
+      "turn": 1,
+      "phase": "action",
+      "t": "intent",
+      "a": "build",
+      "plotId": "p78",
+      "typeId": "pea",
+      "facing": "E"
+    },
+    {
+      "role": "host",
+      "seqBefore": 5,
+      "turn": 1,
+      "phase": "action",
+      "t": "intent",
+      "a": "useItem",
+      "itemId": "heal",
+      "target": null
+    },
+    {
+      "role": "host",
+      "seqBefore": 6,
+      "turn": 1,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 7,
+      "turn": 2,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 8,
+      "turn": 2,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 10,
+      "turn": 2,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 11,
+      "turn": 3,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 12,
+      "turn": 3,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 19,
+      "turn": 3,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 20,
+      "turn": 4,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 21,
+      "turn": 4,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 27,
+      "turn": 4,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 28,
+      "turn": 5,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 29,
+      "turn": 5,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 34,
+      "turn": 5,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 35,
+      "turn": 6,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 36,
+      "turn": 6,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 41,
+      "turn": 6,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 42,
+      "turn": 7,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 43,
+      "turn": 7,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 45,
+      "turn": 7,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 46,
+      "turn": 8,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 47,
+      "turn": 8,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 54,
+      "turn": 8,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 55,
+      "turn": 9,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 56,
+      "turn": 9,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 61,
+      "turn": 9,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 62,
+      "turn": 10,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 63,
+      "turn": 10,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 69,
+      "turn": 10,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 70,
+      "turn": 11,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 71,
+      "turn": 11,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 79,
+      "turn": 11,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 80,
+      "turn": 12,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 81,
+      "turn": 12,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 86,
+      "turn": 12,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t35"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 87,
+      "turn": 12,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 88,
+      "turn": 13,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 89,
+      "turn": 13,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 93,
+      "turn": 13,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 94,
+      "turn": 14,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 95,
+      "turn": 14,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 102,
+      "turn": 14,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 103,
+      "turn": 15,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 104,
+      "turn": 15,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 106,
+      "turn": 15,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t25"
+    },
+    {
+      "role": "host",
+      "seqBefore": 108,
+      "turn": 15,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 109,
+      "turn": 16,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 110,
+      "turn": 16,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 112,
+      "turn": 16,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 113,
+      "turn": 17,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 114,
+      "turn": 17,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 118,
+      "turn": 17,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 119,
+      "turn": 18,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 120,
+      "turn": 18,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 127,
+      "turn": 18,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 128,
+      "turn": 19,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 129,
+      "turn": 19,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 136,
+      "turn": 19,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 137,
+      "turn": 20,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 138,
+      "turn": 20,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 142,
+      "turn": 20,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t50"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 146,
+      "turn": 20,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 147,
+      "turn": 21,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 148,
+      "turn": 21,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 150,
+      "turn": 21,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 151,
+      "turn": 22,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 152,
+      "turn": 22,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 154,
+      "turn": 22,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 155,
+      "turn": 23,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 156,
+      "turn": 23,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 159,
+      "turn": 23,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t50"
+    },
+    {
+      "role": "host",
+      "seqBefore": 160,
+      "turn": 23,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 161,
+      "turn": 24,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 162,
+      "turn": 24,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 165,
+      "turn": 24,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 166,
+      "turn": 25,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 167,
+      "turn": 25,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 171,
+      "turn": 25,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 172,
+      "turn": 26,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 173,
+      "turn": 26,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 176,
+      "turn": 26,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 177,
+      "turn": 27,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 178,
+      "turn": 27,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 181,
+      "turn": 27,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 182,
+      "turn": 28,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 183,
+      "turn": 28,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 185,
+      "turn": 28,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 186,
+      "turn": 29,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 187,
+      "turn": 29,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 190,
+      "turn": 29,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 191,
+      "turn": 30,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 192,
+      "turn": 30,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 195,
+      "turn": 30,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 196,
+      "turn": 31,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 197,
+      "turn": 31,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 204,
+      "turn": 31,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 205,
+      "turn": 32,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 206,
+      "turn": 32,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 213,
+      "turn": 32,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 214,
+      "turn": 33,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 215,
+      "turn": 33,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 220,
+      "turn": 33,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 221,
+      "turn": 34,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 222,
+      "turn": 34,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 225,
+      "turn": 34,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 226,
+      "turn": 35,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 227,
+      "turn": 35,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 231,
+      "turn": 35,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 232,
+      "turn": 36,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 233,
+      "turn": 36,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 236,
+      "turn": 36,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 237,
+      "turn": 37,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 238,
+      "turn": 37,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 241,
+      "turn": 37,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 242,
+      "turn": 38,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 243,
+      "turn": 38,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 245,
+      "turn": 38,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 246,
+      "turn": 39,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 247,
+      "turn": 39,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 250,
+      "turn": 39,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 251,
+      "turn": 40,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 252,
+      "turn": 40,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 256,
+      "turn": 40,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 257,
+      "turn": 41,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 258,
+      "turn": 41,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 265,
+      "turn": 41,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 266,
+      "turn": 42,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 267,
+      "turn": 42,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 274,
+      "turn": 42,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 275,
+      "turn": 43,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 276,
+      "turn": 43,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 278,
+      "turn": 43,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 279,
+      "turn": 44,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 280,
+      "turn": 44,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 286,
+      "turn": 44,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t95"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 288,
+      "turn": 44,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 289,
+      "turn": 45,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 290,
+      "turn": 45,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 295,
+      "turn": 45,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 296,
+      "turn": 46,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 297,
+      "turn": 46,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 299,
+      "turn": 46,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 300,
+      "turn": 47,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 301,
+      "turn": 47,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 303,
+      "turn": 47,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 304,
+      "turn": 48,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 305,
+      "turn": 48,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 309,
+      "turn": 48,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 310,
+      "turn": 49,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 311,
+      "turn": 49,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 314,
+      "turn": 49,
+      "phase": "fork",
+      "t": "intent",
+      "a": "advance",
+      "tile": "t95"
+    },
+    {
+      "role": "host",
+      "seqBefore": 315,
+      "turn": 49,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 316,
+      "turn": 50,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 317,
+      "turn": 50,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 320,
+      "turn": 50,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 321,
+      "turn": 51,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 322,
+      "turn": 51,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 324,
+      "turn": 51,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 325,
+      "turn": 52,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 326,
+      "turn": 52,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 332,
+      "turn": 52,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 333,
+      "turn": 53,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 334,
+      "turn": 53,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 339,
+      "turn": 53,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 340,
+      "turn": 54,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 341,
+      "turn": 54,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 343,
+      "turn": 54,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 344,
+      "turn": 55,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 345,
+      "turn": 55,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 348,
+      "turn": 55,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 349,
+      "turn": 56,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 350,
+      "turn": 56,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 353,
+      "turn": 56,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 354,
+      "turn": 57,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 355,
+      "turn": 57,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 359,
+      "turn": 57,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 360,
+      "turn": 58,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 361,
+      "turn": 58,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 364,
+      "turn": 58,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 365,
+      "turn": 59,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 366,
+      "turn": 59,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 371,
+      "turn": 59,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 372,
+      "turn": 60,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 373,
+      "turn": 60,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 378,
+      "turn": 60,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "host",
+      "seqBefore": 379,
+      "turn": 61,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "host",
+      "seqBefore": 380,
+      "turn": 61,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    },
+    {
+      "role": "host",
+      "seqBefore": 383,
+      "turn": 61,
+      "phase": "action",
+      "t": "intent",
+      "a": "endTurn"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 384,
+      "turn": 62,
+      "phase": "roll",
+      "t": "intent",
+      "a": "roll"
+    },
+    {
+      "role": "guest",
+      "seqBefore": 385,
+      "turn": 62,
+      "phase": "rolled",
+      "t": "intent",
+      "a": "move"
+    }
+  ],
+  "fork": {
+    "from": "t24"
+  }
+}

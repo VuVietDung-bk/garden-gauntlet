@@ -1,0 +1,40 @@
+{
+  "source": {
+    "rules": {
+      "shared/data.js": "548ebd9929fb3db700c53f0238e1ab80a6470411c11d8506de60d5c9ecfd342f",
+      "shared/maps.js": "9a2644ab4c678ac28bbe45bd6cf6c3787909601e1306770b1f40a2b9f99a665f",
+      "shared/engine.js": "2372914188b1801b50f91f6be8fcb16f41aaaafc545395d2dcb2cf239d09c8d4",
+      "server/gameloop.js": "749cb67c65396d6cb47d87fe07ea880fc5250fc4699eb476db6bddfd3f7186af",
+      "shared/ai.js": "95f9490801b71ea21f95969717a7d942f55e16db13663d49c68278c696e5a992"
+    },
+    "hard": "0319d8a6b0e1afefbb6691eacb722aee26efe90f2d4b26233cede094a6f3b19b",
+    "bundle": "c7fe81f7c90522db22a4c6666bfa63625f453e60867056f0eb2a34e65c9acf40"
+  },
+  "complete": true,
+  "registered": 1000,
+  "recorded": 1000,
+  "uniqueJobs": 1000,
+  "modeCounts": {
+    "race": 400,
+    "2v2": 200,
+    "survival": 400
+  },
+  "policyOrRulesChanged": false,
+  "registeredJobsChanged": false,
+  "errors": 0,
+  "observations": {
+    "statusBuilds": 27352,
+    "delayBuilds": 9339,
+    "batteryBuilds": 3177,
+    "minePea": 329,
+    "bananaBuilds": 1845,
+    "exposedBananaBuilds": 13,
+    "spacingViolations": 0,
+    "timingViolations": 0,
+    "batteryViolations": 0,
+    "peaViolations": 0,
+    "constructionRejected": 0
+  },
+  "passed": true,
+  "scope": "Functional/source/protocol checks only; not a win-rate acceptance gate."
+}

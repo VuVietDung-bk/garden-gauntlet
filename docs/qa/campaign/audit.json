@@ -1,0 +1,902 @@
+{
+  "at": "2026-12-27T03:43:06.680Z",
+  "passed": true,
+  "identity": {
+    "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+    "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+    "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+    "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+    "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+    "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+    "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+    "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+    "server/campaign-rooms.js": "3056687516c15832666f81f75aa268fa9ff59069170f2d8bceb818dd0d1d184c",
+    "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+    "server/campaign-lobby.js": "234206a6eff05ccb73a8fb312dc83efc61cc19e9d94717930696ca5a38f78bda",
+    "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+    "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3",
+    "shared/replay.js": "ca9e62ba1cbbd7d35e907be1940cf6823b69f21b261572dd835e62558cf865b3",
+    "shared/campaign.json": "d79c61e61d7eb8f9a18d3d5b9e9e32c0ac63681239d68883778a0e83471f8146",
+    "server/campaign-loader.js": "b3eed5d5f6f2e2846e4f1e05fe0ec59893ef1f45be18ac0090b5271c08ca4f3e",
+    "server/campaign-export.js": "3f6d9a6ccb9ffa5e60539e8dc76b12e1747d2089949e6f1fdf66ed37b42b3d5e",
+    "server/rooms.js": "6c9cf4b599abfb2c877102d2f3387de5f9e8cb553e6291ccd7fe67fb674f98f2",
+    "scripts/campaign/measure-acceptance.js": "01986c1182984948aeef636a81a720d37b62b4fc914ff98800637dc421ebc65d",
+    "public/maps/tiny.json": "258b633b7aef0a3eb3feff542a6c8bc3eb639d4e6c5d3f3ebcb9fb8a84f0b16e",
+    "public/maps/mini.json": "effb44f1ac851e4cf15fdbca6b97b262d2aef18d8c6b42485c33057cdf0915dc",
+    "public/maps/small.json": "755385fae4d3d432d9e7794261b8c8d643365d3b3d4587b4b7a28972ba9ec8d9",
+    "public/maps/medium.json": "9527c3c5a3a568175286dd29dc3e51dcc87844b7026f064fcd39a52f55d3fb45",
+    "public/maps/eris-map.json": "c0639030fa654dfc09bac51c6402b66d2f2ae78c8a296d4817eb0e9dc5a84d5e"
+  },
+  "registered": 1200,
+  "recorded": 1200,
+  "registeredRowsVerified": 1200,
+  "repetitions": 5,
+  "scope": "Every raw row matches its preregistered seed/cell, terminal reward and Eris whitelist. All duration outliers retained and inspected; final snapshots/engine gates checked, no causal explanation inferred just from a win or length. Action/turn limits produce zero rewards. Real scheduler cap and disconnected-timeout awards are independently tested in campaign-cap/campaign-restore.",
+  "outliers": [
+    {
+      "id": "campaign-hard-m04-h3-r4",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 118,
+      "window": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 69,
+      "finalLog": [
+        {
+          "text": "boss1 rolls a 3.",
+          "kind": "roll",
+          "seq": 664
+        },
+        {
+          "text": "Snow Pea (humans2) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 665
+        },
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 666
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 667
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 668
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-hard-m04-h3-r4.json.gz"
+    },
+    {
+      "id": "campaign-hard-m06-h3-r3",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 106,
+      "window": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 68,
+      "finalLog": [
+        {
+          "text": "boss1 suffers 10 poison.",
+          "kind": "debuff",
+          "seq": 580
+        },
+        {
+          "text": "boss1 rolls a 1.",
+          "kind": "roll",
+          "seq": 581
+        },
+        {
+          "text": "boss1 swaps places with humans0!",
+          "kind": "gift",
+          "seq": 582
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 583
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 584
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-hard-m06-h3-r3.json.gz"
+    },
+    {
+      "id": "campaign-hard-m08-h3-r2",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 118,
+      "window": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 73,
+      "finalLog": [
+        {
+          "text": "boss1's turn.",
+          "kind": "info",
+          "seq": 659
+        },
+        {
+          "text": "boss1's Puff-shroom withers away.",
+          "kind": "build",
+          "seq": 660
+        },
+        {
+          "text": "boss1 rolls a 1.",
+          "kind": "roll",
+          "seq": 661
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 662
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 663
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-hard-m08-h3-r2.json.gz"
+    },
+    {
+      "id": "campaign-hard-m13-h2-r2",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 86,
+      "window": {
+        "center": 189.75,
+        "min": 94.875,
+        "max": 379.5
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 58,
+      "finalLog": [
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 495
+        },
+        {
+          "text": "Goo Peashooter (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 496
+        },
+        {
+          "text": "boss1: Poisoned.",
+          "kind": "debuff",
+          "seq": 497
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 498
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 499
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-hard-m13-h2-r2.json.gz"
+    },
+    {
+      "id": "campaign-hard-m15-h3-r3",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 98,
+      "window": {
+        "center": 253,
+        "min": 126.5,
+        "max": 506
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 51,
+      "finalLog": [
+        {
+          "text": "Goo Peashooter (humans3) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 521
+        },
+        {
+          "text": "boss1: Poisoned.",
+          "kind": "debuff",
+          "seq": 522
+        },
+        {
+          "text": "Goo Peashooter (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 523
+        },
+        {
+          "text": "boss1: Poisoned.",
+          "kind": "debuff",
+          "seq": 524
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 525
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-hard-m15-h3-r3.json.gz"
+    },
+    {
+      "id": "campaign-eris-m00-h1-r4",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 52,
+      "window": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 27,
+      "finalLog": [
+        {
+          "text": "boss1's turn.",
+          "kind": "info",
+          "seq": 249
+        },
+        {
+          "text": "boss1 rolls a 2.",
+          "kind": "roll",
+          "seq": 250
+        },
+        {
+          "text": "boss1 swaps places with humans0!",
+          "kind": "gift",
+          "seq": 251
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 252
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 253
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m00-h1-r4.json.gz"
+    },
+    {
+      "id": "campaign-eris-m01-h2-r2",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 74,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 37,
+      "finalLog": [
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 402
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 403
+        },
+        {
+          "text": "boss1 warps 2 forward.",
+          "kind": "gift",
+          "seq": 404
+        },
+        {
+          "text": "☣️ A spore cloud poisons you (15/turn for 3).",
+          "kind": "debuff",
+          "seq": 405
+        },
+        {
+          "text": "boss1: Poisoned.",
+          "kind": "debuff",
+          "seq": 406
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m01-h2-r2.json.gz"
+    },
+    {
+      "id": "campaign-eris-m01-h2-r3",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 47,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 17,
+      "finalLog": [
+        {
+          "text": "boss1 rolls a 1.",
+          "kind": "roll",
+          "seq": 230
+        },
+        {
+          "text": "boss1 rerolls — a 5.",
+          "kind": "info",
+          "seq": 231
+        },
+        {
+          "text": "boss1 rerolls — a 6.",
+          "kind": "info",
+          "seq": 232
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 233
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 234
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m01-h2-r3.json.gz"
+    },
+    {
+      "id": "campaign-eris-m01-h3-r1",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 102,
+      "window": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 55,
+      "finalLog": [
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 559
+        },
+        {
+          "text": "Goo Peashooter (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 560
+        },
+        {
+          "text": "boss1: Poisoned.",
+          "kind": "debuff",
+          "seq": 561
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 562
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 563
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m01-h3-r1.json.gz"
+    },
+    {
+      "id": "campaign-eris-m03-h1-r2",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 44,
+      "window": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 23,
+      "finalLog": [
+        {
+          "text": "boss1 regrows 15 HP.",
+          "kind": "gift",
+          "seq": 229
+        },
+        {
+          "text": "boss1 rolls a 6.",
+          "kind": "roll",
+          "seq": 230
+        },
+        {
+          "text": "boss1 swaps places with humans0!",
+          "kind": "gift",
+          "seq": 231
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 232
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 233
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m03-h1-r2.json.gz"
+    },
+    {
+      "id": "campaign-eris-m03-h3-r4",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 114,
+      "window": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 74,
+      "finalLog": [
+        {
+          "text": "boss1 suffers 10 poison.",
+          "kind": "debuff",
+          "seq": 648
+        },
+        {
+          "text": "boss1 rolls a 5.",
+          "kind": "roll",
+          "seq": 649
+        },
+        {
+          "text": "boss1 swaps places with humans2!",
+          "kind": "gift",
+          "seq": 650
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 651
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 652
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m03-h3-r4.json.gz"
+    },
+    {
+      "id": "campaign-eris-m05-h2-r3",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 74,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 33,
+      "finalLog": [
+        {
+          "text": "Snow Pea (humans2) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 363
+        },
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 364
+        },
+        {
+          "text": "boss1: Unlucky.",
+          "kind": "debuff",
+          "seq": 365
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 366
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 367
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m05-h2-r3.json.gz"
+    },
+    {
+      "id": "campaign-eris-m05-h3-r3",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 110,
+      "window": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 53,
+      "finalLog": [
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 635
+        },
+        {
+          "text": "Snow Pea (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 636
+        },
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 637
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 638
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 639
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m05-h3-r3.json.gz"
+    },
+    {
+      "id": "campaign-eris-m05-h3-r4",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 110,
+      "window": {
+        "center": 232.76,
+        "min": 116.38,
+        "max": 465.52
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 61,
+      "finalLog": [
+        {
+          "text": "boss1 receives 💊 Antidote.",
+          "kind": "gift",
+          "seq": 582
+        },
+        {
+          "text": "boss1 receives 🌀 Warp Whistle.",
+          "kind": "gift",
+          "seq": 583
+        },
+        {
+          "text": "boss1 swaps places with humans2!",
+          "kind": "gift",
+          "seq": 584
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 585
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 586
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m05-h3-r4.json.gz"
+    },
+    {
+      "id": "campaign-eris-m06-h1-r1",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 58,
+      "window": {
+        "center": 116.38,
+        "min": 58.19,
+        "max": 232.76
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 26,
+      "finalLog": [
+        {
+          "text": "boss1's turn.",
+          "kind": "info",
+          "seq": 302
+        },
+        {
+          "text": "boss1 rolls a 4.",
+          "kind": "roll",
+          "seq": 303
+        },
+        {
+          "text": "boss1 swaps places with humans0!",
+          "kind": "gift",
+          "seq": 304
+        },
+        {
+          "text": "boss1 is warped onto the start line, completing lap 2!",
+          "kind": "lap",
+          "seq": 305
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 306
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m06-h1-r1.json.gz"
+    },
+    {
+      "id": "campaign-eris-m09-h2-r1",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 71,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 42,
+      "finalLog": [
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 408
+        },
+        {
+          "text": "Snow Pea (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 409
+        },
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 410
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 411
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 412
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m09-h2-r1.json.gz"
+    },
+    {
+      "id": "campaign-eris-m11-h2-r2",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 77,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 37,
+      "finalLog": [
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 454
+        },
+        {
+          "text": "Snow Pea (humans0) hits boss1 for 10.",
+          "kind": "hit",
+          "seq": 455
+        },
+        {
+          "text": "boss1: Slowed.",
+          "kind": "debuff",
+          "seq": 456
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 457
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 458
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m11-h2-r2.json.gz"
+    },
+    {
+      "id": "campaign-eris-m15-h2-r1",
+      "status": "finished",
+      "durationClass": "short",
+      "turns": 71,
+      "window": {
+        "center": 174.57,
+        "min": 87.285,
+        "max": 349.14
+      },
+      "winner": 1,
+      "earned": 0,
+      "fortresses": 32,
+      "finalLog": [
+        {
+          "text": "boss1 buys 🎰 Calculated Gamble for 200 sun (0/1 left).",
+          "kind": "build",
+          "seq": 368
+        },
+        {
+          "text": "boss1 plays a Calculated Gamble — sets the move to 6.",
+          "kind": "gift",
+          "seq": 369
+        },
+        {
+          "text": "boss1: Unlucky.",
+          "kind": "debuff",
+          "seq": 370
+        },
+        {
+          "text": "boss1 completes lap 2!",
+          "kind": "lap",
+          "seq": 371
+        },
+        {
+          "text": "🏆 boss1 wins the Garden Gauntlet!",
+          "kind": "lap",
+          "seq": 372
+        }
+      ],
+      "checks": [
+        "native end state/winner and turn match",
+        "unique valid plots and profile whitelist",
+        "nonnegative resources/cooldowns/inventory",
+        "earned stars derive from terminal outcome only"
+      ],
+      "source": "rows/campaign-eris-m15-h2-r1.json.gz"
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,195 @@
+{
+  "scope": "Engine-resolved deterministic finish prefixes, not a strength sample",
+  "rows": [
+    {
+      "phase": "roll",
+      "owned": true,
+      "held": false,
+      "steps": [
+        {
+          "type": "roll"
+        },
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "roll",
+      "owned": false,
+      "held": false,
+      "steps": [
+        {
+          "type": "roll"
+        },
+        {
+          "type": "buyShop"
+        },
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "roll",
+      "owned": false,
+      "held": true,
+      "steps": [
+        {
+          "type": "roll"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "rolled",
+      "owned": true,
+      "held": false,
+      "steps": [
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "rolled",
+      "owned": false,
+      "held": false,
+      "steps": [
+        {
+          "type": "buyShop"
+        },
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "rolled",
+      "owned": false,
+      "held": true,
+      "steps": [
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "action",
+      "owned": true,
+      "held": false,
+      "steps": [
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "action",
+      "owned": false,
+      "held": false,
+      "steps": [
+        {
+          "type": "buyShop"
+        },
+        {
+          "type": "buyItem",
+          "itemId": "swap"
+        },
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "phase": "action",
+      "owned": false,
+      "held": true,
+      "steps": [
+        {
+          "type": "useItem",
+          "itemId": "swap"
+        }
+      ],
+      "winner": 0
+    },
+    {
+      "case": "Victory overrides a funded optional guard",
+      "winner": 0
+    },
+    {
+      "case": "Engine slot configuration is authoritative",
+      "allowed": true
+    },
+    {
+      "case": "underfunded",
+      "noFalseFinish": true
+    },
+    {
+      "case": "empty-stock",
+      "noFalseFinish": true
+    },
+    {
+      "case": "shop-ban",
+      "noFalseFinish": true
+    },
+    {
+      "case": "same-start",
+      "noFalseFinish": true
+    },
+    {
+      "case": "petrified",
+      "noFalseFinish": true
+    },
+    {
+      "case": "no-checkpoints",
+      "noFalseFinish": true
+    },
+    {
+      "case": "anti-camp",
+      "noFalseFinish": true
+    },
+    {
+      "case": "teammate",
+      "noFalseFinish": true
+    }
+  ]
+}

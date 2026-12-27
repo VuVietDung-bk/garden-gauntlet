@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const E = require('../../shared/engine');
 const { applyIntent } = require('../../server/gameloop');
-const capture = require('../../docs/baselines/B01/capture.json');
+const capture = require('./b01-input.json');
 
 module.exports = function uiComparisonScenes(scenes) {
   const { map, players, targetLaps, config } = capture.room;

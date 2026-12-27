@@ -1,0 +1,1036 @@
+{
+  "source": {
+    "rules": {
+      "shared/data.js": "1993499bcd014a69b8bab80fe7ab2b9823d68575d1d4a2dafdfc9bdd0a6ba358",
+      "shared/maps.js": "9a2644ab4c678ac28bbe45bd6cf6c3787909601e1306770b1f40a2b9f99a665f",
+      "shared/engine.js": "a708c750613c162f413ab2a4ea2c6864ad2eb75e126d1284e68fc5aa3d8109e6",
+      "server/gameloop.js": "749cb67c65396d6cb47d87fe07ea880fc5250fc4699eb476db6bddfd3f7186af",
+      "shared/ai.js": "dbc0616a094c7c50d7e4fd37e57a132829e56527c3b4312715d3f918cdc96c28"
+    },
+    "hard": "0319d8a6b0e1afefbb6691eacb722aee26efe90f2d4b26233cede094a6f3b19b",
+    "bundle": "871427372e56b02f4712793ee625b7d1ab526b8e18a2bf9fd0a0921965099590"
+  },
+  "suite": "acceptance-compound",
+  "parameters": {
+    "incomeTarget": null,
+    "itemChance": 0.35,
+    "healMissing": 40,
+    "maxBuilds": 20,
+    "maxActions": 30,
+    "shop": false
+  },
+  "complete": true,
+  "registered": 2000,
+  "recorded": 2000,
+  "missing": 0,
+  "groups": [
+    {
+      "family": "race-duel",
+      "mode": "race",
+      "matchup": "easyBaby",
+      "better": "easy",
+      "worse": "baby",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 165,
+        "worseWins": 35,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 194,
+        "betterWins": 162,
+        "worseWins": 32,
+        "unresolved": 0
+      },
+      "rate": 0.8350515463917526,
+      "interval95": [
+        0.78125,
+        0.8860103626943006
+      ],
+      "qualifiedWinsOverRegistered": 0.81,
+      "short": {
+        "games": 4,
+        "betterWins": 2,
+        "worseWins": 2,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 2,
+        "betterWins": 1,
+        "worseWins": 1,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 78,
+            "worseWins": 22,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 98,
+            "betterWins": 77,
+            "worseWins": 21,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 87,
+            "worseWins": 13,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 96,
+            "betterWins": 85,
+            "worseWins": 11,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 85,
+            "worseWins": 15,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 97,
+            "betterWins": 83,
+            "worseWins": 14,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 80,
+            "worseWins": 20,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 97,
+            "betterWins": 79,
+            "worseWins": 18,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "race-duel",
+      "mode": "race",
+      "matchup": "mediumEasy",
+      "better": "medium",
+      "worse": "easy",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 197,
+        "worseWins": 3,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 199,
+        "betterWins": 196,
+        "worseWins": 3,
+        "unresolved": 0
+      },
+      "rate": 0.9849246231155779,
+      "interval95": [
+        0.965,
+        1
+      ],
+      "qualifiedWinsOverRegistered": 0.98,
+      "short": {
+        "games": 1,
+        "betterWins": 1,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 97,
+            "worseWins": 3,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 97,
+            "worseWins": 3,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 99,
+            "betterWins": 99,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 99,
+            "worseWins": 1,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 99,
+            "worseWins": 1,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 98,
+            "worseWins": 2,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 99,
+            "betterWins": 97,
+            "worseWins": 2,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "race-ffa",
+      "mode": "race",
+      "matchup": "easyBaby",
+      "better": "easy",
+      "worse": "baby",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 108,
+        "worseWins": 21,
+        "unresolved": 71
+      },
+      "primary": {
+        "games": 104,
+        "betterWins": 88,
+        "worseWins": 16,
+        "unresolved": 0
+      },
+      "rate": 0.8461538461538461,
+      "interval95": [
+        0.7727272727272727,
+        0.912621359223301
+      ],
+      "qualifiedWinsOverRegistered": 0.44,
+      "short": {
+        "games": 4,
+        "betterWins": 2,
+        "worseWins": 2,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 92,
+        "betterWins": 18,
+        "worseWins": 3,
+        "unresolved": 71
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 86,
+            "worseWins": 14,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 85,
+            "betterWins": 73,
+            "worseWins": 12,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 22,
+            "worseWins": 7,
+            "unresolved": 71
+          },
+          "primary": {
+            "games": 19,
+            "betterWins": 15,
+            "worseWins": 4,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 57,
+            "worseWins": 11,
+            "unresolved": 32
+          },
+          "primary": {
+            "games": 52,
+            "betterWins": 44,
+            "worseWins": 8,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 51,
+            "worseWins": 10,
+            "unresolved": 39
+          },
+          "primary": {
+            "games": 52,
+            "betterWins": 44,
+            "worseWins": 8,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "race-ffa",
+      "mode": "race",
+      "matchup": "mediumEasy",
+      "better": "medium",
+      "worse": "easy",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 190,
+        "worseWins": 6,
+        "unresolved": 4
+      },
+      "primary": {
+        "games": 180,
+        "betterWins": 175,
+        "worseWins": 5,
+        "unresolved": 0
+      },
+      "rate": 0.9722222222222222,
+      "interval95": [
+        0.9456521739130435,
+        0.9943820224719101
+      ],
+      "qualifiedWinsOverRegistered": 0.875,
+      "short": {
+        "games": 1,
+        "betterWins": 0,
+        "worseWins": 1,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 19,
+        "betterWins": 15,
+        "worseWins": 0,
+        "unresolved": 4
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 97,
+            "worseWins": 3,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 97,
+            "betterWins": 95,
+            "worseWins": 2,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 93,
+            "worseWins": 3,
+            "unresolved": 4
+          },
+          "primary": {
+            "games": 83,
+            "betterWins": 80,
+            "worseWins": 3,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 93,
+            "worseWins": 3,
+            "unresolved": 4
+          },
+          "primary": {
+            "games": 90,
+            "betterWins": 87,
+            "worseWins": 3,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 97,
+            "worseWins": 3,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 90,
+            "betterWins": 88,
+            "worseWins": 2,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "team",
+      "mode": "2v2",
+      "matchup": "easyBaby",
+      "better": "easy",
+      "worse": "baby",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 184,
+        "worseWins": 16,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 194,
+        "betterWins": 180,
+        "worseWins": 14,
+        "unresolved": 0
+      },
+      "rate": 0.9278350515463918,
+      "interval95": [
+        0.8871794871794871,
+        0.9639175257731959
+      ],
+      "qualifiedWinsOverRegistered": 0.9,
+      "short": {
+        "games": 5,
+        "betterWins": 3,
+        "worseWins": 2,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 1,
+        "betterWins": 1,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 92,
+            "worseWins": 8,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 99,
+            "betterWins": 91,
+            "worseWins": 8,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 92,
+            "worseWins": 8,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 95,
+            "betterWins": 89,
+            "worseWins": 6,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 91,
+            "worseWins": 9,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 94,
+            "betterWins": 87,
+            "worseWins": 7,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 93,
+            "worseWins": 7,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 93,
+            "worseWins": 7,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "team",
+      "mode": "2v2",
+      "matchup": "mediumEasy",
+      "better": "medium",
+      "worse": "easy",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 198,
+        "worseWins": 2,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 192,
+        "betterWins": 192,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "rate": 1,
+      "interval95": [
+        1,
+        1
+      ],
+      "qualifiedWinsOverRegistered": 0.96,
+      "short": {
+        "games": 8,
+        "betterWins": 6,
+        "worseWins": 2,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 98,
+            "worseWins": 2,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 94,
+            "betterWins": 94,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 98,
+            "betterWins": 98,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 97,
+            "betterWins": 97,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 98,
+            "worseWins": 2,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 95,
+            "betterWins": 95,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "survival-duel",
+      "mode": "survival",
+      "matchup": "easyBaby",
+      "better": "easy",
+      "worse": "baby",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 184,
+        "worseWins": 16,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 200,
+        "betterWins": 184,
+        "worseWins": 16,
+        "unresolved": 0
+      },
+      "rate": 0.92,
+      "interval95": [
+        0.885,
+        0.955
+      ],
+      "qualifiedWinsOverRegistered": 0.92,
+      "short": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 95,
+            "worseWins": 5,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 95,
+            "worseWins": 5,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 89,
+            "worseWins": 11,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 89,
+            "worseWins": 11,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 90,
+            "worseWins": 10,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 90,
+            "worseWins": 10,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 94,
+            "worseWins": 6,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 94,
+            "worseWins": 6,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "survival-duel",
+      "mode": "survival",
+      "matchup": "mediumEasy",
+      "better": "medium",
+      "worse": "easy",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 200,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 200,
+        "betterWins": 200,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "rate": 1,
+      "interval95": [
+        1,
+        1
+      ],
+      "qualifiedWinsOverRegistered": 1,
+      "short": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "survival-ffa",
+      "mode": "survival",
+      "matchup": "easyBaby",
+      "better": "easy",
+      "worse": "baby",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 177,
+        "worseWins": 23,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 200,
+        "betterWins": 177,
+        "worseWins": 23,
+        "unresolved": 0
+      },
+      "rate": 0.885,
+      "interval95": [
+        0.84,
+        0.93
+      ],
+      "qualifiedWinsOverRegistered": 0.885,
+      "short": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 90,
+            "worseWins": 10,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 90,
+            "worseWins": 10,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 87,
+            "worseWins": 13,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 87,
+            "worseWins": 13,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 91,
+            "worseWins": 9,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 91,
+            "worseWins": 9,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 86,
+            "worseWins": 14,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 86,
+            "worseWins": 14,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "family": "survival-ffa",
+      "mode": "survival",
+      "matchup": "mediumEasy",
+      "better": "medium",
+      "worse": "easy",
+      "registered": 200,
+      "all": {
+        "games": 200,
+        "betterWins": 200,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "primary": {
+        "games": 200,
+        "betterWins": 200,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "rate": 1,
+      "interval95": [
+        1,
+        1
+      ],
+      "qualifiedWinsOverRegistered": 1,
+      "short": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "long": {
+        "games": 0,
+        "betterWins": 0,
+        "worseWins": 0,
+        "unresolved": 0
+      },
+      "byMap": {
+        "medium": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "large": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "bySwap": {
+        "AB": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        },
+        "BA": {
+          "all": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          },
+          "primary": {
+            "games": 100,
+            "betterWins": 100,
+            "worseWins": 0,
+            "unresolved": 0
+          }
+        }
+      },
+      "passed": true
+    }
+  ],
+  "totals": {
+    "easyRejections": 0,
+    "easyCaps": 0,
+    "badPasses": 0,
+    "directionViolations": 0,
+    "directionalBuilds": 176107,
+    "berryUses": 12014,
+    "wastedBerry": 0,
+    "repeatedOtherItemTurns": 0,
+    "repeatedBerryTurns": 0,
+    "baselineRejections": {
+      "baby": 248
+    },
+    "otherErrors": []
+  },
+  "behavioralPassed": true,
+  "passed": true,
+  "semantics": "Better means Easy vs Baby or Medium vs Easy. Native RNG; conditional Race/team rates use all in-window games, Survival uses all games. CI resamples whole AB/BA seed pairs within maps. Timeout/error never counts as a win; fixed-denominator in-window wins are also reported. Baby rejection counts preserve the unchanged old Easy policy. Percentile bootstrap intervals can degenerate at 100% for a perfect sample; they are not certainty about future games."
+}
