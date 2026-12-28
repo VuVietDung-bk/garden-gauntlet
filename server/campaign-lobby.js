@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 const {randomUUID}=require('node:crypto'),C=require('../shared/campaign'),R=require('./campaign-records'),protocol=require('./protocol'),Appearance=require('../shared/appearance'),Replay=require('../shared/replay');
 const copy=R.copy,deny=(code,msg)=>{throw R.error(code,msg);};
 const member=(room,id)=>room.seats.some(s=>s.kind==='human'&&s.userId===id);
@@ -6,7 +7,7 @@ function install(Rooms){
   const before=room.game,captured=Replay.capture(this.E,()=>apply(before));if(captured.state===before)return false;
   this.recordReplay(room,before,captured,{source:'campaign',action});room.game=captured.state;room.seq++;this.touch(room);this.broadcast(room,'state',{game:room.game,seq:room.seq});return true;
  };
- Rooms.prototype.campaignCanHost=async function(userId,stage){const records=await this.db.getCampaignProgress(userId);return stage.prerequisites.every(id=>records.some(p=>p.stageId===id&&Math.max(p.soloBest,p.coopBest)>=1));};
+ Rooms.prototype.campaignCanHost=async function(userId,stage){const records=await timing.span('host.progress',()=>this.db.getCampaignProgress(userId));return stage.prerequisites.every(id=>records.some(p=>p.stageId===id&&Math.max(p.soloBest,p.coopBest)>=1));};
  Rooms.prototype.campaignLobbyCatalog=async function(room){
   if(room._campaignCatalog)return room._campaignCatalog;
   const l=room.campaign.lobby,embedded=l.source.maps||{};
@@ -77,7 +78,7 @@ function install(Rooms){
   if(!['campaign_ready','campaign_config','campaign_start','campaign_reorder'].includes(msg.t))return false;
   if(ws._campaignBusy){protocol.error(ws,'campaign_busy','Wait for the previous request.');return true;}
   ws._campaignBusy=true;this._campaignTasks??=new Set();
-  const task=Promise.resolve().then(async()=>{
+  const task=timing.run(msg.t,timing.id(msg),()=>Promise.resolve().then(async()=>{
    const room=this.roomOf(ws),seat=room&&this.seatOf(ws,room);
    if(!room?.campaign?.lobby||!seat||seat.userId!==ws.userId)deny('not_in_lobby','Join the Campaign lobby first.');
    const allowed={campaign_ready:['t','ready','revision'],campaign_config:['t','stageId','challengeIds'],campaign_start:['t','revision'],campaign_reorder:['t','fromSlot','toSlot']}[msg.t];
@@ -92,7 +93,7 @@ function install(Rooms){
     if(!from||!to||from.kind!=='human'||to.kind!=='human'||from===to)deny('bad_seat','Only human seats can be reordered.');
     this.reorder(ws,msg);this.resetCampaignReady(room);this.touch(room);this.broadcastRoom(room);return;
    }
-   const catalog=await this.campaignLobbyCatalog(room),stageId=msg.stageId||room.campaign.lobby.stageId,stage=catalog.getStage(stageId),revision=room.campaign.lobby.revision;
+   const catalog=await timing.span('lobby.catalog',()=>this.campaignLobbyCatalog(room)),stageId=msg.stageId||room.campaign.lobby.stageId,stage=catalog.getStage(stageId),revision=room.campaign.lobby.revision;
    if(!await this.campaignCanHost(ws.userId,stage))deny('stage_locked','This host must complete the prerequisite stages.');
    if(this.rooms[room.code]!==room||room.status!=='lobby'||room.hostConnId!==ws.connId||room.campaign.lobby.revision!==revision)deny('lobby_changed','The group changed.');
    if(msg.t==='campaign_config'){this.setCampaignLobbyDefinition(room,catalog,stageId,msg.challengeIds===undefined?room.campaign.lobby.challengeIds:msg.challengeIds);this.touch(room);this.broadcastRoom(room);return;}
@@ -100,9 +101,9 @@ function install(Rooms){
    if(msg.revision!==revision)deny('stale_ready','Review the current rules before starting.');
    if(humans.length<2||humans.length>3)deny('need_humans','Co-op needs two or three human accounts.');
    if(!humans.every(s=>s.connId!==null&&s.ready))deny('not_ready','All humans must be connected and ready.');
-   for(const human of humans)if(!await this.db.findUserById(human.userId))deny('unknown_account','A player account is unavailable.');
+   for(const human of humans)if(!await timing.span('lobby.account',()=>this.db.findUserById(human.userId)))deny('unknown_account','A player account is unavailable.');
    return this.createCampaign(ws,{stageId,challengeIds:room.campaign.lobby.challengeIds,runType:'coop'},null,catalog,room);
-  }).catch(error=>protocol.error(ws,error.code||'campaign_error',error.code?error.message:'Campaign request failed.')).finally(()=>{ws._campaignBusy=false;this._campaignTasks.delete(task);});
+  }).catch(error=>protocol.error(ws,error.code||'campaign_error',error.code?error.message:'Campaign request failed.')).finally(()=>{ws._campaignBusy=false;this._campaignTasks.delete(task);}));
   this._campaignTasks.add(task);return true;
  };
  Rooms.prototype.restartCampaignLobby=async function(ws,room,catalog){
@@ -112,7 +113,7 @@ function install(Rooms){
  };
  Rooms.prototype.restoreCampaignLobby=async function(data){
   const room={...data,hostConnId:null,conns:new Map(),spectators:new Map(),seats:data.seats.map(s=>({...s,connId:null,ready:s.kind==='ai'}))};
-  try{const catalog=await this.campaignLobbyCatalog(room);this.setCampaignLobbyDefinition(room,catalog,data.campaign.lobby.stageId,data.campaign.lobby.challengeIds);}catch(_){return false;}
+  try{const catalog=await timing.span('lobby.catalog',()=>this.campaignLobbyCatalog(room));this.setCampaignLobbyDefinition(room,catalog,data.campaign.lobby.stageId,data.campaign.lobby.challengeIds);}catch(_){return false;}
   this.rooms[room.code]=room;this._campaignUsed=true;this.scheduleReap(room,this.restoreGraceMs);return true;
  };
 }

@@ -1,7 +1,7 @@
 const {fork}=require('node:child_process'),path=require('node:path'),WebSocket=require('ws');
-async function launch(env={}){
+async function launch(env={}, onOutput){
  const child=fork(path.join(__dirname,'test-server.js'),[],{cwd:path.resolve(__dirname,'../..'),env:{...process.env,GG_PG_URL:'',DATABASE_URL:'',GG_DB_FILE:':memory:',GG_AI_REPORT_MS:'0',GG_STEP_MS:'1',GG_AI_MS:'1',GG_RL_WS:'10000',GG_RL_AUTH:'1000',PORT:'0',...env},stdio:['ignore','pipe','pipe','ipc']});
- let errors='';child.stderr.on('data',s=>errors+=s);child.stdout.resume();
+ let errors='';child.stderr.on('data',s=>errors+=s);if(onOutput)child.stdout.on('data',onOutput);else child.stdout.resume();
  const url=await new Promise((resolve,reject)=>{const t=setTimeout(()=>{child.kill();reject(Error('start timeout '+errors));},15000);child.once('message',m=>{clearTimeout(t);resolve(m.url);});child.once('exit',c=>{clearTimeout(t);reject(Error('server exit '+c+': '+errors));});});
  let id=0;const jobs=new Map();child.on('message',m=>{const job=jobs.get(m.id);if(!job)return;jobs.delete(m.id);clearTimeout(job.timer);m.error?job.reject(Error(m.error)):job.resolve(m.output);});
  return {url,child,errors:()=>errors,call(command,args={}){return new Promise((resolve,reject)=>{const key=++id,timer=setTimeout(()=>{jobs.delete(key);reject(Error('IPC timeout '+command));},10000);jobs.set(key,{resolve,reject,timer});child.send({id:key,command,...args});});},async stop(signal='SIGTERM'){if(child.exitCode!==null||child.signalCode!==null)return;child.kill(signal);await new Promise(r=>child.once('exit',r));}};

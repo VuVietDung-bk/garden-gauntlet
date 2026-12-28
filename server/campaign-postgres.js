@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 const R=require('./campaign-records');
 const {transaction}=require('./pg-utils');
 const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -35,7 +36,7 @@ function install(Store){
     return R.ownAttempt(row,userId);
   };
   Store.prototype.createCampaignAttempt=async function(input){
-    const plan=await R.validatePlan(input);
+    const plan=await timing.span('attempt.validate',()=>R.validatePlan(input));
     return transaction(this.pool,async client=>{
       await client.query(`INSERT INTO gg_private.campaign_attempts(id,stage_id,stage_version,run_type,plan,created_at)
         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`,[plan.attemptId,plan.stageId,plan.stageVersion,plan.runType,JSON.stringify(plan),plan.createdAt]);

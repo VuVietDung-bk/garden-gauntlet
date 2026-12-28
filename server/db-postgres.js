@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 const crypto = require('node:crypto');
 const { transaction, lock } = require('./pg-utils');
 const { migrate } = require('./migrations');
@@ -45,13 +46,20 @@ class PostgresStore {
   close() { return this.pool.end(); }
   secret() { return process.env.GG_SECRET || this.signingSecret; }
 
+  async tracedQuery(query, values) {
+    if (!timing.active()) return this.pool.query(query, values);
+    const client = await timing.span('pg.pool', () => this.pool.connect());
+    try { return await timing.span('pg.query', () => client.query(query, values)); }
+    finally { client.release(); }
+  }
+
   async one(query, values) {
-    const { rows } = await this.pool.query(query, values);
+    const { rows } = await this.tracedQuery(query, values);
     return rows[0] || null;
   }
 
   async many(query, values) {
-    const { rows } = await this.pool.query(query, values);
+    const { rows } = await this.tracedQuery(query, values);
     return rows;
   }
 
@@ -212,10 +220,15 @@ class PostgresStore {
   }
 
   saveRooms(rooms) {
-    const snapshot = JSON.stringify(Array.isArray(rooms) ? rooms : []);
-    const saved = JSON.parse(snapshot);
+    const [snapshot, saved] = timing.span('snapshot.serialize', () => {
+      const json = JSON.stringify(Array.isArray(rooms) ? rooms : []);
+      return [json, JSON.parse(json)];
+    });
+    if (timing.active()) timing.counter('snapshotBytes', Buffer.byteLength(snapshot));
+    const queued = performance.now();
     // Keep writes in call order, including the deletion of ended rooms.
     this.roomWrites = this.roomWrites.catch(() => {}).then(async () => {
+      timing.counter('snapshotQueueMs', Math.round((performance.now() - queued) * 100) / 100);
       await transaction(this.pool, async (client) => {
         await client.query(`
           INSERT INTO gg_private.live_rooms AS live (code, status, map_id, snapshot)

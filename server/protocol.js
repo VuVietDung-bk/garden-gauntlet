@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 /*
  * WebSocket message helpers: parse incoming JSON safely, and send typed messages.
  * The message vocabulary (create_room / join_room / intent / state / …) is defined in
@@ -18,7 +19,13 @@ function send(ws, t, payload) {
   if (!ws || ws.readyState !== 1 /* OPEN */) return;
   var msg = { t: t };
   if (payload) for (var k in payload) if (payload.hasOwnProperty(k)) msg[k] = payload[k];
-  try { ws.send(JSON.stringify(msg)); } catch (e) { /* socket closing; ignore */ }
+  const traceId = timing.active();
+  if (traceId) msg.traceId = traceId;
+  try {
+    const payload = JSON.stringify(msg);
+    if (traceId) timing.frame(t, Buffer.byteLength(payload));
+    ws.send(payload);
+  } catch (e) { /* socket closing; ignore */ }
 }
 
 // Convenience for the standard error reply (see §5.3: rejected intents).

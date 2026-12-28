@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 const Profiles=require('../shared/bot-profiles');
 // Campaign room lifecycle. Normal lobby games retain their existing rules.
 const {randomUUID}=require('node:crypto');
@@ -18,8 +19,8 @@ function install(Rooms){
     if(ws._campaignBusy){protocol.error(ws,'campaign_busy','A Campaign request is already in progress.');return true;}
     ws._campaignBusy=true;
     this._campaignTasks??=new Set();
-    const task=Promise.resolve().then(async()=>{
-      if(!ws.userId||!this.db||!await this.db.findUserById(ws.userId))deny('unauthorized','Sign in to play Campaign.');
+    const task=timing.run(msg.t,timing.id(msg),()=>Promise.resolve().then(async()=>{
+      if(!ws.userId||!this.db||!await timing.span('request.account',()=>this.db.findUserById(ws.userId)))deny('unauthorized','Sign in to play Campaign.');
       if(msg.t==='create_campaign'){
         exact(msg,['t','stageId','challengeIds','runType']);
         return this.createCampaign(ws,msg);
@@ -45,7 +46,7 @@ function install(Rooms){
     }).catch(error=>{
       protocol.send(ws,'error',{code:error.code||'campaign_error',msg:error.name==='CampaignError'||error.code?error.message:'Could not start Campaign. Please try again.',
         ...(error.roomCode?{roomCode:error.roomCode}:{})});
-    }).finally(()=>{ws._campaignBusy=false;this._campaignTasks.delete(task);});
+    }).finally(()=>{ws._campaignBusy=false;this._campaignTasks.delete(task);}));
     this._campaignTasks.add(task);
     return true;
   };
@@ -67,9 +68,11 @@ function install(Rooms){
       // Gate mode and handler support BEFORE preparing any live state/DB attempt.
       const availability=catalog.availability(stage.id,selection,this.campaignService.runtime,msg.runType);
       if(!availability.playable)deny('unsupported_runtime','This mode or challenge is not available yet.');
-      const progress=await this.db.getCampaignProgress(userId);
+      const progress=await timing.span('host.progress',()=>this.db.getCampaignProgress(userId));
       if(stage.prerequisites.some(id=>!progress.some(p=>p.stageId===id&&Math.max(p.soloBest,p.coopBest)>=1)))deny('stage_locked','Earn a star in each prerequisite stage first.');
-      const plan=await catalog.prepareAttempt(spec,this.campaignService.runtime);
+      timing.counter('partySize',spec.participants.length);
+      const plan=await timing.span('plan.prepare',()=>catalog.prepareAttempt(spec,this.campaignService.runtime));
+      timing.counter('mapTiles',plan.mapSnapshot.tiles.length);
       if(!this.campaignBossAvailable(plan))deny('boss_unavailable','This stage boss is unavailable.');
       if(ws.readyState!==1||ws.userId!==userId||this.shuttingDown)deny('connection_lost','Reconnect before starting a stage.');
       if(partyRoom && (partyRoom.campaign.lobby.revision!==revision||partyRoom.hostConnId!==ws.connId||party.some(s=>!s.ready||s.connId===null)))deny('lobby_changed','The group changed; everyone must ready again.');
@@ -81,10 +84,12 @@ function install(Rooms){
       Object.assign(room.seats[1],{kind:'ai',name:stage.name,aiLevel:stage.boss.aiLevel,profileId:stage.boss.profileId,profileVersion:stage.boss.profileVersion,playerId:1,ready:true,avatar:stage.boss.profileId==='eris'?'profile:eris':Appearance.botAvatar(this.D.AI_LEVELS.indexOf(stage.boss.aiLevel))});
       if(party)party.forEach((source,i)=>{const slot=i===0?0:i+1;Object.assign(room.seats[slot],{kind:'human',userId:source.userId,name:source.name,avatar:source.avatar,connId:source.connId,ready:true,playerId:slot,resumeToken:source.resumeToken||randomUUID()});});
       const players=room.seats.filter(s=>s.kind==='human'||s.kind==='ai').map(s=>({name:s.name,color:s.color,accent:s.accent,avatar:String(s.avatar).startsWith('data:')?this.paletteSeat(s.slot).avatar:s.avatar,kind:s.kind,aiLevel:s.aiLevel,profileId:s.profileId||undefined,profileVersion:s.profileVersion||undefined}));
-      let game=this.E.createGame(room.mapId,players,room.targetLaps,{...room.config,seed:plan.seed},plan.mapSnapshot);
-      game=Rules.initialize(game,plan);
-      room.game=this.E.runUpkeep(game);room.replay=this.newReplay(room);
-      await this.db.createCampaignAttempt(plan);
+      timing.span('game.initialize', () => {
+        const game=this.E.createGame(room.mapId,players,room.targetLaps,{...room.config,seed:plan.seed},plan.mapSnapshot);
+        room.game=this.E.runUpkeep(Rules.initialize(game,plan));
+        room.replay=this.newReplay(room);
+      });
+      await timing.span('attempt.create',()=>this.db.createCampaignAttempt(plan));
       if(partyRoom && (partyRoom.campaign.lobby.revision!==revision||partyRoom.hostConnId!==ws.connId||party.some(s=>!s.ready||s.connId===null))){await this.db.completeCampaignAttempt(plan.attemptId,{outcome:'interrupted',winnerPlayerId:null,finishedAt:Date.now(),reason:'lobby-changed'});deny('lobby_changed','The group changed; everyone must ready again.');}
       this._campaignUsed=true;this.rooms[room.code]=room;
       if(previous)this.detachCampaign(ws,previous,true);
@@ -127,14 +132,14 @@ function install(Rooms){
     const c=room.campaign;
     if(!c.terminal)c.terminal=R.validateResult(c.plan,result||R.resultForGame(c.plan,room.game));
     if(room.aiTimer){clearTimeout(room.aiTimer);room.aiTimer=null;}
-    c.saveStatus='saving';this.broadcastRoom(room);
-    room._campaignFinishPromise=(async()=>{
+    room._campaignFinishPromise=timing.run('campaign_result',undefined,async()=>{
+      c.saveStatus='saving';this.broadcastRoom(room);
       try{
         // Keep the terminal game in live_rooms until its own durable queue is
         // written. File snapshots use strict fsync/rename for Campaign rooms.
         await this.persistNow();
-        await this.db.queueCampaignResult(c.plan.attemptId,c.terminal);c.queued=true;
-        const receipt=await this.db.completeCampaignAttempt(c.plan.attemptId);
+        await timing.span('result.queue',()=>this.db.queueCampaignResult(c.plan.attemptId,c.terminal));c.queued=true;
+        const receipt=await timing.span('result.commit',()=>this.db.completeCampaignAttempt(c.plan.attemptId));
         c.receipt=receipt;c.saveStatus='saved';room.status='ended';
         this.broadcastRoom(room);this.broadcast(room,'ended',{winnerSlot:room.game.winner===null?null:this.slotOfPlayer(room,room.game.winner)});
         if(room.game.winner!==null)this.recordMatch(room);
@@ -147,7 +152,7 @@ function install(Rooms){
         if(!this.shuttingDown&&!room.campaignRetryTimer){room.campaignRetryTimer=setTimeout(()=>{room.campaignRetryTimer=null;this.finishCampaign(room);},1500);room.campaignRetryTimer.unref?.();}
         return null;
       }finally{room._campaignFinishPromise=null;}
-    })();return room._campaignFinishPromise;
+    });return room._campaignFinishPromise;
   };
   Rooms.prototype.leaveCampaign=function(ws,room){
     if(room.campaign.lobby)return this.detachCampaignLobby(ws,room,true);

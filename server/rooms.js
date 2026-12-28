@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 /*
  * RoomManager (ONLINE_PLAN.md §4) — all realtime room state lives in RAM. Owns the room
  * lifecycle lobby → playing → ended, the 4 seats, room codes, and the lobby protocol
@@ -139,13 +140,17 @@ RoomManager.prototype.sendRoom = function (ws, room) {
 
 RoomManager.prototype.broadcastRoom = function (room) {
   var self = this;
-  room.conns.forEach(function (ws) { self.sendRoom(ws, room); });
-  if (room.spectators) room.spectators.forEach(function (ws) { self.sendRoom(ws, room); });  // §15.2
+  timing.span('broadcast.room', function () {
+    room.conns.forEach(function (ws) { self.sendRoom(ws, room); });
+    if (room.spectators) room.spectators.forEach(function (ws) { self.sendRoom(ws, room); });
+  });
 };
 
 RoomManager.prototype.broadcast = function (room, t, payload) {
-  room.conns.forEach(function (ws) { protocol.send(ws, t, payload); });
-  if (room.spectators) room.spectators.forEach(function (ws) { protocol.send(ws, t, payload); });  // §15.2
+  timing.span('broadcast.'+t, function () {
+    room.conns.forEach(function (ws) { protocol.send(ws, t, payload); });
+    if (room.spectators) room.spectators.forEach(function (ws) { protocol.send(ws, t, payload); });
+  });
 };
 
 RoomManager.prototype.touch = function (room) {
@@ -678,6 +683,10 @@ RoomManager.prototype.pumpMovement = function (room) {
       room.pumping = false; return;
     }
     if (room.campaign && (!self.campaignConnected(room) || room.campaign.terminal)) { room.pumping = false; return; }
+    if (room.campaign) return timing.run('move_step', undefined, advance);
+    return advance();
+  };
+  var advance = function () {
     var before = room.game;
     var captured = Replay.capture(self.E, function () { return self.E.advanceMove(before, null); });
     var next = captured.state;
@@ -982,11 +991,14 @@ RoomManager.prototype.shutdown = function () {
 RoomManager.prototype.persistNow = function () {
   if (!this.db || !this.db.saveRooms) return Promise.resolve();
   var self = this, arr = [];
-  Object.keys(this.rooms).forEach(function (code) {
-    var room = self.rooms[code];
-    if (room && room.status !== 'ended') arr.push(serializeRoom(self.D, room));
+  timing.span('snapshot.collect', function () {
+    Object.keys(self.rooms).forEach(function (code) {
+      var room = self.rooms[code];
+      if (room && room.status !== 'ended') arr.push(serializeRoom(self.D, room));
+    });
   });
-  return this.db.saveRooms(arr, { durable: !!this._campaignUsed });
+  timing.counter('snapshotRooms', arr.length);
+  return timing.span('snapshot.save', () => this.db.saveRooms(arr, { durable: !!this._campaignUsed }));
 };
 
 // Boot-time restore (index.js calls this after db.init). Rebuild rooms with no connections; seats

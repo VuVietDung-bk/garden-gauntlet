@@ -12,6 +12,7 @@ const http = require('http');
 const { WebSocketServer } = require('ws');
 const { serveStatic } = require('./static');
 const protocol = require('./protocol');
+const timing = require('./campaign-timing');
 
 // Shared rules code (single source of truth in /shared). require caches by path, so the D
 // object the engine sees is the very same one loadMaps() populates below.
@@ -66,7 +67,10 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(campaign.envelope));
     return;
   }
-  if (rest.owns(url)) { rest.handle(req, res); return; }   // REST (auth / me / matches / presets)
+  if (rest.owns(url)) {
+    if (url === '/campaign/progress') return timing.run('campaign_progress', undefined, () => rest.handle(req, res));
+    return rest.handle(req, res);
+  }   // REST (auth / me / matches / presets)
   serveStatic(req, res);                                    // everything else is a static file
 });
 
@@ -84,7 +88,15 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     const msg = protocol.parse(raw.toString());
     if (!msg) { protocol.error(ws, 'bad_message', 'expected JSON with a "t" field'); return; }
-    onMessage(ws, msg);
+    const traceId = timing.extract(msg);
+    // Campaign requests trace their asynchronous task inside the room handler.
+    if (msg.t.startsWith('campaign_') || msg.t === 'create_campaign' || msg.t === 'resume_campaign') {
+      onMessage(ws, msg);
+    } else if (traceId || rooms.roomOf(ws)?.campaign) {
+      timing.run(msg.t, traceId, () => onMessage(ws, msg));
+    } else {
+      onMessage(ws, msg);
+    }
   });
 
   ws.on('close', () => { rooms.onClose(ws); });
@@ -96,7 +108,7 @@ wss.on('connection', (ws) => {
 function onMessage(ws, msg) {
   if (shuttingDown) { protocol.error(ws, 'server_restarting', 'The server is restarting. Reconnect shortly.'); return; }
   if (msg.t === 'ping') { protocol.send(ws, 'pong', { at: Date.now() }); return; }
-  if (msg.t === 'auth') { handleWsAuth(ws, msg); return; }
+  if (msg.t === 'auth') return handleWsAuth(ws, msg);
   // Spend an intent token before touching game state (§15.4): a wedged/malicious client can't
   // flood the room and starve `drive`. Other message types (lobby edits, join) are low-rate.
   if (msg.t === 'intent' && !wsBucket.take(ws._bucket)) { protocol.error(ws, 'rate_limited', 'slow down'); return; }
@@ -110,9 +122,9 @@ function handleWsAuth(ws, msg) {
   const request=ws._authRequest=(ws._authRequest||0)+1;
   var payload = msg.token && auth.verify(msg.token, db.secret());
   if (!payload || payload.typ !== 'access') { ws.userId = null; protocol.error(ws, 'bad_token', 'not signed in'); return; }
-  db.findUserById(payload.sub).then(async function (u) {
+  return timing.span('auth.account', () => db.findUserById(payload.sub)).then(async function (u) {
     if (!u) { ws.userId = null; protocol.error(ws, 'bad_token', 'unknown user'); return; }
-    const unlocked=(await db.listUnlockedBots(u.id)).map(p=>p.botId);
+    const unlocked=(await timing.span('auth.unlocks', () => db.listUnlockedBots(u.id))).map(p=>p.botId);
     if(ws._authRequest!==request||ws.readyState!==1)return;
     const active = rooms.roomOf(ws);
     if (active?.campaign && rooms.seatOf(ws, active)?.userId !== u.id) { protocol.error(ws, 'account_locked', 'Leave the current Campaign before changing accounts.'); return; }
