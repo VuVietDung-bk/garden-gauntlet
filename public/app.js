@@ -4641,13 +4641,15 @@
       return entry.prerequisites.filter(function(id) { return !hasWin(id); });
     }
     function hasBoss(entry) { return runtime.profiles.includes(entry.boss.profileId); }
+    function canSelectStage(entry) {
+      return hasBoss(entry) && (!entry.prerequisites.length || !!progress.value && !missingStages(entry).length);
+    }
 
-    var eligible = progress.value && (runtime?.solo || runtime?.coop) ? stages.filter(function(entry) {
-      return hasBoss(entry) && !missingStages(entry).length;
-    }) : [];
+    var eligible = progress.value && (runtime?.solo || runtime?.coop) ? stages.filter(canSelectStage) : [];
     var nextStage = eligible.find(function(entry) { return !hasWin(entry.id); })
       || eligible.find(function(entry) { return record(entry.id).soloBest < 5; });
-    var stage = stages.find(function(entry) { return entry.id === selection?.stageId; }) || nextStage || eligible.at(-1) || stages[0];
+    var stage = stages.find(function(entry) { return entry.id === selection?.stageId && canSelectStage(entry); })
+      || nextStage || eligible.at(-1) || stages.find(canSelectStage) || stages[0];
     var challengeIds = stage && stage.id === selection?.stageId ? stage.challenges.filter(function(challenge) {
       return selection.challengeIds.includes(challenge.id);
     }).map(function(challenge) { return challenge.id; }) : [];
@@ -4740,15 +4742,19 @@
             <nav class="campaign-stages" aria-label="Campaign stages">
               ${orderedStages.map(function(entry) {
                 var saved = record(entry.id);
-                var label = !hasBoss(entry) ? 'Unavailable' : progress.value && missingStages(entry).length ? 'Locked'
+                var available = hasBoss(entry), selectable = canSelectStage(entry);
+                var locked = available && !selectable && !!progress.value;
+                var label = !available ? 'Unavailable' : locked ? 'Locked' : !selectable ? 'Progress unverified'
                   : entry === nextStage ? 'Up next' : '';
+                var requirements = locked ? missingStages(entry).map(function(id) { return catalog.getStage(id).name; }) : [];
                 return html`<button key=${entry.id} class="campaign-stage btn-ghost" data-stage=${entry.id}
-                  aria-pressed=${entry.id === stage.id} onClick=${function() { selectStage(entry); }}>
+                  aria-pressed=${entry.id === stage.id} disabled=${!selectable} onClick=${function() { selectStage(entry); }}>
                   <${CampaignBossPortrait} boss=${entry.boss} />
                   <span class="campaign-stage-name"><strong>${entry.order}. ${entry.name}</strong>
-                    ${progress.value ? html`<${CampaignStars} solo=${saved.soloBest} coop=${saved.coopBest} />` : null}
+                    ${requirements.length ? html`<small class="stage-requirements">Win each: ${requirements.join(', ')}</small>`
+                      : progress.value ? html`<${CampaignStars} solo=${saved.soloBest} coop=${saved.coopBest} />` : null}
                   </span>
-                  ${label ? html`<small class="stage-lock">${label}</small>` : null}
+                  ${label ? html`<small class="stage-lock">${locked ? html`<span aria-hidden="true">🔒︎</span>` : null}${label}</small>` : null}
                 </button>`;
               })}
             </nav>
@@ -4800,12 +4806,6 @@
             <p class="campaign-star-preview" role="status">${challengeIds.length}/${maxChallenges} challenges selected · ${challengeIds.length+1} ${challengeIds.length ? 'stars' : 'star'} on a win</p>
             ${blocked || modeNotice ? html`<p class="field-note" role="status">${blocked || modeNotice}</p>` : null}
             <${SetupActions}>
-              ${blocked && missing.length && !campaignDisabled ? missing.map(function(entry) {
-                return html`<button key=${entry.id} class="btn-ghost" onClick=${function() {
-                  selectStage(entry);
-                  document.getElementById('campaign-stage-title')?.focus({ preventScroll: true });
-                }}>Go to ${entry.name}</button>`;
-              }) : null}
               <button class="btn-primary" disabled=${!canPlay || !runtime.solo} onClick=${function() { play('solo'); }}>Play solo</button>
               <button class="btn-ghost" disabled=${!canPlay || !runtime.coop} onClick=${function() { play('coop'); }}>Invite friends</button>
               <button class="btn-ghost" onClick=${function() { setShowRules(true); }}>Stage rules</button>

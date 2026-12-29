@@ -1542,7 +1542,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .campaign-stage-name .campaign-star { font-size: 17px; }
 .campaign-stage-details .campaign-stage-heading { min-width: 0; }
 .setup-rule-list dd { overflow-wrap: anywhere; }
-.campaign-stage .stage-lock { color: var(--muted); margin: 0; }
+.campaign-stage .stage-lock { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); margin: 0; }
+.campaign-stage .stage-requirements { margin-top: 2px; }
 .campaign-boss-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .campaign-boss-heading > div { min-width: 0; }
 .campaign-boss-heading .campaign-boss-portrait { width: 48px; height: 48px; flex: none; }

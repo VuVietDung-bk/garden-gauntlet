@@ -52,6 +52,12 @@ if(process.env.GG_CAMPAIGN_TEST_SERVER==='1' && process.send){
     assert(await button.evaluate(el=>el===document.activeElement));
   }
   const stat=(dialog,key)=>dialog.locator('[data-stat="'+key+'"] td').allTextContents();
+  const hard=page.locator('.campaign-stage[data-stage="campaign-hard"]');
+  await hard.getByText('Locked',{exact:false}).waitFor();
+  assert(await hard.isDisabled());
+  await page.route('**/campaign/progress',route=>route.fulfill({json:{progress:service.catalog.listStages().slice(0,4).map(entry=>({...P.empty(entry.id),soloBest:1}))}}));
+  await page.reload();
+  await stage('campaign-baby');
   await selectAll();assert(await page.getByRole('button',{name:'Play solo',exact:true}).isEnabled());
   await stageRules(page,async d=>{assert.deepEqual(await stat(d,'startGold'),['50','150']);assert.deepEqual(await stat(d,'passiveIncome'),['4','5']);await d.getByText('Shop unlock unavailable',{exact:true}).waitFor();});
   await stage('campaign-easy');await selectAll();
@@ -60,7 +66,7 @@ if(process.env.GG_CAMPAIGN_TEST_SERVER==='1' && process.send){
   await stageRules(page,async d=>{await d.getByText('Starts at checkpoint 2 with 2/3 checkpoints visited',{exact:true}).waitFor();assert((await d.locator('.campaign-resources').innerText()).includes('Antidote ×10'));});
   await stage('campaign-hard');await selectAll();
   await stageRules(page,async d=>{assert.deepEqual(await stat(d,'maxHp'),['150','300']);assert((await d.locator('.campaign-world-settings').innerText()).includes('500 sun'));});
-  assert(await page.getByRole('button',{name:'Play solo',exact:true}).isDisabled());checks.push('All four stage previews show exact map/laps, roles and challenge effects; unlocked stages are playable and prerequisite locks remain enforced');
+  assert(await page.getByRole('button',{name:'Play solo',exact:true}).isEnabled());checks.push('A locked stage cannot be selected; with prerequisite progress, all four stage previews show the exact map/laps, roles and challenge effects');
   await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(dir,'catalogue-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const box=await page.locator('.campaign-challenge').first().boundingBox();assert(box.width<=390);await page.screenshot({path:path.join(dir,'catalogue-narrow.png'),fullPage:true});checks.push('390px layout, selected challenge and resolved stats remain readable without horizontal overflow');
   await page.getByRole('button',{name:'Home',exact:true}).click();await page.getByRole('button',{name:/Local hotseat/}).click();await page.getByRole('button',{name:'Start game',exact:true}).click();await page.locator('.game').waitFor();checks.push('Catalogue back navigation and existing Local start still work');

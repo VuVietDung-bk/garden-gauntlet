@@ -86,23 +86,24 @@ async function main() {
         assert(await page.getByText('0/25 stars', { exact: true }).isVisible());
         assert.equal(await selected(page).getAttribute('data-stage'), 'campaign-baby');
         assert.equal(await page.locator('.campaign-stages button').first().getAttribute('data-stage'), 'campaign-baby');
-        await show(page, 'campaign-easy');
-        await page.getByText(/To host this stage, earn at least one star in each prerequisite: Baby/).waitFor();
-        assert(await play(page).isDisabled());
-        assert(await invite(page).isDisabled());
-        await overallScroll(button(page, 'Go to Baby'));
+        const easy = page.locator('.campaign-stage[data-stage="campaign-easy"]');
+        await easy.getByText('Locked', { exact: false }).waitFor();
+        await easy.getByText('Win each: Baby', { exact: true }).waitFor();
+        assert(await easy.isDisabled());
+        const eris = page.locator('.campaign-stage[data-stage="campaign-eris"]');
+        assert(await eris.isDisabled());
+        await eris.getByText('Win each: Baby, Easy, Medium, Hard', { exact: true }).waitFor();
+        const erisBox = await eris.boundingBox();
+        await page.mouse.click(erisBox.x + erisBox.width / 2, erisBox.y + erisBox.height / 2);
+        assert.equal(await detail(page).getAttribute('data-stage'), 'campaign-baby');
+        assert.equal(await button(page, /^Go to /).count(), 0);
+        await overallScroll(eris);
         await screenshot(page, 'locked-' + viewport.height);
-        await button(page, 'Go to Baby').click();
-        assert.equal(await selected(page).getAttribute('data-stage'), 'campaign-baby');
 
         for (const runType of ['solo', 'coop']) {
           for (let count = 0; count <= 4; count++) {
-            if ((await selected(page).getAttribute('data-stage')) === 'campaign-baby') {
-              await show(page, 'campaign-easy');
-            }
-            await show(page, 'campaign-baby');
             const boxes = detail(page).getByRole('checkbox');
-            for (let i = 0; i < count; i++) await boxes.nth(i).check();
+            for (let i = 0; i < expectedBaby.length; i++) await boxes.nth(i).setChecked(i < count);
             assert.equal(await selectionCount(page), count);
             await page.getByRole('status').filter({ hasText: new RegExp(count + '/4 challenges selected · ' + (count + 1) + ' star') }).waitFor();
             const launchButton = runType === 'solo' ? play(page) : invite(page);
@@ -170,20 +171,22 @@ async function main() {
         assert.equal(portrait.height, loadingPortrait.height);
         assert(await play(page).isDisabled());
         assert(await invite(page).isDisabled());
-        await show(page, 'campaign-medium');
-        await page.getByText('Start at checkpoint 2', { exact: true }).waitFor();
-        await detail(page).getByRole('checkbox', { name: /Checkpoint head start/ }).check();
+        const medium = page.locator('.campaign-stage[data-stage="campaign-medium"]');
+        assert(await medium.isDisabled());
+        await medium.getByText('Progress unverified', { exact: true }).waitFor();
+        await detail(page).getByRole('checkbox', { name: /Triple starting sun/ }).check();
         failProgress = false;
         await button(page, 'Try again').click();
         await renderReady(page);
         assert(catalogValidators.some(Boolean), 'retries send the catalogue ETag');
-        assert.equal(await detail(page).getAttribute('data-stage'), 'campaign-medium');
+        assert.equal(await detail(page).getAttribute('data-stage'), 'campaign-baby');
         assert.equal(await selectionCount(page), 1);
-        assert(await play(page).isDisabled());
+        assert(await play(page).isEnabled());
         await button(page, 'Stage rules').click();
-        await page.getByRole('dialog').getByText('Starts at checkpoint 2 with 2/3 checkpoints visited', { exact: true }).waitFor();
+        await page.getByRole('dialog').getByText('Triple starting sun', { exact: true }).waitFor();
         await page.keyboard.press('Escape');
         await noScroll(page);
+        report.checks.push('Locked stages have readable prerequisites, ignore clicks, and add no Go to buttons');
         report.checks.push('Cold preview reserves portrait space; separate catalogue/progress failures retry using ETag and keep stage/challenge');
       } finally { release(); await context.close(); }
     }
@@ -221,6 +224,7 @@ async function main() {
         await server.call('fail-result', { fail: false });
         await selected(standby).getByRole('img', { name: '2 Solo blue stars, 0 Co-op gold stars, 3 Not earned' }).waitFor();
         assert.equal(await standby.locator('.campaign-stage').first().getAttribute('data-stage'), 'campaign-easy');
+        assert(await standby.locator('.campaign-stage').first().isEnabled());
         await standby.waitForFunction(() => document.activeElement?.matches('.campaign-challenge input:checked'));
         await noScroll(standby);
         await screenshot(standby, 'record-and-next');
@@ -269,17 +273,16 @@ async function main() {
         });
         await openCatalogue(guest.page);
         await renderReady(guest.page);
-        await show(guest.page, 'campaign-eris');
-        await guest.page.getByText(/To host this stage, earn at least one star.*Eris is unavailable on this server/).waitFor();
-        await guest.page.locator('.campaign-stage[aria-pressed=true]').getByText('Unavailable', { exact: true }).waitFor();
-        assert(await play(guest.page).isDisabled());
-        assert(await invite(guest.page).isDisabled());
+        const eris = guest.page.locator('.campaign-stage[data-stage="campaign-eris"]');
+        await eris.getByText('Unavailable', { exact: true }).waitFor();
+        assert(await eris.isDisabled());
+        assert.equal(await detail(guest.page).getAttribute('data-stage'), 'campaign-baby');
         await guest.page.unroute('**/campaign/catalog');
         await button(guest.page, 'Home').click();
         await openCatalogue(guest.page);
         await renderReady(guest.page);
-        await show(guest.page, 'campaign-eris');
-        await guest.page.getByText(/To host this stage, earn at least one star/).waitFor();
+        await eris.getByText('Win each: Baby, Easy, Medium, Hard', { exact: true }).waitFor();
+        assert(await eris.isDisabled());
         assert(await guest.page.getByText('An invite lets you play the host’s stage at any progress.').isVisible());
         const field = guest.page.getByRole('textbox', { name: 'Campaign room code' });
         await overallScroll(field);
