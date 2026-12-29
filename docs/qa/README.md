@@ -9,6 +9,12 @@ trong giao diện để thu thập thêm dữ liệu riêng.
 | Hồ sơ | Phạm vi |
 | --- | --- |
 | [Campaign](campaign/README.md) | CP11: 1.200 ván, năm màn×16 challenge mask×3 party×5 seed; không có lỗi/cap |
+| [UX00 và PERF01](perf01.md) | Bố cục ngoài ván, đối chứng Start và hướng dẫn đọc trace Campaign |
+| [UX05–UX07](ux05-ux07.md) | Account, Guide, Map Maker, cuộn trước/sau, zoom 200% và ảnh đối chứng màn đấu |
+| [UX03–UX04](ux03-ux04.md) | Home, bootstrap, Local, Online và Watch qua luồng thật trên laptop |
+| [UX02](ux02.md) | Lobby Campaign, luồng mời, lỗi mạng, Ready/Start và lưu kết quả |
+| [UX01](ux01.md) | Campaign catalogue, 20 lượt chọn và mở ván hoặc phòng ở hai khung laptop |
+| [UX-L](ux-l.md) | 27 lượt kiểm trọn luồng trên laptop, đối chiếu cuộn trang và focus |
 | [Eris](eris/README.md) | CP09: 624 ván paired, policy đã đóng băng; prefix Warp sửa sau được ghi riêng |
 | [Hard lịch sử](history/hard/results.md) | 1.000 ván RNG gốc trước Campaign; giữ seed, source và thống kê |
 | [Easy lịch sử](history/easy/results.md) | 2.000 ván Baby/Easy/Medium, mỗi nguồn đúng manifest |

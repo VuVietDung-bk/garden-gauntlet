@@ -2,10 +2,11 @@
 const C=require('../shared/campaign');
 const P=require('../shared/campaign-progress');
 const rulesVersion=require('../scripts/rules-version');
+const {compatibleRules}=require('./campaign-rule-compatibility');
 const copy=value=>JSON.parse(JSON.stringify(value));
 function error(code,message){return Object.assign(new Error(message),{code});}
 async function validatePlan(input){
-  const plan=await C.restoreAttempt(input,rulesVersion());
+  const plan=await C.restoreAttempt(input,compatibleRules(rulesVersion(),input?.rulesSnapshot));
   return copy(plan);
 }
 function attemptData(plan){

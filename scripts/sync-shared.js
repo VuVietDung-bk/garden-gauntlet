@@ -18,8 +18,27 @@ function syncShared() {
     if (!fs.existsSync(src)) { console.error('Missing shared/' + f); process.exit(1); }
     fs.copyFileSync(src, path.join(gameDir, f));
   });
+  const vendors = {
+    'react.js': ['react', 'umd/react.production.min.js'],
+    'react-dom.js': ['react-dom', 'umd/react-dom.production.min.js'],
+    'htm.js': ['htm', 'dist/htm.umd.js']
+  };
+  for (const [file, [name, spec]] of Object.entries(vendors)) {
+    const packageDir = path.join(__dirname, '..', 'node_modules', name);
+    fs.copyFileSync(path.join(packageDir, spec), path.join(gameDir, file));
+    fs.copyFileSync(path.join(packageDir, 'LICENSE'), path.join(gameDir, name + '.LICENSE.txt'));
+  }
+  const mapsDir = path.resolve(gameDir, '..', 'maps');
+  const mapIds = JSON.parse(fs.readFileSync(path.join(mapsDir, 'index.json'), 'utf8')).maps;
+  const { buildMap } = require('../shared/maps');
+  const index = mapIds.map(id => {
+    const map = buildMap(JSON.parse(fs.readFileSync(path.join(mapsDir, id + '.json'), 'utf8')));
+    return { id, name: map.name, blurb: map.blurb, tiles: map.tiles.length, checkpoints: map.checkpoints.length,
+      forks: map.tiles.filter(tile => tile.out.length > 1).length };
+  });
+  fs.writeFileSync(path.join(gameDir, 'map-index.json'), JSON.stringify(index));
   fs.writeFileSync(path.join(gameDir, 'rules.js'), 'window.GGReplayRules=' + JSON.stringify(require('./rules-version')()) + ';\n');
-  return FILES.length + 1;
+  return FILES.length + 8;
 }
 
 if (require.main === module) {

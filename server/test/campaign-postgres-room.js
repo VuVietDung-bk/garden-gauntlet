@@ -10,8 +10,14 @@ async function main(){
   const make=async()=>{const db=new PostgresStore(target.href,{matchMax:5,avatarMax:200000});stores.push(db);await db.init();return db;};
   const db=await make(),service=await loadCampaign(),u=await db.createUser({email:'room@example.test',passHash:'h',salt:'s',displayName:'PG Player'});
   const ws={connId:1,userId:u.id,userName:u.displayName,readyState:1,send(){}},rm=new Rooms({D,E,AI,db,campaign:service});managers.push(rm);rm.drive=()=>{};
+  const sibling = { code: 'OTHER', status: 'lobby', mapId: 'large', createdAt: Date.now(), seq: 3 };
+  await db.saveRooms([sibling]);
   await rm.createCampaign(ws,{stageId:'campaign-baby',challengeIds:[],runType:'solo'});const room=rm.roomOf(ws),state=JSON.parse(JSON.stringify(room.game));
-  assert.deepEqual(await db.getCampaignPlan(room.campaign.plan.attemptId),room.campaign.plan);await rm.shutdown();
+  assert.deepEqual(await db.getCampaignPlan(room.campaign.plan.attemptId),room.campaign.plan);
+  const beforeShutdown=await make();
+  assert.deepEqual(beforeShutdown.loadRooms().find(saved=>saved.code===sibling.code),sibling);
+  assert.deepEqual(beforeShutdown.loadRooms().find(saved=>saved.code===room.code).game,state);
+  await rm.shutdown();
   const restartedDb=await make(),restored=new Rooms({D,E,AI,db:restartedDb,campaign:service});managers.push(restored);restored.drive=()=>{};
   assert.equal(await restored.restore(restartedDb.loadRooms()),1);const current=restored.rooms[room.code];assert.deepEqual(current.game,state);assert.equal(current.campaign.plan.attemptId,room.campaign.plan.attemptId);
   const back={...ws,connId:2};restored.handle(back,{t:'join_room',code:room.code,resumeToken:room.seats[0].resumeToken});assert.deepEqual(current.game,state);

@@ -1,3 +1,4 @@
+const timing = require('./campaign-timing');
 /*
  * REST endpoints (ONLINE_PLAN.md §8.1, §9) over the built-in http server — no Express.
  *   POST /auth/register  {email,password,displayName,avatar}  -> {user, accessToken, refreshToken}
@@ -126,11 +127,11 @@ function createRest(db) {
       }
 
       if (url === '/campaign/progress' || url.indexOf('/campaign/attempts/') === 0) {
-        var campaignUser = await currentUser(req);
+        var campaignUser = await timing.span('progress.account',()=>currentUser(req));
         if (!campaignUser) return sendJson(res, 401, { error: 'unauthorized' });
         res.setHeader('Cache-Control', 'no-store');
         if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' });
-        if (url === '/campaign/progress') return sendJson(res, 200, await db.getCampaignOverview(campaignUser.id));
+        if (url === '/campaign/progress') return sendJson(res, 200, await timing.span('progress.read',()=>db.getCampaignOverview(campaignUser.id)));
         var attempt = await db.getCampaignAttemptForUser(url.slice('/campaign/attempts/'.length), campaignUser.id);
         return sendJson(res, attempt ? 200 : 404, attempt ? { attempt: attempt } : { error: 'not_found' });
       }
@@ -168,8 +169,14 @@ function createRest(db) {
       if (url === '/maps') {
         if (method === 'GET') {
           var gu = await currentUser(req);
-          var pub = (await db.listPublicMaps(100)).map(mapWire);
-          var mine = gu ? (await db.listMapsForUser(gu.id)).map(mapWire) : [];
+          var summary = new URL(req.url, 'http://localhost').searchParams.get('view') === 'picker';
+          function mapItem(record) {
+            var map = mapWire(record);
+            if (summary) delete map.json;
+            return map;
+          }
+          var pub = (await db.listPublicMaps(100)).map(mapItem);
+          var mine = gu ? (await db.listMapsForUser(gu.id)).map(mapItem) : [];
           return sendJson(res, 200, { mine: mine, public: pub });
         }
         if (method === 'POST') {

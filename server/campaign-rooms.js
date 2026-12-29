@@ -68,8 +68,17 @@ function install(Rooms){
       // Gate mode and handler support BEFORE preparing any live state/DB attempt.
       const availability=catalog.availability(stage.id,selection,this.campaignService.runtime,msg.runType);
       if(!availability.playable)deny('unsupported_runtime','This mode or challenge is not available yet.');
-      const progress=await timing.span('host.progress',()=>this.db.getCampaignProgress(userId));
-      if(stage.prerequisites.some(id=>!progress.some(p=>p.stageId===id&&Math.max(p.soloBest,p.coopBest)>=1)))deny('stage_locked','Earn a star in each prerequisite stage first.');
+      if (party && this.db.checkCampaignStartAccess) {
+        const access = await timing.span('start.accountAndProgress', () =>
+          this.db.checkCampaignStartAccess(userId, party.map(seat => seat.userId), stage.prerequisites));
+        if (!access.allAccounts) deny('unknown_account', 'A player account is unavailable.');
+        if (!access.qualified) deny('stage_locked', 'Earn a star in each prerequisite stage first.');
+      } else {
+        const known = party ? await timing.span('start.accounts', () =>
+          Promise.all(party.map(seat => this.db.findUserById(seat.userId)))) : [];
+        if (known.some(user => !user)) deny('unknown_account', 'A player account is unavailable.');
+        if (!await this.campaignCanHost(userId, stage)) deny('stage_locked', 'Earn a star in each prerequisite stage first.');
+      }
       timing.counter('partySize',spec.participants.length);
       const plan=await timing.span('plan.prepare',()=>catalog.prepareAttempt(spec,this.campaignService.runtime));
       timing.counter('mapTiles',plan.mapSnapshot.tiles.length);
@@ -96,8 +105,19 @@ function install(Rooms){
       if(ws.readyState!==1||ws.userId!==userId){human.connId=null;await this.finishCampaign(room,{outcome:'abandoned',winnerPlayerId:null,finishedAt:Date.now(),reason:'disconnected-before-start'});return;}
       if(ws.spectateCode)this.stopSpectating(ws);
       if(party){if(partyRoom.reapTimer)clearTimeout(partyRoom.reapTimer);for(const seat of room.seats.filter(s=>s.kind==='human'))this.attach(partyRoom.conns.get(seat.connId),room,seat.slot);}else this.attach(ws,room,0);
-      try{await this.persistNow();}catch(error){this.interruptCampaign(room,'initial-snapshot-failed');throw error;}
-      room.campaign.starting=false;this.touch(room);this.broadcastRoom(room);this.broadcast(room,'state',{game:room.game,seq:0});this.drive(room);
+      try {
+        await this.persistCampaignStart(room);
+      } catch (error) {
+        for (const connection of room.conns.values()) {
+          if (connection !== ws) protocol.error(connection,'campaign_start_failed','The stage could not be saved. Return to the catalogue to try again.');
+        }
+        room.campaign.closeAfterSave=true;
+        this.interruptCampaign(room,'initial-snapshot-failed');
+        throw error;
+      }
+      if(room.campaign.terminal)return;
+      room.campaign.starting=false;this.touch(room);this.broadcastRoom(room);
+      this.broadcast(room,'state',{game:room.game,seq:room.seq});this.drive(room);
     }finally{this._campaignStartingUsers.delete(userId);}
   };
   Rooms.prototype.joinCampaign=function(ws,msg,room){
@@ -106,6 +126,10 @@ function install(Rooms){
     if(!ws.userId||!seat){protocol.error(ws,'campaign_seat_owned','Sign in to the account that started this Campaign.');return true;}
     if(msg.resumeToken&&msg.resumeToken!==seat.resumeToken){protocol.error(ws,'cannot_resume','That resume token is not valid.');return true;}
     if(this.roomOf(ws)&&this.roomOf(ws)!==room){protocol.error(ws,'already_in_room','Leave your current room first.');return true;}
+    if(room.campaign.starting&&room.campaign.terminal){
+      protocol.error(ws,'campaign_start_failed','The stage could not be saved. Return to the catalogue to try again.');
+      return true;
+    }
     const replacesHost=room.hostConnId===seat.connId;
     if(seat.connId!==null&&seat.connId!==ws.connId){const old=room.conns.get(seat.connId);if(old){old.roomCode=null;old.slot=null;protocol.error(old,'seat_reclaimed','Your Campaign was resumed in another connection.');}room.conns.delete(seat.connId);}
     if(ws.spectateCode)this.stopSpectating(ws);
@@ -113,7 +137,9 @@ function install(Rooms){
     // Store ownership/tick state independently of connection IDs. CP07 owns the
     // skip/upkeep engine; a single returning human releases the restore wait.
     if(room.campaign.plan.runType==='coop'){room.campaign.restoreWait=false;this.campaignTransition(room,{type:'participation',playerId:seat.playerId,petrified:false},g=>this.E.setParticipation(g,seat.playerId,false));}
-    this.touch(room);this.broadcastRoom(room);protocol.send(ws,'state',{game:room.game,seq:room.seq});
+    this.touch(room);
+    if(room.campaign.starting)return true;
+    this.broadcastRoom(room);protocol.send(ws,'state',{game:room.game,seq:room.seq});
     if(room.campaign.terminal&&!room.campaign.receipt)this.finishCampaign(room);else this.drive(room);
     return true;
   };
@@ -133,6 +159,7 @@ function install(Rooms){
     if(!c.terminal)c.terminal=R.validateResult(c.plan,result||R.resultForGame(c.plan,room.game));
     if(room.aiTimer){clearTimeout(room.aiTimer);room.aiTimer=null;}
     room._campaignFinishPromise=timing.run('campaign_result',undefined,async()=>{
+      const savingAt=performance.now();
       c.saveStatus='saving';this.broadcastRoom(room);
       try{
         // Keep the terminal game in live_rooms until its own durable queue is
@@ -141,6 +168,7 @@ function install(Rooms){
         await timing.span('result.queue',()=>this.db.queueCampaignResult(c.plan.attemptId,c.terminal));c.queued=true;
         const receipt=await timing.span('result.commit',()=>this.db.completeCampaignAttempt(c.plan.attemptId));
         c.receipt=receipt;c.saveStatus='saved';room.status='ended';
+        timing.counter('resultSavedMs',Math.round((performance.now()-savingAt)*100)/100);
         this.broadcastRoom(room);this.broadcast(room,'ended',{winnerSlot:room.game.winner===null?null:this.slotOfPlayer(room,room.game.winner)});
         if(room.game.winner!==null)this.recordMatch(room);
         await this.persistNow();

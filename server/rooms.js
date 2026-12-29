@@ -104,17 +104,30 @@ function seatWire(s) {
     profileId:s.profileId||null,profileVersion:s.profileVersion||null,userId: s.userId, playerId: s.playerId };
 }
 
+function changeLobbySetup(room, label) {
+  room.setupRevision = (room.setupRevision || 0) + 1;
+  room.setupChange = label;
+  for (const seat of room.seats) if (seat.kind === 'human') seat.ready = false;
+}
+
 RoomManager.prototype.roomView = function (room) {
   var hostSlot = null;
+  var map = room.game?.map || this.D.MAPS[room.mapId];
   room.seats.forEach(function (s) { if (s.connId !== null && s.connId === room.hostConnId) hostSlot = s.slot; });
   return {
     code: room.code, status: room.status, aiLevels: this.availableAiLevels(),botProfiles:this.profileChoices(room),
     aiLevelVersion: this.D.AI_LEVEL_VERSION, mapId: room.mapId,
-    mapName: (room.game?.map||this.D.MAPS[room.mapId] || {}).name || room.mapId,
+    mapName: map?.name || room.mapId,
     hostId: room.hostConnId, hostSlot: hostSlot, targetLaps: room.targetLaps, config: room.config,
     aiTakeover: room.aiTakeover !== false,
     allowSpectators: room.allowSpectators !== false,
     spectators: room.spectators ? room.spectators.size : 0,
+    ...(room.status === 'lobby' && !room.campaign ? {
+      setupRevision: room.setupRevision || 0, setupChange: room.setupChange,
+      mapStats: map ? { tiles: map.tiles.length, checkpoints: map.checkpoints.length,
+        forks: map.tiles.filter(tile => tile.out.length > 1).length,
+        pathTiles: map.tiles.filter(tile => tile.kind !== 'start' && tile.kind !== 'checkpoint').length } : undefined
+    } : {}),
     seats: room.seats.map(seatWire)
   };
 };
@@ -130,6 +143,7 @@ RoomManager.prototype.aiReport = function () {
 // Send the room snapshot to one connection, tagged with which slot is theirs and that seat's
 // private resume token (so the client can rejoin this exact seat after a disconnect — §7).
 RoomManager.prototype.sendRoom = function (ws, room) {
+  if (room.campaign?.starting) return;
   var youSlot = null, youToken = null;
   room.seats.forEach(function (s) { if (s.connId === ws.connId) { youSlot = s.slot; youToken = s.resumeToken; } });
   var v = this.roomView(room);
@@ -147,6 +161,7 @@ RoomManager.prototype.broadcastRoom = function (room) {
 };
 
 RoomManager.prototype.broadcast = function (room, t, payload) {
+  if (room.campaign?.starting) return;
   timing.span('broadcast.'+t, function () {
     room.conns.forEach(function (ws) { protocol.send(ws, t, payload); });
     if (room.spectators) room.spectators.forEach(function (ws) { protocol.send(ws, t, payload); });
@@ -248,7 +263,9 @@ RoomManager.prototype.joinRoom = function (ws, msg) {
   var code = (msg.code || '').toUpperCase();
   var room = this.rooms[code];
   if (!room) { protocol.error(ws, 'no_such_room', 'no room with code ' + code); return true; }
+  if (room.campaign && msg.ordinaryOnly === true) { protocol.error(ws, 'not_online_room', 'This code belongs to Campaign.'); return true; }
   if (room.campaign) return this.joinCampaign(ws, msg, room);
+  if (msg.campaignOnly === true) { protocol.error(ws, 'not_campaign', 'That code belongs to an Online room.'); return true; }
 
   // Returning player: if a seat in this room already belongs to this ACCOUNT, reclaim it — a
   // "rejoin by code" that works in the lobby OR mid-game. This is what lets someone who left (or
@@ -309,6 +326,13 @@ RoomManager.prototype.rejoin = function (ws, msg) {
   for (var i = 0; i < room.seats.length; i++) if (room.seats[i].resumeToken && room.seats[i].resumeToken === msg.resumeToken) { seat = room.seats[i]; break; }
   if (!seat) { protocol.error(ws, 'cannot_resume', 'your seat is no longer available'); return true; }
 
+  const previous = seat.connId;
+  if (previous !== null && previous !== ws.connId) {
+    const old = room.conns.get(previous);
+    if (old) { old.roomCode = null; old.slot = null; }
+    room.conns.delete(previous);
+    if (room.hostConnId === previous) room.hostConnId = ws.connId;
+  }
   seat.connId = ws.connId;
   this.attach(ws, room, seat.slot);
   if (room.hostConnId === null) room.hostConnId = ws.connId;   // nobody hosting -> you host
@@ -369,6 +393,7 @@ RoomManager.prototype.lobbySet = function (ws, msg) {
     t.kind = kind;
     Appearance.assignBotAvatars(room.seats);
     t.ready = kind === 'ai';
+    changeLobbySetup(room, 'The host changed the roster');
     t.connId = null;
     this.touch(room); this.broadcastRoom(room);
     return true;
@@ -380,7 +405,12 @@ RoomManager.prototype.lobbySet = function (ws, msg) {
   if (typeof s.accent === 'string') mine.accent = s.accent.slice(0, 16);
   if (typeof s.avatar === 'string') mine.avatar = s.avatar.slice(0, AVATAR_MAX);
   if (typeof s.name === 'string') mine.name = s.name.slice(0, 24);
-  if (typeof s.ready === 'boolean') mine.ready = s.ready;
+  if (typeof s.ready === 'boolean') {
+    if (msg.setupRevision !== undefined && msg.setupRevision !== (room.setupRevision || 0)) {
+      protocol.error(ws, 'stale_ready', 'The room changed. Review the current settings before readying.'); return true;
+    }
+    mine.ready = s.ready;
+  }
   this.touch(room);
   this.broadcastRoom(room);
   return true;
@@ -403,44 +433,44 @@ RoomManager.prototype.applyConfig = function (room, config) {
 };
 
 RoomManager.prototype.lobbyConfig = function (ws, msg) {
-  var room = this.roomOf(ws);
-  if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
-  if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can configure'); return true; }
-  if (room.status !== 'lobby') { protocol.error(ws, 'not_in_lobby', 'game already started'); return true; }
-  var self = this;
-  if (msg.mapJson || msg.mapId) room.mapSelection = (room.mapSelection || 0) + 1;
-  // An uploaded map file (§15.1): validate the inline JSON and use it just for this room, keyed
-  // by room code (ephemeral — never stored to an account). Cleaned up when the room is destroyed.
-  if (msg.mapJson) {
-    var uv = validateMap(msg.mapJson, M);
-    if (!uv.ok) { protocol.error(ws, 'bad_map', 'uploaded map is invalid: ' + uv.error); return true; }
-    var ukey = 'upload:' + room.code;
-    uv.built.id = ukey;
-    this.D.MAPS[ukey] = uv.built;
-    room.mapId = ukey;
+  const room = this.roomOf(ws);
+  const reply = (code, message) => {
+    if (Number.isSafeInteger(msg.setupId)) protocol.send(ws, 'lobby_config_ack', { setupId: msg.setupId, code, message });
+    else if (code) protocol.error(ws, code, message);
+  };
+  if (!room) { reply('not_in_room', 'Join a room first.'); return true; }
+  if (ws.connId !== room.hostConnId || room.status !== 'lobby') { reply('not_host', 'Only the host can edit a waiting room.'); return true; }
+  const selection = room.mapSelection = (room.mapSelection || 0) + 1;
+  room.pendingMap = false;
+  const complete = (mapId, uploaded) => {
+    const before = JSON.stringify([room.mapId, room.targetLaps, room.config, room.aiTakeover, room.allowSpectators]);
+    if (mapId) room.mapId = mapId;
     this.applyRestConfig(room, msg);
+    const after = JSON.stringify([room.mapId, room.targetLaps, room.config, room.aiTakeover, room.allowSpectators]);
+    if (before !== after || uploaded) changeLobbySetup(room, mapId ? 'The host changed the map' : 'The host updated match settings');
     this.touch(room); this.broadcastRoom(room);
-    return true;
-  }
-  if (msg.mapId && msg.mapId !== room.mapId) {
-    if (this.D.MAP_LIST.some(function (entry) { return entry.id === msg.mapId; })) { room.mapId = msg.mapId; }
+    reply();
+  };
+  if (msg.mapJson) {
+    const validation = validateMap(msg.mapJson, M);
+    if (!validation.ok) { reply('bad_map', 'Could not use the uploaded map. ' + validation.error); return true; }
+    const key = 'upload:' + room.code;
+    validation.built.id = key;
+    this.D.MAPS[key] = validation.built;
+    complete(key, true);
+  } else if (msg.mapId && msg.mapId !== room.mapId) {
+    if (this.D.MAP_LIST.some(entry => entry.id === msg.mapId)) complete(msg.mapId);
     else {
-      // A custom map (custom:<id>) the host chose — fetch, access-check, validate & cache it, then
-      // apply the rest of the config and broadcast once it's ready (§15.1).
-      var selection = room.mapSelection;
-      this.materializeMap(ws, msg.mapId, function (err) {
-        if (room.mapSelection !== selection || room.status !== 'lobby' || room.hostConnId !== ws.connId || self.rooms[room.code] !== room) return;
-        if (err) { protocol.error(ws, 'bad_map', err); return; }
-        room.mapId = msg.mapId;
-        self.applyRestConfig(room, msg);
-        self.touch(room); self.broadcastRoom(room);
+      room.pendingMap = true;
+      this.materializeMap(ws, msg.mapId, error => {
+        if (room.mapSelection !== selection || this.rooms[room.code] !== room) return;
+        room.pendingMap = false;
+        if (room.status !== 'lobby' || room.hostConnId !== ws.connId) return;
+        if (error) reply('bad_map', 'Could not change the map. ' + error + '.');
+        else complete(msg.mapId);
       });
-      return true;
     }
-  }
-  this.applyRestConfig(room, msg);
-  this.touch(room);
-  this.broadcastRoom(room);
+  } else complete();
   return true;
 };
 
@@ -488,7 +518,10 @@ RoomManager.prototype.spectate = function (ws, msg) {
   var code = (msg.code || '').toUpperCase();
   var room = this.rooms[code];
   if (!room) { protocol.error(ws, 'no_such_room', 'no room with code ' + code); return true; }
-  if (room.status !== 'playing') { protocol.error(ws, 'not_watchable', 'that game is not in progress'); return true; }
+  if (room.status !== 'playing' || room.campaign?.starting) {
+    protocol.send(ws, 'error', { code: 'not_watchable', msg: 'That game is not in progress.', phase: room.status });
+    return true;
+  }
   if (room.allowSpectators === false) { protocol.error(ws, 'spectate_disabled', 'the host has turned off spectators'); return true; }
 
   room.spectators.set(ws.connId, ws);
@@ -512,9 +545,13 @@ RoomManager.prototype.start = function (ws, msg) {
   if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can start'); return true; }
   if (room.status !== 'lobby') { protocol.error(ws, 'already_started', 'game already started'); return true; }
 
+  if (room.pendingMap) { protocol.error(ws, 'map_pending', 'Wait for the map to finish loading.'); return true; }
+  if (msg.setupRevision !== undefined && msg.setupRevision !== (room.setupRevision || 0)) {
+    protocol.error(ws, 'stale_ready', 'Room settings changed. Review them before starting.'); return true;
+  }
   var active = this.activeSeats(room);
   if (active.length < 2) { protocol.error(ws, 'need_players', 'need at least 2 players'); return true; }
-  var humansReady = active.every(function (s) { return s.kind === 'ai' || s.ready; });
+  var humansReady = active.every(function (s) { return s.kind === 'ai' || (s.ready && s.connId !== null); });
   if (!humansReady) { protocol.error(ws, 'not_ready', 'all human players must be ready'); return true; }
 
   // 2v2 needs exactly four players (two per team) and plays in fixed slot order — the 1+4 vs
@@ -604,7 +641,7 @@ RoomManager.prototype.intent = function (ws, msg) {
   if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
   if (room.status !== 'playing') { protocol.error(ws, 'not_playing', 'no game in progress'); return true; }
   if (room.campaign && !this.campaignBossAvailable(room.campaign.plan)) { this.interruptCampaign(room, 'boss-unavailable'); return true; }
-  if (room.campaign && (room.campaign.terminal || this.E.skipsTurn(room.game) || !this.campaignConnected(room) || this.seatOf(ws,room)?.userId !== ws.userId)) {
+  if (room.campaign && (room.campaign.starting || room.campaign.terminal || this.E.skipsTurn(room.game) || !this.campaignConnected(room) || this.seatOf(ws,room)?.userId !== ws.userId)) {
     protocol.error(ws, 'campaign_paused', 'This Campaign is paused or its result is being saved.'); return true;
   }
   // While the server is auto-advancing a walk, the board is "in motion" — no new intents until
@@ -615,7 +652,7 @@ RoomManager.prototype.intent = function (ws, msg) {
   if (seat.playerId !== room.game.current) { protocol.error(ws, 'not_your_turn', 'wait for your turn'); return true; }
 
   var before = room.game;
-  var captured = Replay.capture(this.E, function () { return gameloop.applyIntent(before, msg); });
+  var captured = timing.span('engine.intent', () => Replay.capture(this.E, function () { return gameloop.applyIntent(before, msg); }));
   var next = captured.state;
   if (next === room.game) { protocol.error(ws, 'rejected', 'that action is not allowed right now'); return true; }
 
@@ -654,10 +691,10 @@ RoomManager.prototype.recordMatch = function (room) {
       var pl = g.players[s.playerId] || {};
       return { slot: s.slot, userId: s.userId || null, name: s.name, kind: s.kind,
         aiLevel: s.kind === 'ai' ? pl.aiLevel : null,profileId:pl.profileId||null,profileVersion:pl.profileVersion||null,
-        laps: pl.laps || 0, result: (pl.id === g.winner || g.campaign && this.E.areAllies(g,pl,g.players[g.winner]) ? 'win' : 'loss') };
+        laps: pl.laps || 0, result: (this.E.areAllies(g,pl,g.players[g.winner]) ? 'win' : 'loss') };
     }, this);
     Promise.resolve(this.db.addMatch({
-      roomCode: room.code, mapId: room.mapId, mapName:g.map.name,config: room.config, aiLevelVersion: this.D.AI_LEVEL_VERSION,
+      roomCode: room.code, mapId: room.mapId, mapName:g.map.name,gameMode:g.gameMode,config: room.config, aiLevelVersion: this.D.AI_LEVEL_VERSION,
       players: players, winnerSlot: this.slotOfPlayer(room, g.winner),
       seed: room.seed, turns: g.turn,
       ...(room.campaign?{campaign:require('./campaign-export').history(room.campaign)}:{})
@@ -743,7 +780,7 @@ RoomManager.prototype.scheduleAi = function (room) {
   if (this.shuttingDown) return;
   if (room.aiTimer) return;              // one pending AI tick at a time
   var self = this;
-  room.aiTimer = setTimeout(function () {
+  var step = function () {
     room.aiTimer = null;
     if (self.shuttingDown || self.rooms[room.code] !== room || room.status !== 'playing' || room.game.winner !== null) return;
     if (room.campaign && (room.campaign.terminal || !self.campaignConnected(room))) return;
@@ -772,7 +809,7 @@ RoomManager.prototype.scheduleAi = function (room) {
       try {
         var options = seat.kind === 'human' || (level === 'hard' && !self.hardEnabled && g.players[g.current].profileId!=='eris') ? { level: self.D.DEFAULT_AI_LEVEL } : undefined;
         if (level === 'hard' && !self.hardEnabled && g.players[g.current].profileId!=='eris') { event.fallback = true; event.reason = 'hard-disabled'; }
-        var act = self.AI.decide(g, options);
+        var act = timing.span('ai.decide',()=>self.AI.decide(g, options));
         event.ms = performance.now() - started; event.action = act.type;
         chosen = act;
         captured = Replay.capture(self.E, function () { return self.AI.apply(g, act); }); next = captured.state;
@@ -798,6 +835,9 @@ RoomManager.prototype.scheduleAi = function (room) {
     self.broadcast(room, 'state', { game: next, seq: room.seq });
     if (self.maybeEnd(room)) return;
     self.drive(room);                    // continue: pump the walk / next AI action / wait for a human
+  };
+  room.aiTimer = setTimeout(function () {
+    return room.campaign ? timing.run('ai_action', undefined, step) : step();
   }, this.aiDelay);
 };
 
@@ -830,6 +870,7 @@ RoomManager.prototype.kick = function (ws, msg) {
     var pal = this.paletteSeat(t.slot);
     t.kind = 'open'; t.ready = false; t.userId = null; t.resumeToken = null; t.connId = null;
     t.name = pal.name; t.color = pal.color; t.accent = pal.accent; t.avatar = pal.avatar;
+    changeLobbySetup(room, 'The host removed a player');
     this.touch(room); this.broadcastRoom(room);
   }
   return true;
@@ -839,7 +880,7 @@ RoomManager.prototype.kick = function (ws, msg) {
 // follow slot order, so this lets the host arrange who plays when / who is on which team. The
 // slot's PALETTE (colour/accent) stays with the slot — a player takes on the colour of wherever
 // they land; occupied seats keep their name/avatar, including the bot character identity.
-RoomManager.prototype.reorder = function (ws, msg) {
+RoomManager.prototype.reorder = function (ws, msg, broadcast = true) {
   var room = this.roomOf(ws);
   if (!room) { protocol.error(ws, 'not_in_room', 'join a room first'); return true; }
   if (ws.connId !== room.hostConnId) { protocol.error(ws, 'not_host', 'only the host can reorder players'); return true; }
@@ -861,7 +902,7 @@ RoomManager.prototype.reorder = function (ws, msg) {
     if (seat.connId != null) { var c = room.conns.get(seat.connId); if (c) c.slot = seat.slot; }   // keep ws.slot in sync
   });
   this.touch(room);
-  this.broadcastRoom(room);
+  if (broadcast) { changeLobbySetup(room, 'The host changed seat order'); this.broadcastRoom(room); }
   return true;
 };
 
@@ -870,7 +911,7 @@ RoomManager.prototype.reorder = function (ws, msg) {
 // Called on ws close and on explicit leave. Lobby: free the seat. Playing: keep the seat but
 // mark it disconnected so the player can rejoin by token; meanwhile the AI covers it (§7).
 // Migrates host and cleans up empty rooms.
-RoomManager.prototype.detach = function (ws, room) {
+RoomManager.prototype.detach = function (ws, room, keepLobbySeat = false) {
   room = room || this.roomOf(ws);
   if (!room) return;
   if (room.campaign) return this.detachCampaign(ws, room);
@@ -880,7 +921,9 @@ RoomManager.prototype.detach = function (ws, room) {
 
   if (seat) {
     seat.connId = null;
-    if (room.status === 'lobby') {
+    if (room.status === 'lobby') seat.ready = false;
+    if (room.status === 'lobby' && !keepLobbySeat) {
+      changeLobbySetup(room, 'A player left');
       var pal = this.paletteSeat(seat.slot);
       seat.kind = 'open'; seat.ready = false; seat.userId = null; seat.resumeToken = null;
       seat.name = pal.name; seat.color = pal.color; seat.accent = pal.accent; seat.avatar = pal.avatar;
@@ -899,7 +942,7 @@ RoomManager.prototype.detach = function (ws, room) {
     if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
     // A playing room survives a grace period so a lone player can reload & rejoin; otherwise reap
     // now. Spectators alone never keep a game alive — with no players it is frozen anyway (§15.2).
-    if (room.status === 'playing') { this.broadcastRoom(room); this.scheduleReap(room); return; }
+    if (room.status === 'playing' || keepLobbySeat) { this.touch(room); this.broadcastRoom(room); this.scheduleReap(room); return; }
     this.destroyRoom(room);
     return;
   }
@@ -933,7 +976,7 @@ RoomManager.prototype.onClose = function (ws) {
   if (this.shuttingDown) return;
   if (ws.spectateCode) { this.stopSpectating(ws); return; }   // viewers hold no seat
   var room = this.roomOf(ws);
-  if (room) this.detach(ws, room);
+  if (room) this.detach(ws, room, true);
 };
 
 // ---- C1: persist live rooms so an in-progress game survives a server restart/redeploy ---------
@@ -971,7 +1014,7 @@ RoomManager.prototype.schedulePersist = function () {
   var self = this;
   this._persistTimer = setTimeout(function () {
     self._persistTimer = null;
-    self.persistNow().catch(function (error) {
+    timing.run('snapshot_flush', undefined, () => self.persistNow()).catch(function (error) {
       console.error('Could not save live rooms:', error.code || error.name);
       self.schedulePersist();
     });
@@ -987,6 +1030,12 @@ RoomManager.prototype.shutdown = function () {
     if (room.campaignRetryTimer) { clearTimeout(room.campaignRetryTimer); room.campaignRetryTimer = null; }
   });
   return this.persistNow();
+};
+RoomManager.prototype.persistCampaignStart = function (room) {
+  if (!this.db?.saveRoom) return this.persistNow();
+  const snapshot = timing.span('snapshot.collect', () => serializeRoom(this.D, room));
+  timing.counter('snapshotRooms', 1);
+  return timing.span('snapshot.save', () => this.db.saveRoom(snapshot));
 };
 RoomManager.prototype.persistNow = function () {
   if (!this.db || !this.db.saveRooms) return Promise.resolve();

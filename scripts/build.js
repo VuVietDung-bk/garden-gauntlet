@@ -13,7 +13,7 @@ const publicDir = path.join(__dirname, '..', 'public');
 const synced = syncShared();
 console.log('Synced ' + synced + ' shared file(s) -> public/game/');
 const required = [
-  'index.html', 'app.js', 'styles.css', 'board-marks.png',
+  'index.html', 'bootstrap.js', 'app.js', 'game/map-index.json', 'game/react.js', 'game/react-dom.js', 'game/htm.js', 'styles.css', 'board-marks.png',
   'game/bot-profiles.js','game/ai-eris.js','art/eris.webp','maps/eris-map.json','game/appearance.js', 'art/manifest.json', 'game/data.js', 'game/maps.js', 'game/engine.js', 'game/ai-hard.js', 'game/ai.js',
   'game/replay.js', 'game/rules.js', 'game/campaign.js', 'game/campaign.json', 'game/campaign-progress.js', 'game/campaign-rules.js', 'maps/index.json'
 ];

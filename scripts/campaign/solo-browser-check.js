@@ -10,8 +10,8 @@ async function main(){
   await context.addInitScript(a=>{localStorage.setItem('gg_auth',JSON.stringify(a));localStorage.setItem('gg_seen_guide','1');},auth);
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(server.url);await page.getByRole('button',{name:/^Campaign/}).click();await page.locator('.campaign-stage-details').waitFor();
-  assert(await page.getByRole('button',{name:'Play stage',exact:true}).isEnabled());
-  await page.getByRole('button',{name:'Play stage',exact:true}).click();await page.locator('.game').waitFor();
+  assert(await page.getByRole('button',{name:'Play solo',exact:true}).isEnabled());
+  await page.getByRole('button',{name:'Play solo',exact:true}).click();await page.locator('.game').waitFor();
   const session=await page.evaluate(()=>JSON.parse(localStorage.gg_session));assert.equal(session.mode,'campaign');
   const before=await server.call('state',{code:session.code});assert.equal(before.game.targetLaps,5);assert.equal(before.game.players[0].gold,55);assert.equal(before.game.players[1].aiLevel,'baby');
   await page.screenshot({path:path.join(dir,'solo-desktop.png')});checks.push('Home → Campaign → solo starts actual Baby/Tiny/5-lap server game');
@@ -33,8 +33,8 @@ async function main(){
   const interrupted=await page.evaluate(()=>JSON.parse(localStorage.gg_session));await server.call('fail-policy');await server.call('near-win',{code:interrupted.code,player:1});
   await page.getByRole('heading',{name:'Stage interrupted',exact:true}).waitFor();await page.getByText('The boss could not continue with its selected policy. This run cannot award stars.',{exact:true}).waitFor();await page.getByText('Result saved.',{exact:true}).waitFor();assert((await page.locator('.campaign-award').innerText()).includes('Record: 1 blue, 0 gold, 4 empty'));
   const interruptedDownloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Download match JSON',exact:true}).click();const interruptedDownload=await interruptedDownloadEvent,interruptedJson=JSON.parse(fs.readFileSync(await interruptedDownload.path(),'utf8'));assert.equal(interruptedJson.metadata.campaignResult.outcome,'interrupted');assert.equal(interruptedJson.metadata.campaignResult.earned,0);await page.screenshot({path:path.join(dir,'interrupted.png'),fullPage:true});checks.push('Policy failure interrupts with an explicit reason and zero award; prior record remains');
-  await page.getByRole('button',{name:'Back to stages',exact:true}).click();await page.locator('.campaign-stage-details').waitFor();await page.getByText('Record: 1 blue, 0 gold, 4 empty',{exact:true}).waitFor();
-  await page.locator('[data-stage="campaign-easy"]').first().click();assert(await page.getByRole('button',{name:'Play stage',exact:true}).isEnabled());checks.push('Catalog refresh shows saved record and unlocks next stage; narrow result readable');
+  await page.getByRole('button',{name:'Back to stages',exact:true}).click();await page.locator('.campaign-stage-details').waitFor();await page.locator('.campaign-stage[aria-pressed=true]').getByRole('img',{name:'1 Solo blue stars, 0 Co-op gold stars, 4 Not earned'}).waitFor();
+  await page.locator('[data-stage="campaign-easy"]').first().click();assert(await page.getByRole('button',{name:'Play solo',exact:true}).isEnabled());checks.push('Catalog refresh shows saved record and unlocks next stage; narrow result readable');
   assert.deepEqual(errors,[]);const report={passed:true,checks,errors,artifacts:dir};fs.writeFileSync(path.join(dir,'checks.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
  }finally{await browser?.close();await server?.stop();}
 }

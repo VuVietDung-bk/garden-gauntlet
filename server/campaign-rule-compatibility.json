@@ -1,0 +1,58 @@
+{
+  "previous": {
+    "id": "f612bdf7068f2a03d59eae4d422220f71414cf3eb23dce68fc87f2d2d1d0e877",
+    "files": {
+      "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+      "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+      "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+      "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+      "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+      "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+      "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+      "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+      "server/campaign-rooms.js": "3056687516c15832666f81f75aa268fa9ff59069170f2d8bceb818dd0d1d184c",
+      "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+      "server/campaign-lobby.js": "234206a6eff05ccb73a8fb312dc83efc61cc19e9d94717930696ca5a38f78bda",
+      "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+      "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3"
+    }
+  },
+  "supported": [
+    {
+      "id": "97ad420b746c852d7b05869510c31851f4a61386f0f6c65a5f29196fbd7943b9",
+      "files": {
+        "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+        "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+        "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+        "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+        "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+        "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+        "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+        "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+        "server/campaign-rooms.js": "dd7ec69ed4fa0ba1b2f68294051ab2e780c7f65104782c4db3e88a17fa14d6ee",
+        "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+        "server/campaign-lobby.js": "758817f092539a329c4845f418dd3b56b704f010af98665b4b2ee6acba9b72f7",
+        "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+        "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3"
+      }
+    }
+  ],
+  "current": {
+    "id": "40beb39e425f5dbd2e8c38e9a511d498cb0e83237f162bb49b92f16fe67ba1af",
+    "files": {
+      "shared/data.js": "f2289cb4632f487efa43c691ce3d0186c4faec1b0373c67120cff7a5e01be889",
+      "shared/maps.js": "5f143e6098c0db383ac9a580c4e3734bdc67bcfe5026c6cb0d301e9639449904",
+      "shared/engine.js": "261a54d2f335e35e901c65689501c61b68a6d599688c979f33c27566c5068693",
+      "shared/ai.js": "cf57bf32226d9c23bff1ed182df0809b574a8f941ea766eec477716449848191",
+      "shared/ai-hard.js": "b7df09938778b13baf8e1d44cf325d9e34813d7dd1e60e8dd082049ceeaf6efa",
+      "server/gameloop.js": "77eac7464ca8a9145aa8a63f4d9b442b77d2eaf42476a66add3e31a4d2bfb6f4",
+      "shared/campaign.js": "6c0c8fbcb5f9ef655bf710d1976d6d76fce1af7e9e2ca3821d8a1ef8108eb48b",
+      "shared/campaign-progress.js": "2cbb68a4a4f16de619d5ecbd603d9646543fa197ec6d82dce01dc6f9e6f32de0",
+      "server/campaign-rooms.js": "dd7ec69ed4fa0ba1b2f68294051ab2e780c7f65104782c4db3e88a17fa14d6ee",
+      "shared/campaign-rules.js": "24baa27daeb7672519b9f6c458c2d9eaf1a78951004051212ed543ee20a8312b",
+      "server/campaign-lobby.js": "8482e654220286082d5e7404654d82934dd442c22053f9f19d0356dd320b3896",
+      "shared/bot-profiles.js": "6af0745dd34c68c49a8d57448d34f9b478d957dc35aeb0c5d6ca2a852496d1ba",
+      "shared/ai-eris.js": "af32c2b9d536cc24efdd15e5bcfde6174901a5d225c5f720b93df8d2958b44e3"
+    }
+  }
+}

@@ -8,9 +8,9 @@ const storage = new AsyncLocalStorage();
 const requestIds = new WeakMap();
 const enabled = process.env.GG_CAMPAIGN_TIMING === 'true';
 const operations = new Set([
-  'auth', 'create_room', 'create_campaign', 'join_room', 'resume_campaign',
+  'auth', 'lobby_set', 'create_room', 'create_campaign', 'join_room', 'resume_campaign',
   'campaign_ready', 'campaign_config', 'campaign_reorder', 'campaign_start',
-  'start', 'intent', 'move_step', 'ai_action', 'campaign_result',
+  'start', 'intent', 'snapshot_flush', 'move_step', 'ai_action', 'campaign_result',
   'campaign_restart', 'campaign_retry_result', 'campaign_catalog', 'campaign_progress'
 ]);
 const round = value => Math.round(value * 100) / 100;

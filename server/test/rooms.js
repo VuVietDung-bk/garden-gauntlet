@@ -7,7 +7,7 @@
  *   - host adds an AI seat; sets the map; only host may
  *   - start       -> needs 2 players + humans ready; builds the engine game; broadcasts state
  *   - guards      -> join full room / join started room / start-by-non-host are rejected
- *   - disconnect  -> lobby seat frees; host migrates to the remaining human
+ *   - disconnect  -> lobby seat is reserved; host migrates to the remaining human
  * Run: node server/test/rooms.js   (from repo root, after `npm run sync`)
  */
 const WebSocket = require('ws');
@@ -92,6 +92,9 @@ function ready() {
   host.send({ t: 'lobby_config', mapId: 'medium', config: { targetLaps: 4 } });
   const cfg = await host.next((m) => m.t === 'room' && m.mapId === 'medium');
   assert(cfg.mapId === 'medium' && cfg.targetLaps === 4, 'host set map=medium, targetLaps=4');
+  assert(!cfg.seats[1].ready && cfg.setupRevision > afterReady.setupRevision, 'applied settings clear Ready');
+  guest.send({ t: 'lobby_set', setupRevision: afterReady.setupRevision, slot: { ready: true } });
+  assert((await guest.next('error')).code === 'stale_ready', 'a Ready from before the change cannot bypass the reset');
   console.log('host: legacy hard command selected Medium AI (seat 2), map=medium, laps=4');
 
   // ---- non-host cannot configure / start ----
@@ -105,9 +108,10 @@ function ready() {
   const carol = Client(); await carol.open();
   carol.send({ t: 'join_room', code: r0.code, name: 'Carol' });
   await carol.next('room');
+  guest.send({ t: 'lobby_set', slot: { ready: true } });
   carol.send({ t: 'lobby_set', slot: { ready: true } });
   host.send({ t: 'lobby_set', slot: { ready: true } });          // host readies too
-  await host.next((m) => m.t === 'room' && m.seats[0].ready && m.seats[3].ready);
+  await host.next((m) => m.t === 'room' && m.seats[0].ready && m.seats[1].ready && m.seats[3].ready);
 
   host.send({ t: 'start' });
   const started = await host.next((m) => m.t === 'room' && m.status === 'playing');
@@ -128,7 +132,7 @@ function ready() {
   late.close();
   console.log('guard: join-after-start rejected');
 
-  // ---- disconnect frees a lobby seat + host migration (fresh room) ----
+  // ---- reserved lobby seat and host migration (fresh room) ----
   const h2 = Client(); await h2.open();
   h2.send({ t: 'create_room', name: 'Host2' });
   const rr = await h2.next('room');
@@ -136,11 +140,16 @@ function ready() {
   g2.send({ t: 'join_room', code: rr.code, name: 'Guest2' });
   await g2.next('room');
   await h2.next((m) => m.t === 'room' && m.seats[1].kind === 'human');
-  h2.close();                                                    // host leaves the lobby
+  h2.close();                                                    // network closes without Leave
   const migrated = await g2.next((m) => m.t === 'room' && m.hostId !== rr.hostId);
-  assert(migrated.seats[0].kind === 'open', 'the leaving host\'s seat opened up');
+  assert(migrated.seats[0].kind === 'human' && !migrated.seats[0].connected, 'the disconnected host keeps the seat');
   assert(migrated.hostId !== null, 'host migrated to the remaining human');
-  console.log('disconnect: lobby seat freed, host migrated to Guest2');
+  const returned = Client(); await returned.open();
+  returned.send({ t: 'join_room', code: rr.code, resumeToken: rr.youToken });
+  assert((await returned.next('room')).youSlot === 0, 'resume returns to the reserved lobby seat');
+  returned.send({ t: 'leave' });
+  await g2.next(m => m.t === 'room' && m.seats[0].kind === 'open');
+  console.log('disconnect: lobby seat reserved, host migrated, explicit leave frees the resumed seat');
 
   console.log('ROOMS OK');
   console.log('ALL PASS');

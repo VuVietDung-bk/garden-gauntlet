@@ -5,7 +5,7 @@ multiplayer, and **Baby / Easy / Medium / Hard AI**. Race through a branching ga
 build an economy, and defend strategic routes with plant formations.
 
 The browser uses React + htm without a bundler. A Node server serves the client,
-account API, and authoritative WebSocket games. React and htm load from a CDN;
+account API, and authoritative WebSocket games. The server serves pinned React and htm assets;
 fonts, board artwork, and original SVG plant/item/bot illustrations are included in `public/`.
 
 ## Run locally
@@ -18,9 +18,10 @@ npm run build
 npm start
 ```
 
-Open **http://localhost:3000**, create an account or log in, then choose **Local**
-or **Online**. You can select either destination before signing in. Local passes
-one device between players; both modes use the account screen.
+Open **http://localhost:3000**. Choose **Local hotseat** to share a device or play
+against bots without signing in. Sign in for **Online multiplayer**, **Campaign**
+and saving maps. Use **Use a room code** to join an Online room or watch a live
+match. Special bots unlocked through Campaign are available when you sign in.
 
 **Campaign** offers five Race stages against Baby, Easy, Medium, Hard and Eris. Select
 up to four challenges to earn **1–5 stars** on a win. Play solo for blue stars,

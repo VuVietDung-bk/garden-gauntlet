@@ -9,6 +9,9 @@ const { launch, connect } = require('./test-harness');
 
 const samples = Number(process.env.GG_PERF_SAMPLES || 20);
 const delay = Number(process.env.GG_PERF_DB_DELAY_MS || 0);
+const browserSamples = Number(process.env.GG_PERF_BROWSER_SAMPLES || 0);
+const backgroundCount = Number(process.env.GG_PERF_BACKGROUND_ROOMS || 0);
+const groupFilter = process.env.GG_PERF_GROUPS?.split(',');
 const url = new URL(process.env.GG_TEST_PG_URL || 'postgresql://postgres@127.0.0.1:55413/postgres');
 assert(['127.0.0.1', 'localhost'].includes(url.hostname), 'Use a disposable loopback PostgreSQL instance');
 assert(Number.isInteger(samples) && samples >= 1 && Number.isFinite(delay) && delay >= 0);
@@ -17,6 +20,8 @@ assert(label, 'Usage: node scripts/campaign/measure-room-latency.js REPORT.json'
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rows = [];
 const traces = [];
+const browserRows = [];
+let bootMs;
 const database = 'gg_perf_' + randomUUID().replaceAll('-', '');
 const groups = [
   { name: 'solo-small', count: 1, stage: 'campaign-baby', map: 'tiny', laps: 5 },
@@ -26,20 +31,115 @@ const groups = [
   { name: 'coop3-wide', count: 3, stage: 'campaign-hard', map: 'medium', laps: 2 },
   { name: 'online2-small', count: 2, map: 'tiny', laps: 5 },
   { name: 'online3-wide', count: 3, map: 'medium', laps: 2 }
-];
+].filter(group => !groupFilter || groupFilter.includes(group.name));
 
-async function proxyToPostgres() {
-  const proxy = net.createServer(browser => {
-    const postgres = net.connect({ host: url.hostname, port: Number(url.port || 5432) });
-    const close = () => { browser.destroy(); postgres.destroy(); };
-    browser.on('error', close).on('close', close);
-    postgres.on('error', close).on('close', close);
-    browser.pipe(postgres);
-    postgres.on('data', chunk => setTimeout(() => { if (!browser.destroyed) browser.write(chunk); }, delay));
+async function delayProxy(host, port, outbound, inbound) {
+  const proxy = net.createServer({ allowHalfOpen: true }, client => {
+    const target = net.connect({ host, port, allowHalfOpen: true });
+    const close = () => { client.destroy(); target.destroy(); };
+    client.on('error', close);
+    target.on('error', close);
+    function relay(sender, receiver, ms) {
+      if (!ms) return sender.pipe(receiver);
+      sender.on('data', chunk => setTimeout(() => {
+        if (!receiver.destroyed) receiver.write(chunk);
+      }, ms));
+      sender.on('end', () => setTimeout(() => {
+        if (!receiver.destroyed) receiver.end();
+      }, ms));
+    }
+    relay(client, target, outbound);
+    relay(target, client, inbound);
   });
   await new Promise((resolve, reject) => proxy.once('error', reject).listen(0, '127.0.0.1', resolve));
   return proxy;
 }
+async function measureBrowser(server) {
+  const { chromium } = require(process.env.GG_PLAYWRIGHT || 'playwright');
+  // This adds 250 ms on the player path independently of the DB delay.
+  const proxy = await delayProxy('127.0.0.1', Number(new URL(server.url).port), 125, 125);
+  const origin = 'http://127.0.0.1:' + proxy.address().port;
+  const browser = await chromium.launch({ executablePath: process.env.GG_CHROMIUM });
+  try {
+    const pages = [];
+    for (const width of [1440, 390]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      const response = await context.request.post(origin + '/auth/register', {
+        data: { email: id() + '@example.test', password: randomUUID(), displayName: 'Timing QA ' + width }
+      });
+      assert.equal(response.status(), 201);
+      await context.addInitScript(auth => {
+        localStorage.setItem('gg_auth', JSON.stringify(auth));
+        localStorage.setItem('gg_seen_guide', '1');
+      }, await response.json());
+      await context.addInitScript(() => {
+        // Use the same DOM boundary on releases without the built-in marks.
+        const rows = window.ggStartProbe = [];
+        let started = null;
+        document.addEventListener('click', event => {
+          if (event.target.closest('button')?.textContent.trim() === 'Start stage') {
+            started = performance.now();
+          }
+        }, true);
+        new MutationObserver(() => {
+          if (started === null || !document.querySelector('.game')) return;
+          const clicked = started;
+          const domMs = performance.now() - clicked;
+          started = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            rows.push({ domMs, domPaintMs: performance.now() - clicked });
+          }));
+        }).observe(document, { childList: true, subtree: true });
+      });
+      pages.push(await context.newPage());
+    }
+    const [host, guest] = pages;
+    const button = (page, name) => page.getByRole('button', { name, exact: true });
+    await host.goto(origin + '/?perf=1');
+    await host.getByRole('button', { name: /^Campaign/ }).click();
+    await button(host, 'Invite friends').click();
+    await host.locator('.campaign-lobby').waitFor();
+    const code = await host.evaluate(() => JSON.parse(localStorage.gg_session).code);
+    await guest.goto(origin + '/?perf=1&campaign=' + code);
+    await guest.locator('.campaign-lobby').waitFor();
+    for (let sample = 0; sample < browserSamples; sample++) {
+      for (const page of pages) {
+        await button(page, 'Ready').click();
+        await button(page, 'Not ready').waitFor();
+      }
+      await button(host, 'Start stage').click();
+      for (const page of pages) await page.locator('.game').waitFor();
+      await host.waitForFunction(sample => window.ggStartProbe.length > sample, sample);
+      const stats = await host.evaluate(() => {
+        const probe = window.ggStartProbe.at(-1);
+        const list = window.ggCampaignTimings;
+        if (!list) return probe;
+        const click = list.findLast(row => row.phase === 'click' && row.type === 'campaign_start');
+        const send = list.findLast(row => row.phase === 'send' && row.type === 'campaign_start');
+        const pending = list.findLast(row => row.phase === 'pending.commit' && row.type === 'campaign_start');
+        const state = list.findLast(row => row.phase === 'receive' && row.type === 'state' && row.seq === 0);
+        const paint = list.findLast(row => row.phase === 'screen.afterPaint' && row.type === 'state' && row.seq === 0);
+        if (!click || !send || !pending || !state || !paint || send.traceId !== pending.traceId || send.traceId !== state.traceId) return null;
+        return { ...probe, pendingMs: pending.ms - click.ms, stateMs: state.ms - click.ms, paintMs: paint.ms - click.ms,
+          traceId: send.traceId, bytes: state.bytes };
+      });
+      assert(stats, 'browser timing marks should correlate at all phases');
+      browserRows.push(stats);
+      const active = await host.evaluate(() => JSON.parse(localStorage.gg_session).code);
+      await server.call('near-win', { code: active });
+      await button(host, 'Move 1').click();
+      await host.getByText('Result saved.', { exact: true }).waitFor();
+      if (sample < browserSamples - 1) {
+        await button(host, 'Restart stage').click();
+        for (const page of pages) await page.locator('.campaign-lobby').waitFor();
+      }
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => proxy.close(resolve));
+  }
+}
+
 function id() { return randomUUID().replaceAll('-', ''); }
 function record(group, operation, started, bytes, traceId, error) {
   rows.push({ group, operation, ms: Math.round((performance.now() - started) * 100) / 100, bytes, traceId, error });
@@ -57,16 +157,17 @@ function request(ws, group, operation, message, accept) {
 async function main() {
   const admin = new Client({ connectionString: url.href });
   await admin.connect();
-  let server, proxy, buffer = '', players = [];
+  let server, proxy, buffer = '', players = [], background = [];
   try {
     await admin.query('CREATE DATABASE ' + database);
     const target = new URL(url);
     target.pathname = '/' + database;
     if (delay) {
-      proxy = await proxyToPostgres();
+      proxy = await delayProxy(url.hostname, Number(url.port || 5432), 0, delay);
       target.hostname = '127.0.0.1';
       target.port = proxy.address().port;
     }
+    const bootAt = performance.now();
     server = await launch({
       GG_DB_FILE: '', GG_PG_URL: target.href, GG_PG_SSL: 'false',
       GG_CAMPAIGN_TIMING: 'true', GG_STEP_MS: '300', GG_AI_MS: '500',
@@ -79,6 +180,7 @@ async function main() {
         if (line.startsWith('{"event":"gg.campaign.timing"')) traces.push(JSON.parse(line));
       }
     });
+    bootMs = Math.round(performance.now() - bootAt);
     const catalog = await (await fetch(server.url + '/campaign/catalog')).json();
     for (let i = 0; i < 3; i++) {
       const response = await fetch(server.url + '/auth/register', {
@@ -91,6 +193,19 @@ async function main() {
     await server.call('grant-prerequisites', { userId: players[0].auth.user.id });
     for (const player of players) player.client = await connect(server.url, player.auth.accessToken);
     const [host] = players.map(p => p.client);
+    for (let i = 0; i < backgroundCount; i++) {
+      const visitor = await connect(server.url);
+      background.push(visitor);
+      visitor.send({ t: 'create_room', mapId: 'large' });
+      await visitor.next('room');
+      visitor.send({ t: 'lobby_set', targetSlot: 1, seatKind: 'ai', slot: { aiLevel: 'baby' } });
+      await visitor.next(m => m.t === 'room' && m.seats[1].kind === 'ai');
+      visitor.send({ t: 'lobby_set', slot: { ready: true } });
+      await visitor.next(m => m.t === 'room' && m.seats[0].ready);
+      visitor.send({ t: 'start' });
+      await visitor.next('state');
+    }
+    if (background.length) await server.call('persist');
     for (const group of groups) {
       const users = players.slice(0, group.count).map(p => p.client);
       for (let sample = 0; sample < samples; sample++) {
@@ -165,8 +280,10 @@ async function main() {
       }
       console.log(group.name, samples, 'completed');
     }
+    if (browserSamples) await measureBrowser(server);
   } finally {
     players.forEach(p => p.client?.close());
+    background.forEach(client => client.close());
     await server?.stop();
     if (proxy) await new Promise(resolve => proxy.close(resolve));
     await admin.query('DROP DATABASE IF EXISTS ' + database + ' WITH (FORCE)');
@@ -183,6 +300,6 @@ function output() {
       errors: observed.filter(r => r.error).length, timeouts: observed.filter(r => r.error === 'timeout').length,
       maxBytes: Math.max(0, ...observed.map(r => r.bytes || 0)) };
   }));
-  fs.writeFileSync(label, JSON.stringify({ at: new Date().toISOString(), node: process.version, delay, samples, summary, rows, traces }, null, 2));
+  fs.writeFileSync(label, JSON.stringify({ at: new Date().toISOString(), node: process.version, delay, samples, bootMs, backgroundCount, summary, browserRows, rows, traces }, null, 2));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(output);

@@ -35,15 +35,41 @@ function install(Store){
       JOIN gg_private.campaign_attempt_players p ON p.attempt_id=a.id WHERE a.id=$1 AND p.user_id=$2`,[id,userId]);
     return R.ownAttempt(row,userId);
   };
-  Store.prototype.createCampaignAttempt=async function(input){
+  Store.prototype.checkCampaignStartAccess=async function(userId,partyIds,prerequisites) {
+    return this.one(`
+      SELECT
+        (SELECT count(*) FROM gg_private.users WHERE id=ANY($2::uuid[])) = cardinality($2::uuid[]) AS "allAccounts",
+        (SELECT count(*) FROM gg_private.campaign_progress
+         WHERE user_id=$1 AND stage_id=ANY($3::text[]) AND GREATEST(solo_best,coop_best)>0)
+          = cardinality($3::text[]) AS qualified
+    `,[userId,partyIds,prerequisites]);
+  };
+  Store.prototype.createCampaignAttempt=async function(input) {
     const plan=await timing.span('attempt.validate',()=>R.validatePlan(input));
+    const players=plan.roster.filter(player=>player.kind==='human');
+    const userIds=players.map(player=>player.userId);
+    const playerIds=players.map(player=>player.playerId);
+    // A fresh attempt and all seats commit together in one statement. Retrying
+    // a known UUID resolves the stored plan under lock before returning.
+    const created=await timing.span('attempt.insert',()=>this.one(`
+      WITH created AS (
+        INSERT INTO gg_private.campaign_attempts(id,stage_id,stage_version,run_type,plan,created_at)
+        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING
+        RETURNING id,status
+      ), participants AS (
+        INSERT INTO gg_private.campaign_attempt_players(attempt_id,user_id,player_id)
+        SELECT created.id,p.user_id,p.player_id
+        FROM created CROSS JOIN unnest($7::uuid[],$8::integer[]) AS p(user_id,player_id)
+      )
+      SELECT status FROM created
+    `,[plan.attemptId,plan.stageId,plan.stageVersion,plan.runType,JSON.stringify(plan),plan.createdAt,userIds,playerIds]));
+    if(created)return {attemptId:plan.attemptId,status:created.status};
     return transaction(this.pool,async client=>{
-      await client.query(`INSERT INTO gg_private.campaign_attempts(id,stage_id,stage_version,run_type,plan,created_at)
-        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`,[plan.attemptId,plan.stageId,plan.stageVersion,plan.runType,JSON.stringify(plan),plan.createdAt]);
       const row=await attempt(client,plan.attemptId);
       if(!R.same(row.plan,plan))throw R.error('attempt_conflict','Attempt ID is already pinned to another plan');
-      for(const p of plan.roster.filter(p=>p.kind==='human'))await client.query(`INSERT INTO gg_private.campaign_attempt_players(attempt_id,user_id,player_id)
-        VALUES($1,$2,$3) ON CONFLICT(attempt_id,user_id) DO NOTHING`,[plan.attemptId,p.userId,p.playerId]);
+      await client.query(`INSERT INTO gg_private.campaign_attempt_players(attempt_id,user_id,player_id)
+        SELECT $1,p.user_id,p.player_id FROM unnest($2::uuid[],$3::integer[]) AS p(user_id,player_id)
+        ON CONFLICT(attempt_id,user_id) DO NOTHING`,[plan.attemptId,userIds,playerIds]);
       return {attemptId:plan.attemptId,status:row.status};
     });
   };

@@ -21,6 +21,15 @@
     this.queue = [];               // messages sent before the socket opens
   }
 
+  var marks = new URLSearchParams(location.search).get('perf') === '1' ? [] : null;
+  if (marks) root.ggCampaignTimings = marks;
+
+  GGNet.mark = function (phase, fields) {
+    if (!marks) return;
+    marks.push(Object.assign({ phase: phase, ms: performance.now() }, fields));
+    if (marks.length > 4000) marks.shift();
+  };
+
   GGNet.prototype.connect = function () {
     var self = this;
     this.status = 'connecting';
@@ -30,13 +39,16 @@
       self.ws = ws;
       ws.onopen = function () {
         self.status = 'open';
-        self.queue.forEach(function (m) { ws.send(m); });
+        GGNet.mark('socket.open');
+        self.queue.forEach(function (m) { self.send(m); });
         self.queue = [];
         self.emit({ t: '_open' });
         resolve();
       };
       ws.onmessage = function (e) {
         var msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+        GGNet.mark('receive', { type: msg.t, traceId: msg.traceId,
+          seq: msg.seq, bytes: marks ? new TextEncoder().encode(e.data).length : undefined });
         self.emit(msg);
       };
       ws.onclose = function () { self.status = 'closed'; self.emit({ t: '_closed' }); };
@@ -56,9 +68,14 @@
   };
 
   GGNet.prototype.send = function (obj) {
-    var s = JSON.stringify(obj);
-    if (this.ws && this.status === 'open') this.ws.send(s);
-    else this.queue.push(s);       // flushed on open
+    if (marks && !obj.traceId && root.crypto?.randomUUID) {
+      obj = Object.assign({}, obj, { traceId: root.crypto.randomUUID().replaceAll('-', '') });
+    }
+    if (this.ws && this.status === 'open') {
+      GGNet.mark('send', { type: obj.t, traceId: obj.traceId });
+      this.ws.send(JSON.stringify(obj));
+    } else this.queue.push(obj);
+    return obj.traceId;
   };
 
   // Convenience wrappers matching the server protocol (§5.1).
@@ -66,17 +83,17 @@
   GGNet.prototype.joinRoom = function (opts) { this.send(Object.assign({ t: 'join_room' }, opts)); };
   GGNet.prototype.lobbySet = function (opts) { this.send(Object.assign({ t: 'lobby_set', aiLevelVersion: root.GGData.AI_LEVEL_VERSION, clientAiLevelVersion: root.GGData.AI_LEVEL_VERSION }, opts)); };
   GGNet.prototype.lobbyConfig = function (opts) { this.send(Object.assign({ t: 'lobby_config' }, opts)); };
-  GGNet.prototype.start = function () { this.send({ t: 'start' }); };
+  GGNet.prototype.start = function (opts) { this.send(Object.assign({ t: 'start' }, opts)); };
   GGNet.prototype.createCampaign = function (opts) { this.send(Object.assign({ t: 'create_campaign' }, opts)); };
   GGNet.prototype.restartCampaign = function () { this.send({ t: 'campaign_restart' }); };
   GGNet.prototype.retryCampaignResult = function () { this.send({ t: 'campaign_retry_result' }); };
-  GGNet.prototype.campaignReady = function (ready, revision) { this.send({ t:'campaign_ready', ready:ready, revision:revision }); };
-  GGNet.prototype.campaignConfig = function (stageId, challengeIds) { this.send({t:'campaign_config',stageId:stageId,challengeIds:challengeIds}); };
-  GGNet.prototype.campaignStart = function (revision) { this.send({t:'campaign_start',revision:revision}); };
-  GGNet.prototype.campaignReorder = function (fromSlot,toSlot) { this.send({t:'campaign_reorder',fromSlot:fromSlot,toSlot:toSlot}); };
+  GGNet.prototype.campaignLobby = function (operation, fields) {
+    return this.send(Object.assign({ t: operation }, fields));
+  };
   GGNet.prototype.intent = function (a) {
     if (this.status !== 'open' || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-    this.ws.send(JSON.stringify(Object.assign({ t: 'intent' }, a)));
+    GGNet.mark('click', { type: 'intent', action: a.a });
+    this.send(Object.assign({ t: 'intent' }, a));
     return true;
   };
   GGNet.prototype.spectate = function (opts) { this.send(Object.assign({ t: 'spectate' }, opts)); };

@@ -2,6 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const Campaign = require('../shared/campaign');
+const { compatibleRules } = require('./campaign-rule-compatibility');
 const rulesVersion = require('../scripts/rules-version');
 const ROOT = path.resolve(__dirname, '..');
 const D = require('../shared/data');
@@ -28,6 +29,13 @@ async function loadCampaign({ catalogPath = path.join(ROOT, 'shared/campaign.jso
   const publishedMaps = Object.freeze(Object.fromEntries(Object.entries(catalog.mapSources).filter(([id]) => !catalog.source.maps || !Object.prototype.hasOwnProperty.call(catalog.source.maps, id))));
   const publicRuntime = Object.freeze({...runtime, modifiers:Object.freeze(Object.fromEntries(Object.keys(runtime.modifiers).map(type=>[type,true])))});
   const envelope = Object.freeze({ catalog: catalog.source, maps: publishedMaps, rules: catalog.rules, identity: catalog.identity, runtime:publicRuntime });
-  return Object.freeze({ catalog, runtime, envelope, prepareAttempt: spec => catalog.prepareAttempt(spec, runtime), restoreAttempt: snapshot => Campaign.restoreAttempt(snapshot, rules) });
+  // Timing, persistence and lobby IO changed. Resume exactly the reviewed
+  // previous release under the same game rules. Any other fingerprint still
+  // passes through the normal exact-match restore check.
+  return Object.freeze({
+    catalog, runtime, envelope, compatibleRules: pinned => compatibleRules(rules, pinned),
+    prepareAttempt: spec => catalog.prepareAttempt(spec, runtime),
+    restoreAttempt: snapshot => Campaign.restoreAttempt(snapshot, compatibleRules(rules, snapshot?.rulesSnapshot))
+  });
 }
 module.exports = { loadCampaign };

@@ -20,7 +20,9 @@ async function download(page){const wait=page.waitForEvent('download');await pag
   const local=await context.newPage();local.on('pageerror',e=>errors.push(e.message));
   await local.route('**/app.js',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text()).replace('var STEP_DELAY = 360;','var STEP_DELAY = 1;').replace('}, 550);','}, 1);')});});
   await local.goto(server.url);await local.getByRole('button',{name:/Local hotseat/}).click();
-  await local.getByRole('radio',{name:/Acorn Patch/}).check();
+  await local.getByRole('button',{name:'Change map',exact:true}).click();
+  await local.getByRole('radio',{name:'Acorn Patch'}).check();
+  await local.getByRole('button',{name:'Apply',exact:true}).click();
   await local.getByRole('combobox',{name:'Seat 2 controller'}).selectOption('human');
   await local.getByRole('button',{name:'Start game',exact:true}).click();await local.locator('.game').waitFor();
   assert.equal(await local.getByRole('button',{name:'Download match JSON',exact:true}).count(),0);

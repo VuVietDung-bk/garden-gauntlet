@@ -9,6 +9,7 @@
  * attach through the `onMessage` seam below.
  */
 const http = require('http');
+const { createHash } = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const { serveStatic } = require('./static');
 const protocol = require('./protocol');
@@ -41,7 +42,7 @@ const mapCount = loadMaps(D, M);
 const db = new Db();                         // §8 persistence (portable JSON store)
 const rest = createRest(db);                 // §8/§9 REST endpoints
 const rooms = new RoomManager({ D: D, E: E, AI: AI, db: db });
-let campaign;
+let campaign, campaignBody, campaignETag;
 let shuttingDown = false;
 // Operators request aggregate diagnostics locally; no public metrics/admin endpoint.
 process.on('SIGUSR2', () => console.log(JSON.stringify({ ...rooms.aiReport(), trigger: 'signal' })));
@@ -63,8 +64,14 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ error: 'method_not_allowed' }));
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(campaign.envelope));
+    const headers = { 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: campaignETag };
+    if (req.headers['if-none-match'] === campaignETag) {
+      res.writeHead(304, headers);
+      res.end();
+    } else {
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(campaignBody);
+    }
     return;
   }
   if (rest.owns(url)) {
@@ -151,7 +158,13 @@ wss.on('close', () => clearInterval(heartbeat));
 // Load the persistence backend (postgres connects here), then restore any live rooms saved before
 // the last shutdown (C1), before we start accepting requests.
 Promise.all([db.init(), loadCampaign()])
-  .then(([, loadedCampaign]) => { campaign = loadedCampaign; rooms.campaignService = campaign; return rooms.restore(db.loadRooms()); })
+  .then(([, loadedCampaign]) => {
+    campaign = loadedCampaign;
+    campaignBody = JSON.stringify(campaign.envelope);
+    campaignETag = '"' + createHash('sha256').update(campaignBody).digest('hex') + '"';
+    rooms.campaignService = campaign;
+    return rooms.restore(db.loadRooms());
+  })
   .then((restored) => {
     server.listen(PORT, () => {
       console.log('Garden Gauntlet online server: http://localhost:' + PORT + '  (ws: /ws, ' + mapCount + ' maps, db: ' + db.mode +

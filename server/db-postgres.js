@@ -49,8 +49,10 @@ class PostgresStore {
   async tracedQuery(query, values) {
     if (!timing.active()) return this.pool.query(query, values);
     const client = await timing.span('pg.pool', () => this.pool.connect());
+    let releaseError;
     try { return await timing.span('pg.query', () => client.query(query, values)); }
-    finally { client.release(); }
+    catch (error) { releaseError = error; throw error; }
+    finally { client.release(releaseError); }
   }
 
   async one(query, values) {
@@ -242,6 +244,24 @@ class PostgresStore {
         await client.query('DELETE FROM gg_private.live_rooms WHERE code <> ALL($1)', [saved.map(({ code }) => code)]);
       });
       this.roomsDoc = saved;
+    });
+    return this.roomWrites;
+  }
+
+  saveRoom(room) {
+    const snapshot = timing.span('snapshot.serialize', () => JSON.stringify(room));
+    if (timing.active()) timing.counter('snapshotBytes', Buffer.byteLength(snapshot));
+    const queued = performance.now();
+    // The shared queue orders this single-row write with full snapshot saves and
+    // removals. It must not bypass an earlier full write still in flight.
+    this.roomWrites = this.roomWrites.catch(() => {}).then(async () => {
+      timing.counter('snapshotQueueMs', Math.round((performance.now() - queued) * 100) / 100);
+      await this.tracedQuery(`
+        INSERT INTO gg_private.live_rooms AS live (code,status,map_id,snapshot)
+        VALUES ($1,$2,$3,$4::jsonb - ARRAY['code','status','mapId'])
+        ON CONFLICT (code) DO UPDATE SET status=EXCLUDED.status,map_id=EXCLUDED.map_id,snapshot=EXCLUDED.snapshot
+      `,[room.code,room.status,room.mapId,snapshot]);
+      this.roomsDoc = this.roomsDoc.filter(saved => saved.code !== room.code).concat(JSON.parse(snapshot));
     });
     return this.roomWrites;
   }

@@ -6,26 +6,17 @@
     <title>Garden Gauntlet</title>
     <link rel="stylesheet" href="/fonts.css" />
     <link rel="stylesheet" href="/styles.css" />
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+    <link rel="preload" href="/game/react-dom.js" as="script" />
+    <script defer src="/bootstrap.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script src="/game/data.js"></script>
-    <script src="/game/maps.js"></script>
-    <script src="/game/bot-profiles.js"></script>
-    <script src="/game/engine.js"></script>
-    <script src="/game/ai-hard.js"></script>
-    <script src="/game/ai-eris.js"></script>
-    <script src="/game/ai.js"></script>
-    <script src="/game/appearance.js"></script>
-    <script src="/game/replay.js"></script>
-    <script src="/game/rules.js"></script>
-    <script src="/game/campaign.js"></script>
-    <script src="/game/campaign-progress.js"></script>
-    <script src="/game/campaign-rules.js"></script>
-    <script src="/net.js"></script>
-    <script src="/app.js"></script>
+    <div id="root">
+      <main class="setup boot">
+        <h1 class="title">Garden Gauntlet</h1>
+        <p id="boot-message" role="status">Opening Garden Gauntlet…</p>
+        <button id="boot-retry" class="btn-primary" hidden>Try again</button>
+        <noscript>Turn on JavaScript to play Garden Gauntlet.</noscript>
+      </main>
+    </div>
   </body>
 </html>

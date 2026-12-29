@@ -14,6 +14,16 @@ if(require.main===module&&process.send){
      const plan=await rm.campaignService.prepareAttempt({attemptId:randomUUID(),createdAt:Date.now(),stageId:stage.id,challengeIds:[],runType:'solo',participants:[{userId:message.userId}],seed:19});
      await rm.db.createCampaignAttempt(plan);await rm.db.completeCampaignAttempt(plan.attemptId,{outcome:'won',winnerPlayerId:0,finishedAt:Date.now(),reason:'test-prerequisite-fixture'});
     }output=true;
+   }else if(message.command==='expired-auth'){
+    const auth=require('../../server/auth');
+    if(!await rm.db.findUserById(message.userId))throw Error('unknown fixture user');
+    output={
+     accessToken:auth.sign({sub:message.userId,typ:'access'},rm.db.secret(),-60),
+     refreshToken:auth.sign({sub:message.userId,typ:'refresh'},rm.db.secret(),-60)
+    };
+   }else if(message.command==='close-room'){
+    if(!room)throw Error('missing test room');
+    rm.destroyRoom(room);output=true;
    }else if(message.command==='state')output=room?{game:room.game,seq:room.seq,campaign:room.campaign,code:room.code}:null;
    else if(message.command==='persist'){await rm.persistNow();output=true;}
    else if(message.command==='near-win'){

@@ -5,7 +5,7 @@ const {launch}=require('./test-harness'),Replay=require('../../shared/replay'),{
 async function main(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gg-campaign-coop-browser-')),checks=[],errors=[];let server,browser;
  try{
-  server=await launch({GG_AI_MS:'80',GG_STEP_MS:'30'});browser=await chromium.launch({executablePath:process.env.GG_CHROMIUM});
+  server=await launch({GG_AI_MS:'80',GG_STEP_MS:'30',GG_CAMPAIGN_TIMING:'true'});browser=await chromium.launch({executablePath:process.env.GG_CHROMIUM});
   const contexts=[],pages=[],auths=[];
   for(let i=0;i<3;i++){
    const ctx=await browser.newContext({viewport:{width:i===2?390:1440,height:900},reducedMotion:'reduce',acceptDownloads:true});contexts.push(ctx);
@@ -14,11 +14,12 @@ async function main(){
    const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));pages.push(page);
   }
   const [a,b,c]=pages;
-  await a.goto(server.url);await a.getByRole('button',{name:/^Campaign/}).click();await a.locator('.campaign-stage-details').waitFor();
-  assert.equal(await a.locator('.campaign-stages button').count(),5);await a.locator('.campaign-challenge input').first().check();await a.getByRole('button',{name:'Play stage',exact:true}).click();await a.locator('.game').waitFor();
+  await a.goto(server.url+'/?perf=1');await a.getByRole('button',{name:/^Campaign/}).click();await a.locator('.campaign-stage-details').waitFor();
+  assert(await a.getByRole('button',{name:'Play solo',exact:true}).evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+  assert.equal(await a.locator('.campaign-stages button').count(),5);await a.locator('.campaign-challenge input').first().check();await a.getByRole('button',{name:'Play solo',exact:true}).click();await a.locator('.game').waitFor();
   let session=await a.evaluate(()=>JSON.parse(localStorage.gg_session));await server.call('near-win',{code:session.code});await a.getByRole('button',{name:'Move 1',exact:true}).click();await a.getByText('This run: 2 blue stars',{exact:true}).waitFor();await a.getByText('Result saved.',{exact:true}).waitFor();
   await a.getByRole('button',{name:'Change challenges',exact:true}).click();await a.locator('.campaign-stage-details').waitFor();await a.waitForFunction(()=>document.activeElement?.matches('.campaign-stage-details .campaign-challenge input'));
-  assert.equal(await a.locator('.campaign-stage-details .campaign-star.blue').count(),2);checks.push('Solo with one challenge earns two blue stars; Change challenges returns focus to the selector');
+  assert.equal(await a.locator('.campaign-stage[aria-pressed=true] .campaign-star.blue').count(),2);checks.push('Solo with one challenge earns two blue stars; Change challenges returns focus to the selector');
   // Three selected challenges omit the -1 movement rule so the final Move 1
   // fixture still means one real engine step. Scope and income are visible.
   for(const i of [0,2,3])await a.locator('.campaign-challenge input').nth(i).check();await a.getByRole('button',{name:'Invite friends',exact:true}).click();await a.locator('.campaign-lobby').waitFor();
@@ -26,17 +27,26 @@ async function main(){
   await b.goto(link);await b.getByLabel('Email',{exact:true}).fill('team1@example.test');await b.getByLabel('Password',{exact:true}).fill('Campaign-123');await b.locator('form button[type=submit]').click();await b.locator('.campaign-lobby').waitFor();
   await c.goto(server.url);await c.getByRole('button',{name:/^Campaign/}).click();await c.getByRole('textbox',{name:'Campaign room code'}).fill(code);await c.getByRole('button',{name:'Join group',exact:true}).click();await c.locator('.campaign-lobby').waitFor();
   for(const page of pages)await page.waitForFunction(()=>document.querySelectorAll('.campaign-member').length===4);
-  assert(await b.locator('.campaign-lobby select').isDisabled());assert.equal(await a.locator('.campaign-lobby input[type=number]').count(),0);assert(await a.getByRole('button',{name:'Start stage',exact:true}).isDisabled());
-  assert(await c.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await c.screenshot({path:path.join(dir,'lobby-narrow.png'),fullPage:true});
+  assert.equal(await b.getByRole('button',{name:'Edit stage and challenges'}).count(),0);await b.getByRole('button',{name:'Stage rules',exact:true}).click();const rules=b.getByRole('dialog',{name:'Stage rules'});await rules.getByText('Triple starting sun',{exact:true}).waitFor();assert.equal(await rules.locator('input,select').count(),0);await rules.getByRole('button',{name:'Close'}).click();assert.equal(await a.locator('.campaign-lobby input[type=number]').count(),0);assert(await a.getByRole('button',{name:'Start stage',exact:true}).isDisabled());
+  assert(await c.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert(await c.getByRole('button',{name:'Ready',exact:true}).isVisible());await c.screenshot({path:path.join(dir,'lobby-narrow.png'),fullPage:true});
   await a.getByRole('button',{name:'Copy invite link',exact:true}).click();await a.getByRole('status').filter({hasText:/Invite link copied|Select the invite/}).waitFor();
   for(const page of pages)await page.getByRole('button',{name:'Ready',exact:true}).click();await a.waitForFunction(()=>Array.from(document.querySelectorAll('.campaign-member small')).filter(e=>e.textContent.startsWith('Ready')).length===3);
   await a.getByRole('button',{name:'Move Friend Moss earlier',exact:true}).click();await a.waitForFunction(()=>Array.from(document.querySelectorAll('.campaign-member small')).filter(e=>e.textContent.startsWith('Not ready')).length===3);assert(await a.getByRole('button',{name:'Start stage',exact:true}).isDisabled());
   for(const page of pages)await page.getByRole('button',{name:'Ready',exact:true}).click();await a.getByRole('button',{name:'Start stage',exact:true}).click();for(const page of pages)await page.locator('.game').waitFor();
+  const timing=await a.evaluate(()=>window.ggCampaignTimings);
+  const click=timing.find(row=>row.phase==='click'&&row.type==='campaign_start');
+  const pending=timing.find(row=>row.phase==='pending.commit'&&row.type==='campaign_start');
+  const sent=timing.find(row=>row.phase==='send'&&row.type==='campaign_start');
+  assert(click&&pending&&sent&&sent.traceId===pending.traceId);
+  assert(pending.ms-click.ms<=100, 'Start pending should commit within 100 ms');
+  checks.push({action:'Start acknowledgement',pendingMs:pending.ms-click.ms});
+
   let snapshot=await server.call('state',{code});assert.equal(snapshot.game.players.length,4);assert.equal(snapshot.game.players[1].aiLevel,'baby');assert.equal(snapshot.game.players[1].gold,150);assert.equal(snapshot.game.players[0].gold,54);assert.equal(snapshot.campaign.plan.selectedChallengeIds.length,3);
   const playerId=uid=>snapshot.campaign.plan.roster.find(p=>p.userId===uid).playerId;
   const hostId=playerId(auths[0].user.id),mossId=playerId(auths[1].user.id),willowId=playerId(auths[2].user.id);assert.equal(mossId,0);assert.equal(hostId,2);assert.equal(willowId,3);
   checks.push('Invite survives the login gate and room code joins a 3-human group; fixed boss, host controls, Ready invalidation and reorder work on desktop/390px');
-  const viewerContext=await browser.newContext({viewport:{width:1000,height:800},reducedMotion:'reduce'});const viewerResponse=await viewerContext.request.post(server.url+'/auth/register',{data:{email:'viewer@example.test',password:'Campaign-123',displayName:'Spectator Ivy'}});const viewerAuth=await viewerResponse.json();await viewerContext.addInitScript(auth=>{localStorage.setItem('gg_auth',JSON.stringify(auth));localStorage.setItem('gg_seen_guide','1');},viewerAuth);const viewer=await viewerContext.newPage();viewer.on('pageerror',e=>errors.push(e.message));await viewer.goto(server.url);await viewer.getByRole('button',{name:'Watch a game',exact:true}).click();await viewer.getByPlaceholder('ABCDE').fill(code);await viewer.getByRole('button',{name:/Watch$/}).click();await viewer.locator('.game').waitFor();
+  const viewerContext=await browser.newContext({viewport:{width:1000,height:800},reducedMotion:'reduce'});const viewerResponse=await viewerContext.request.post(server.url+'/auth/register',{data:{email:'viewer@example.test',password:'Campaign-123',displayName:'Spectator Ivy'}});const viewerAuth=await viewerResponse.json();await viewerContext.addInitScript(auth=>{localStorage.setItem('gg_auth',JSON.stringify(auth));localStorage.setItem('gg_seen_guide','1');},viewerAuth);const viewer=await viewerContext.newPage();viewer.on('pageerror',e=>errors.push(e.message));await viewer.goto(server.url);await viewer.getByRole('button',{name:'Use a room code',exact:true}).click();await viewer.getByPlaceholder('ABCDE').fill(code);await viewer.getByRole('button',{name:'Watch a game',exact:true}).click();await viewer.locator('.game').waitFor();
   // Narrow view, active rules and the after-modifier (+) income agree with Node.
   assert.equal(await b.locator('.players .rival-score[aria-label$="next turn income: 4"]').count(),2);
   assert.equal(await a.locator('.tabbar .tab[data-tool=history]').getAttribute('aria-pressed'),'true');
@@ -62,8 +72,8 @@ async function main(){
   for(const [i,ctx]of contexts.entries()){const res=await ctx.request.get(server.url+'/campaign/progress',{headers:{Authorization:'Bearer '+auths[i].accessToken}});const p=(await res.json()).progress.find(p=>p.stageId==='campaign-baby');assert.equal(p.coopBest,4);assert.equal(p.soloBest,i===0?2:0);}
   checks.push('Non-host win awards all accounts; five accessible star positions show 2 blue + 2 gold + 1 empty versus 4 gold; replay download reconstructs exactly');
   await a.getByRole('button',{name:'Restart stage',exact:true}).click();for(const page of pages)await page.locator('.campaign-lobby').waitFor();assert.equal(await a.getByRole('button',{name:'Ready',exact:true}).count(),1);assert(await a.getByRole('button',{name:'Start stage',exact:true}).isDisabled());checks.push('Group restart creates a fresh lobby and requires everyone to Ready again');
-  await b.getByRole('button',{name:'Home',exact:true}).click();await b.locator('.campaign-stage-details').waitFor();
-  await a.getByRole('button',{name:'Home',exact:true}).click();await a.locator('.campaign-stage-details').waitFor();for(const checkbox of await a.locator('.campaign-challenge input').all())await checkbox.check();await a.getByRole('button',{name:'Play stage',exact:true}).click();await a.locator('.game').waitFor();const solo=await a.evaluate(()=>JSON.parse(localStorage.gg_session));await server.call('near-win',{code:solo.code,dice:2});await a.getByRole('button',{name:'Move 2',exact:true}).click();await a.getByText('Result saved.',{exact:true}).waitFor();await a.getByText('New personal best. 2 Co-op stars upgraded to Solo blue.',{exact:true}).waitFor();assert.equal(await a.locator('.campaign-record-change > div').nth(1).locator('.campaign-star.blue').count(),5);await a.addStyleTag({content:'.campaign-star{filter:grayscale(1)}'});await a.screenshot({path:path.join(dir,'solo-upgrade-grayscale.png')});checks.push('Solo five-star win upgrades the prior gold slots to blue; star types also use distinct glyphs in grayscale');
+  await b.getByRole('button',{name:'Back to stages',exact:true}).click();await b.locator('.campaign-stage-details').waitFor();
+  await a.getByRole('button',{name:'Back to stages',exact:true}).click();await a.locator('.campaign-stage-details').waitFor();for(const checkbox of await a.locator('.campaign-challenge input').all())await checkbox.check();await a.getByRole('button',{name:'Play solo',exact:true}).click();await a.locator('.game').waitFor();const solo=await a.evaluate(()=>JSON.parse(localStorage.gg_session));await server.call('near-win',{code:solo.code,dice:2});await a.getByRole('button',{name:'Move 2',exact:true}).click();await a.getByText('Result saved.',{exact:true}).waitFor();await a.getByText('New personal best. 2 Co-op stars upgraded to Solo blue.',{exact:true}).waitFor();assert.equal(await a.locator('.campaign-record-change > div').nth(1).locator('.campaign-star.blue').count(),5);await a.addStyleTag({content:'.campaign-star{filter:grayscale(1)}'});await a.screenshot({path:path.join(dir,'solo-upgrade-grayscale.png')});checks.push('Solo five-star win upgrades the prior gold slots to blue; star types also use distinct glyphs in grayscale');
   assert.deepEqual(errors,[]);const report={passed:true,checks,errors,artifacts:dir};fs.writeFileSync(path.join(dir,'checks.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
  }finally{await browser?.close();await server?.stop();}
 }
